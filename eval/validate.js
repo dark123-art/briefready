@@ -23,6 +23,13 @@ const VALID_TYPES = [
 ];
 const VALID_STATUSES = ['confirmed', 'unclear', 'missing'];
 
+function normalizeEOL(text) {
+  const raw = String(text);
+  const changedChars = (raw.match(/\r/g) || []).length;
+  const normalized = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  return { text: normalized, hadCR: changedChars > 0, changedChars };
+}
+
 function findAllOccurrences(text, quote) {
   const spans = [];
   if (!quote) return spans;
@@ -53,6 +60,16 @@ function validateDocument(doc, fileName, seenIds) {
     }
   }
 
+  let text = typeof doc.text === 'string' ? doc.text : '';
+  const eol = normalizeEOL(text);
+  const crWarning = eol.hadCR
+    ? `${fileName}: contains CR characters in "text" (${eol.changedChars} char(s)); normalised to LF before checking quotes and offsets`
+    : null;
+  if (eol.hadCR) {
+    warnings.push(crWarning);
+    text = eol.text;
+  }
+
   if (typeof doc.id === 'string' && doc.id.trim() !== '') {
     if (seenIds && seenIds.has(doc.id)) {
       fail(`duplicate id "${doc.id}" (already used in ${seenIds.get(doc.id)})`);
@@ -72,13 +89,13 @@ function validateDocument(doc, fileName, seenIds) {
 
   if (!Array.isArray(doc.labels)) {
     fail('"labels" must be an array');
-    return { errors, warnings, positions, isUnlabelled: false };
+    return { errors, warnings, positions, isUnlabelled: false, crWarning, normalizedText: text };
   }
 
   const isUnlabelled = doc.labels.length === 0;
   if (isUnlabelled) {
     warnings.push(`${fileName}: no labels yet (unlabelled skeleton)`);
-    return { errors, warnings, positions, isUnlabelled: true };
+    return { errors, warnings, positions, isUnlabelled: true, crWarning, normalizedText: text };
   }
 
   for (const field of ['source', 'labelled_by']) {
@@ -87,7 +104,6 @@ function validateDocument(doc, fileName, seenIds) {
     }
   }
 
-  const text = typeof doc.text === 'string' ? doc.text : '';
   doc.labels.forEach((label, idx) => {
     const prefix = `${fileName} labels[${idx}]`;
     if (!label || typeof label !== 'object' || Array.isArray(label)) {
@@ -126,7 +142,8 @@ function validateDocument(doc, fileName, seenIds) {
       return;
     }
 
-    const spans = findAllOccurrences(text, label.quote);
+    const quoteToCheck = eol.hadCR ? normalizeEOL(label.quote).text : label.quote;
+    const spans = findAllOccurrences(text, quoteToCheck);
     if (spans.length === 0) {
       errors.push(
         `${prefix}: quote "${label.quote}" is NOT an exact substring of "text"`
@@ -138,7 +155,7 @@ function validateDocument(doc, fileName, seenIds) {
       if (
         !Number.isInteger(label.start) ||
         !Number.isInteger(label.end) ||
-        text.slice(label.start, label.end) !== label.quote
+        text.slice(label.start, label.end) !== quoteToCheck
       ) {
         errors.push(
           `${prefix}: provided start/end [${label.start}, ${label.end}) does not match quote "${label.quote}"`
@@ -147,10 +164,10 @@ function validateDocument(doc, fileName, seenIds) {
       }
     }
 
-    positions.push({ index: idx, type: label.type, status: label.status, quote: label.quote, spans });
+    positions.push({ index: idx, type: label.type, status: label.status, quote: quoteToCheck, spans });
   });
 
-  return { errors, warnings, positions, isUnlabelled: false };
+  return { errors, warnings, positions, isUnlabelled: false, crWarning, normalizedText: text };
 }
 
 function validateDataset(datasetDir) {
@@ -177,7 +194,7 @@ function validateDataset(datasetDir) {
       allErrors.push(`${fileName}: invalid JSON (${err.message})`);
       continue;
     }
-    const { errors, warnings, positions, isUnlabelled } = validateDocument(doc, fileName, seenIds);
+    const { errors, warnings, positions, isUnlabelled, crWarning, normalizedText } = validateDocument(doc, fileName, seenIds);
     allErrors.push(...errors);
     allWarnings.push(...warnings);
     if (!errors.length) {
@@ -185,6 +202,8 @@ function validateDataset(datasetDir) {
         fileName,
         fullPath,
         doc,
+        normalizedText,
+        crWarning,
         isExample:
           fileName.startsWith('example-') ||
           (typeof doc.id === 'string' && doc.id.startsWith('example-')),
@@ -253,6 +272,7 @@ if (require.main === module) {
 module.exports = {
   VALID_TYPES,
   VALID_STATUSES,
+  normalizeEOL,
   findAllOccurrences,
   validateDocument,
   validateDataset,

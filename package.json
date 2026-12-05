@@ -7,6 +7,7 @@
     "test": "node --test tests/*.test.js eval/eval.test.js",
     "eval:prepare": "node eval/prepare.js",
     "eval:quote": "node eval/quote.js",
+    "eval:review": "node eval/review.js",
     "eval:status": "node eval/status.js",
     "eval:validate": "node eval/validate.js",
     "eval": "node eval/run.js"

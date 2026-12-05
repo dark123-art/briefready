@@ -17,22 +17,27 @@ npm run eval:quote -- req-01 "order form"
 # or directly:
 node eval/quote.js req-01 "order form"
 
-# 3. Check progress across req-*.json files and see which types have < 5 labels
+# 3. Review a labelled request for missed sentences and common labelling mistakes (read-only)
+npm run eval:review -- req-01
+# or directly:
+node eval/review.js req-01
+
+# 4. Check progress across req-*.json files and see which types have < 5 labels
 npm run eval:status
 # or directly:
 node eval/status.js
 
-# 4. Validate all dataset JSON files (schema, exact substring quotes, labelled_by)
+# 5. Validate all dataset JSON files (schema, exact substring quotes, labelled_by)
 npm run eval:validate
 # or directly:
 node eval/validate.js
 
-# 5. Run the accuracy evaluation and write eval/results/report.md + report.json
+# 6. Run the accuracy evaluation and write eval/results/report.md + report.json
 npm run eval
 # or directly:
 node eval/run.js
 
-# 6. Run both the engine and evaluator unit tests
+# 7. Run both the engine and evaluator unit tests
 npm test
 # or directly:
 node --test tests/*.test.js eval/eval.test.js
@@ -41,8 +46,9 @@ node --test tests/*.test.js eval/eval.test.js
 ## Files
 
 - `eval/LABELLING_GUIDE.md` — rules, label types/statuses, and worked examples for consistent human labelling
-- `eval/prepare.js` — creates an unlabelled `eval/dataset/<id>.json` skeleton from a raw text file
+- `eval/prepare.js` — normalises CRLF/CR to LF and creates an unlabelled `eval/dataset/<id>.json` skeleton from a raw text file
 - `eval/quote.js` — finds exact quote offsets (or suggests closest substrings if not found)
+- `eval/review.js` — read-only reviewer check showing label offsets, uncovered sentences, warnings, and `READY FOR REVIEW` / `NEEDS FIXES`
 - `eval/status.js` — summarizes `req-*.json` validation status and per-type label counts
 - `eval/dataset/_template.json` — starting template for a new human-labelled request
 - `eval/dataset/example-01.json`, `eval/dataset/example-02.json` — schema examples (`id` starts with `example-`, ignored by `eval/run.js`)

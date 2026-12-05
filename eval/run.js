@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const engine = require('../engine.js');
-const { VALID_TYPES, findAllOccurrences, validateDataset } = require('./validate.js');
+const { VALID_TYPES, findAllOccurrences, normalizeEOL, validateDataset } = require('./validate.js');
 
 const EVALUATED_SET = new Set(VALID_TYPES);
 
@@ -37,14 +37,16 @@ function overlapLen(aStart, aEnd, bStart, bEnd) {
   return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
 }
 
-function resolveHumanLabels(doc) {
+function resolveHumanLabels(doc, textOverride) {
+  const text = textOverride !== undefined ? textOverride : normalizeEOL(doc.text).text;
   return doc.labels.map((label, idx) => {
     let spans = [];
     if (label.status !== 'missing') {
+      const q = normalizeEOL(label.quote).text;
       if (Number.isInteger(label.start) && Number.isInteger(label.end)) {
         spans = [{ start: label.start, end: label.end }];
       } else {
-        spans = findAllOccurrences(doc.text, label.quote);
+        spans = findAllOccurrences(text, q);
       }
     }
     return { index: idx, label, spans };
@@ -73,7 +75,8 @@ function missingAffinity(eClaim, hLabel) {
 
 function evaluateRequest(fileEntry) {
   const { doc } = fileEntry;
-  const state = engine.analyze(doc.text);
+  const text = fileEntry.normalizedText !== undefined ? fileEntry.normalizedText : normalizeEOL(doc.text).text;
+  const state = engine.analyze(text);
   const allClaims = state.claims.filter((c) => !c.dropped);
   const enginePoints = [];
   const outOfSchemaPoints = [];
@@ -84,7 +87,7 @@ function evaluateRequest(fileEntry) {
     else outOfSchemaPoints.push(c);
   }
 
-  const humanItems = resolveHumanLabels(doc);
+  const humanItems = resolveHumanLabels(doc, text);
   const matchedHuman = new Set();
   const matchedEngine = new Set();
   const matches = [];
@@ -515,6 +518,7 @@ function evaluateDataset(datasetDir, resultsDir) {
     throw err;
   }
 
+  const crWarnings = validation.files.filter((f) => f.crWarning).map((f) => f.crWarning);
   const ignoredExamples = validation.files.filter((f) => f.isExample);
   const skippedUnlabelled = validation.files.filter((f) => !f.isExample && f.isUnlabelled);
   const realFiles = validation.files.filter((f) => !f.isExample && !f.isUnlabelled);
@@ -525,6 +529,7 @@ function evaluateDataset(datasetDir, resultsDir) {
       datasetDir,
       ignoredExamples: ignoredExamples.length,
       skippedUnlabelled: skippedUnlabelled.map((f) => f.fileName),
+      crWarnings,
       realCount: 0,
     };
   }
@@ -575,7 +580,12 @@ function evaluateDataset(datasetDir, resultsDir) {
     fs.writeFileSync(path.join(resultsDir, 'report.md'), renderMarkdown(report), 'utf8');
   }
 
-  return { empty: false, report, skippedUnlabelled: skippedUnlabelled.map((f) => f.fileName) };
+  return {
+    empty: false,
+    report,
+    skippedUnlabelled: skippedUnlabelled.map((f) => f.fileName),
+    crWarnings,
+  };
 }
 
 if (require.main === module) {
@@ -592,6 +602,10 @@ if (require.main === module) {
   } catch (err) {
     console.error(err.message);
     process.exit(1);
+  }
+
+  for (const w of outcome.crWarnings || []) {
+    console.log(`WARNING: ${w}`);
   }
 
   const skipped = outcome.skippedUnlabelled || [];
