@@ -1,0 +1,58 @@
+{
+  "id": "example-02",
+  "source": "EXAMPLE ONLY (ignored by eval runner): synthetic sample from tests/engine.test.js",
+  "text": "Design a website for us using Framer. Around 5 pages. Budget is ₹25,000.",
+  "held_out": true,
+  "labels": [
+    {
+      "type": "Deliverable",
+      "value": "Website",
+      "quote": "website",
+      "status": "confirmed"
+    },
+    {
+      "type": "Platform",
+      "value": "Framer",
+      "quote": "Framer",
+      "status": "confirmed"
+    },
+    {
+      "type": "Pages",
+      "value": "5 pages",
+      "quote": "5 pages",
+      "status": "unclear"
+    },
+    {
+      "type": "Budget",
+      "value": "₹25,000",
+      "quote": "₹25,000",
+      "status": "confirmed"
+    },
+    {
+      "type": "Feature",
+      "value": "Main functions",
+      "quote": "",
+      "status": "missing"
+    },
+    {
+      "type": "Content",
+      "value": "Who writes the text",
+      "quote": "",
+      "status": "missing"
+    },
+    {
+      "type": "Content",
+      "value": "Who provides images",
+      "quote": "",
+      "status": "missing"
+    },
+    {
+      "type": "Date",
+      "value": "Deadline",
+      "quote": "",
+      "status": "missing"
+    }
+  ],
+  "labelled_by": "EXAMPLE (ignored by eval runner)",
+  "reviewed_by": "EXAMPLE (ignored by eval runner)"
+}
