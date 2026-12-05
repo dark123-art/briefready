@@ -3,7 +3,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { normalizeEOL } = require('./validate.js');
 
 function prepareRequest(inputPath, id, options = {}) {
   const datasetDir = options.datasetDir || path.join(__dirname, 'dataset');
@@ -25,7 +24,6 @@ function prepareRequest(inputPath, id, options = {}) {
   if (rawText.length === 0) {
     throw new Error(`Input file is empty: ${resolvedInput}`);
   }
-  const eol = normalizeEOL(rawText);
 
   fs.mkdirSync(datasetDir, { recursive: true });
   const fileName = id.endsWith('.json') ? id : `${id}.json`;
@@ -39,7 +37,7 @@ function prepareRequest(inputPath, id, options = {}) {
   const skeleton = {
     id: cleanId,
     source: '',
-    text: eol.text,
+    text: rawText,
     held_out: heldOut,
     labels: [],
     labelled_by: '',
@@ -47,7 +45,7 @@ function prepareRequest(inputPath, id, options = {}) {
   };
 
   fs.writeFileSync(outPath, JSON.stringify(skeleton, null, 2) + '\n', 'utf8');
-  return { outPath, skeleton, lineEndingChanges: eol.changedChars };
+  return { outPath, skeleton };
 }
 
 function parseArgs(argv) {
@@ -68,12 +66,9 @@ if (require.main === module) {
       console.error('Usage: node eval/prepare.js <input.txt> <id> [--held-out]');
       process.exit(1);
     }
-    const { outPath, skeleton, lineEndingChanges } = prepareRequest(inputPath, id, { heldOut });
+    const { outPath, skeleton } = prepareRequest(inputPath, id, { heldOut });
     console.log(
       `Created ${outPath} (id=${skeleton.id}, held_out=${skeleton.held_out}, textLength=${skeleton.text.length}, labels=0).`
-    );
-    console.log(
-      `Normalised line endings (CRLF/CR -> LF): ${lineEndingChanges} character(s) changed.`
     );
     console.log('Next: fill "source", "labelled_by", "reviewed_by", and "labels", then run npm run eval:validate.');
   } catch (err) {

@@ -3,7 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { findAllOccurrences, normalizeEOL } = require('./validate.js');
+const { findAllOccurrences } = require('./validate.js');
 
 function editDistance(a, b) {
   const m = a.length;
@@ -150,11 +150,7 @@ function lookupQuote(id, phrase, datasetDir = path.join(__dirname, 'dataset')) {
   if (typeof doc.text !== 'string') {
     throw new Error(`${fileName} has no "text" string.`);
   }
-  const eol = normalizeEOL(doc.text);
-  const crWarning = eol.hadCR
-    ? `WARNING: ${fileName} contains CR characters in "text" (${eol.changedChars} char(s)); normalised to LF before checking quotes and offsets.`
-    : null;
-  return { fileName, id: doc.id, crWarning, result: findQuotesInText(eol.text, phrase) };
+  return { fileName, id: doc.id, result: findQuotesInText(doc.text, phrase) };
 }
 
 if (require.main === module) {
@@ -164,8 +160,7 @@ if (require.main === module) {
     process.exit(1);
   }
   try {
-    const { fileName, crWarning, result } = lookupQuote(id, phrase);
-    if (crWarning) console.log(crWarning);
+    const { fileName, result } = lookupQuote(id, phrase);
     if (result.found) {
       console.log(`Found ${result.occurrences.length} exact occurrence(s) of ${JSON.stringify(phrase)} in ${fileName}:`);
       result.occurrences.forEach((occ, i) => {
