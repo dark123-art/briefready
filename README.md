@@ -2,12 +2,15 @@
 
 Team Duo (Sanjeev, leader; Dominic). CodeAstra India 2026, Round 2.
 
+Live site: https://dark123-art.github.io/briefready/
+Repository: https://github.com/dark123-art/briefready
+
 Paste a client's project request. BriefReady returns a draft brief that separates Confirmed, Unclear and Missing points, quotes the original wording, builds a deliverables checklist and writes numbered questions for the client. Everything can be edited and copied.
 
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later): `node --test tests/*.test.js`
+Tests (Node 18 or later, 85 tests): `node --test tests/*.test.js`
 
 ## Completed features
 - One pasted request, shown beside the review
@@ -46,6 +49,7 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 
 ## Known limitations
 - Invention Detector compares recognised items, numbers and words; reworded points can be flagged or marked for manual reading, and it is not proof a line is right
+- Reference detection is pattern-based: a domain or phrase can be misread as a reference, and file names such as logo.ai may be mistaken for domains
 - English only, tuned for website requests
 - Only listed words and patterns are recognised; check "Sentences not used"
 - A matching quote proves the words exist, not that they were understood correctly
