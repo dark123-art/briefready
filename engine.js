@@ -51,10 +51,11 @@
     'similar': ['scope', 'Meaning of "similar"', ['similar look', 'similar functions', 'both, for a website you can name']],
     'strong|solid': ['quality', 'Meaning of "strong" or "solid"', ['reliable with no errors', 'a more convincing design', 'bringing in more enquiries']],
     'interactive': ['scope', 'Meaning of "interactive"', ['animations', 'forms or tools visitors use', 'accounts or live content']],
-    'some|a few|several': ['scope', 'Unspecified quantity', ['an exact number you can give', 'a rough range']]
+    'some|a few|several': ['scope', 'Unspecified quantity', ['an exact number you can give', 'a rough range']],
+    "clear vision|i know what i want|you(?:['’]ll| will) know what i mean|i(?:['’]ll| will) know it when i see it|you know the style": ['vision', 'Unstated vision', ['describe the layout and style in a few sentences', 'share 1-2 example websites you like']]
   };
   /* Plain-language reason shown with each vague-word flag. */
-  const WHY = { style: 'It describes taste, so two people can picture different designs.', scope: 'It does not say how much work is included.', quality: 'There is no way to test whether it has been achieved.', deadline: 'It is not a calendar date.', budget: 'It is not an amount.' };
+  const WHY = { style: 'It describes taste, so two people can picture different designs.', scope: 'It does not say how much work is included.', quality: 'There is no way to test whether it has been achieved.', deadline: 'It is not a calendar date.', budget: 'It is not an amount.', vision: 'The client says a vision exists, but has not stated it.' };
   const PLATFORMS = [['Framer', 'framer'], ['WordPress', 'word ?press'], ['Shopify', 'shopify'], ['Wix', 'wix'], ['Webflow', 'webflow'], ['React', 'react(?:\\.?js)?(?= (?:app|website|site|front|developer|native)|[.,;]|$)'], ['Android', 'android'], ['iOS', 'ios']];
   const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
   const EXACT_DATE = new RegExp('\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? ' + MONTH + '(?:,? \\d{4})?|' + MONTH + ' \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})(?![\\w/])', 'gi');
@@ -65,6 +66,11 @@
   const RESP = re("(?:we|i|our team|the client|you)(?:'ll| will| can| shall| need to| have to| must| should| are going to) (?:also )?(?:send|provide|share|write|give|supply|upload|create|arrange|handle|manage|host|design)(?: (?!and\\b|but\\b)[\\w'’-]+){0,5}");
   const APPROVER = re("(?:[A-Z]?[\\w'’]+ ){0,3}(?:will|must|should|has to) (?:approve|sign off)(?: (?!and\\b|but\\b)[\\w'’]+){0,4}|(?:approval|sign[- ]off) (?:from|by) (?:the |our |my )?[\\w'’]+");
   const DONE = re("(?:definition of done|done when|complete when|success (?:means|is when))[^.!?\\n]*");
+  const REF_URL = /(?:https?:\/\/[^\s<>"')]+|www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s<>"')]*)?|\b[a-z0-9-]+\.(?:com|org|net|io|co|in|dev|app|ai|shop|store|site|design|uk|us|ca|au)(?:\.[a-z]{2})?(?:\/[^\s<>"')]*)?)/gi;
+  const REF_PHRASE = /(?:\b(?:similar to|inspired by)\s+[^\s.!?,;]+(?:\s+[^\s.!?,;]+){0,3}|\b(?<!would |'d |’d |something )like\s+(?:(?:the|this|that|a)\s+)?[a-z0-9][\w'’.-]*\s+(?:site|website|page|app|store|brand)\b|\bas a reference\b|\bcheck out\s+[^\s.!?,;]+(?:\s+[^\s.!?,;]+){0,3}|\bsee this(?:\s+(?:site|website|page|link|example))?\b)/gi;
+  const REF_LIKE_NAME = /\b(?<!would |'d |’d |something )like\s+(?!Home\b|About\b|Contact\b|Blog\b|Shop\b|Gallery\b|Services\b|Pricing\b|Products\b|FAQ\b|Portfolio\b|Team\b|Login\b|Signup\b|Checkout\b|Cart\b|Menu\b|Search\b|Testimonials\b|Reviews\b|News\b)[A-Z][a-zA-Z0-9'’.-]*(?:\s+[A-Z][a-zA-Z0-9'’.-]*)?\b(?!\s*(?:,|and\b))/g;
+  const OWN_SITE_BEFORE = /\b(?:my|our|your|the|client'?s?)\s+(?:own|current|existing|old|present|live)\s+(?:web ?site|site|domain|url|page)\b|\b(?:current|existing|own|present|live)\s+(?:web ?site|site|domain|url|page)\b|\b(?:already\s+have|currently\s+(?:at|on)|live\s+at)\b/i;
+  const LIST_BEFORE_LIKE = /\b(?:pages?|features?|sections?|items?|elements?|things?|options?|examples?)\s+$/i;
 
   const HEDGE = /\b(?:maybe|might|may be|possibly|perhaps|not sure|unsure|if possible|if budget allows|later|could|probably|optional(?:ly)?|thinking (?:of|about)|not decided|either)\b/i;
   const NEG_BEFORE = /\b(?:no|not|don'?t|do not|doesn'?t|does not|won'?t|will not|without|skip|exclude|never|no need (?:for|of))\b/i;
@@ -110,7 +116,9 @@
     const add = (c) => claims.push(Object.assign({ source: src, label: 'Confirmed', origin: 'tool', question: '', readings: [], priority: 50 }, c));
     for (const s of sentences(text)) {
       const taken = [];
+      const refSpans = [];
       const free = (i, n) => !taken.some(([a, b]) => i < b && i + n > a);
+      const inRef = (i, n) => refSpans.some(([a, b]) => i < b && i + n > a);
       const at = (h) => ({ start: s.start + h.i, end: s.start + h.i + h.t.length, quote: h.t });
       const item = (category, key, name, h, priority) => {
         const p = polarity(s.text, h.i, h.i + h.t.length);
@@ -132,6 +140,33 @@
           polarity(s.text, h.i, h.i + h.t.length) === 'plain' ? {} : { label: 'Unclear', question: 'Please confirm: "' + s.text + '"' }));
       }
       for (const h of all(DONE, s.text)) add(Object.assign({ category: 'Definition of done', key: 'done', field: 'Definition of done', value: h.t, priority: 30 }, at(h)));
+      for (const h of all(REF_URL, s.text)) {
+        const clean = h.t.replace(/[.,;!?)]+$/, '');
+        if (!clean || !free(h.i, clean.length)) continue;
+        if (h.i > 0 && s.text[h.i - 1] === '@') continue;
+        taken.push([h.i, h.i + clean.length]);
+        refSpans.push([h.i, h.i + clean.length]);
+        const before = clauseAround(s.text, h.i, h.i + clean.length).before;
+        if (OWN_SITE_BEFORE.test(before) && !/\b(?:as a reference|similar to|inspired by|like)\b/i.test(before)) {
+          add({ category: 'Design', key: 'refunclear:' + clean.toLowerCase(), field: 'Reference link', value: '"' + clean + '" may be your current site', label: 'Unclear', priority: 36, start: s.start + h.i, end: s.start + h.i + clean.length, quote: clean, question: 'Is this your current site or a reference?' });
+        } else {
+          add({ category: 'Design', key: 'ref:' + clean.toLowerCase(), field: 'Reference link', value: 'Link mentioned', priority: 36, start: s.start + h.i, end: s.start + h.i + clean.length, quote: clean });
+        }
+      }
+      for (const h of all(REF_PHRASE, s.text)) {
+        const clean = h.t.replace(/[.,;!?)]+$/, '');
+        if (!clean || !free(h.i, clean.length)) continue;
+        taken.push([h.i, h.i + clean.length]);
+        refSpans.push([h.i, h.i + clean.length]);
+        add({ category: 'Design', key: 'refphrase:' + clean.toLowerCase(), field: 'Reference example', value: '"' + clean + '" needs a link and clear scope', label: 'Unclear', priority: 36, start: s.start + h.i, end: s.start + h.i + clean.length, quote: clean, question: 'For "' + clean + '", can you share the exact link and tell us which parts to follow (layout, colours, features, or tone)?' });
+      }
+      for (const h of all(REF_LIKE_NAME, s.text)) {
+        const clean = h.t.replace(/[.,;!?)]+$/, '');
+        if (!clean || !free(h.i, clean.length) || LIST_BEFORE_LIKE.test(s.text.slice(0, h.i))) continue;
+        taken.push([h.i, h.i + clean.length]);
+        refSpans.push([h.i, h.i + clean.length]);
+        add({ category: 'Design', key: 'refphrase:' + clean.toLowerCase(), field: 'Reference example', value: '"' + clean + '" needs a link and clear scope', label: 'Unclear', priority: 36, start: s.start + h.i, end: s.start + h.i + clean.length, quote: clean, question: 'For "' + clean + '", can you share the exact link and tell us which parts to follow (layout, colours, features, or tone)?' });
+      }
       for (const list of [[DELIVERABLES, 'Deliverable', 10], [FEATURES, 'Feature', 15], [PLATFORMS, 'Platform', 26]]) {
         for (const [name, pat] of list[0]) {
           const hits = all(re(pat), s.text).filter((h) => free(h.i, h.t.length));
@@ -168,8 +203,9 @@
         const h = all(re(pat), s.text)[0] || (pat.startsWith('etc') ? all(/\betc\b\.?/gi, s.text)[0] : null);
         if (!h) continue;
         const [topic, field, readings] = VAGUE[pat];
-        const lead = topic === 'deadline' ? 'What date must this be live? By "' + h.t + '" do you mean: ' : 'When you say "' + h.t + '", do you mean: ';
-        add(Object.assign({ category: 'Vague wording', key: 'vague:' + pat, topic, why: WHY[topic], field, value: '"' + h.t + '" can be read in more than one way', label: 'Unclear', readings, priority: { deadline: 18, scope: 25, budget: 24, quality: 42, style: 35 }[topic], question: lead + readings.map((r, i) => '(' + 'abc'[i] + ') ' + r).join(', ') + '?' }, at(h)));
+        if ((topic === 'vision' && !free(h.i, h.t.length)) || inRef(h.i, h.t.length)) continue;
+        const lead = topic === 'deadline' ? 'What date must this be live? By "' + h.t + '" do you mean: ' : topic === 'vision' ? 'You mentioned "' + h.t + '" — could you share what you picture: ' : 'When you say "' + h.t + '", do you mean: ';
+        add(Object.assign({ category: 'Vague wording', key: 'vague:' + pat, topic, why: WHY[topic], field, value: '"' + h.t + '" can be read in more than one way', label: 'Unclear', readings, priority: { deadline: 18, scope: 25, budget: 24, quality: 42, style: 35, vision: 34 }[topic], question: lead + readings.map((r, i) => '(' + 'abc'[i] + ') ' + r).join(', ') + '?' }, at(h)));
       }
     }
     return claims;
@@ -193,7 +229,8 @@
     need(!has((x) => /hosting|domain/i.test(x.quote)), 'm:hosting', 'Hosting and domain', 'Hosting and domain', 44, 'Do you already have a domain and hosting, and who will pay for them?');
     need(!cat('Definition of done'), 'done', 'Definition of done', 'Definition of done', 30, 'How will we both know the work is finished?');
     need(!cat('Approval'), 'approver', 'Approval', 'Approver', 46, 'Who gives final approval?');
-    need(!vague('style') && !has((x) => x.category === 'Deliverable' && x.key === 'Logo'), 'm:style', 'Design', 'Visual style', 38, 'What visual style do you want? An example link would help.');
+    need(!vague('style') && !has((x) => x.category === 'Deliverable' && x.key === 'Logo') && !has((x) => x.key.startsWith('ref:')), 'm:style', 'Design', 'Visual style', 38, 'What visual style do you want? An example link would help.');
+    need(has((x) => x.key.startsWith('ref:')) && !has((x) => /\b(?:layout|colou?rs?|features?|tone)\b/i.test(x.quote || '')), 'm:refparts', 'Design', 'Reference scope', 37, 'What should we follow from that reference (layout, colours, features, or tone)?');
     return out;
   }
 

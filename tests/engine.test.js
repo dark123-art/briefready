@@ -138,3 +138,99 @@ test('revisions and hosting are asked when not stated', () => {
   assert.ok(find(s, 'm:revisions', 'Missing')); assert.ok(find(s, 'm:hosting', 'Missing'));
 });
 test('stated revisions are confirmed', () => assert.ok(find(run('Include two revisions.'), 'm:revisions', 'Confirmed')));
+
+/* Synthetic tests for reference links/examples and unstated-vision phrases (not Round 1 quotes). */
+test('synthetic: URL reference is Confirmed with exact quote and follow-up question', () => {
+  const s = run('Build a website. Check out https://example.com/shop.');
+  const c = find(s, 'ref:https://example.com/shop', 'Confirmed');
+  assert.ok(c);
+  assert.strictEqual(c.category, 'Design');
+  assert.strictEqual(c.value, 'Link mentioned');
+  assert.strictEqual(c.quote, 'https://example.com/shop');
+  assert.ok(find(s, 'm:refparts', 'Missing'));
+  assert.ok(B.questions(s).some((q) => q.key === 'm:refparts' && /layout, colours, features, or tone/i.test(q.question)));
+});
+
+test('synthetic: domain reference (www / .com) is Confirmed with exact quote', () => {
+  const s1 = run('Use www.example.org as a reference.');
+  const c1 = find(s1, 'ref:www.example.org', 'Confirmed');
+  assert.ok(c1 && c1.category === 'Design' && c1.value === 'Link mentioned');
+  const s2 = run('Inspired by example.com.');
+  const c2 = find(s2, 'ref:example.com', 'Confirmed');
+  assert.ok(c2 && c2.category === 'Design' && c2.value === 'Link mentioned' && c2.quote === 'example.com');
+});
+
+for (const phrase of ['similar to Acme', 'like Stripe', 'inspired by North Studio', 'as a reference', 'check out that bakery', 'see this site']) {
+  test('synthetic: reference phrase without URL stays Unclear: ' + phrase, () => {
+    const s = run('Build a website, ' + phrase + '.');
+    const c = s.claims.find((x) => !x.dropped && x.category === 'Design' && x.key.startsWith('refphrase:'));
+    assert.ok(c, 'expected Unclear refphrase for ' + phrase);
+    assert.strictEqual(c.label, 'Unclear');
+    assert.ok(!s.claims.some((x) => x.label === 'Confirmed' && x.category === 'Design'));
+  });
+}
+
+for (const phrase of ['clear vision', 'I know what I want', 'you will know what I mean', "I'll know it when I see it", 'you know the style']) {
+  test('synthetic: vision phrase flagged Unclear with two readings and question: ' + phrase, () => {
+    const s = run('Need a website. ' + phrase + '.');
+    const c = s.claims.find((x) => !x.dropped && x.category === 'Vague wording' && x.topic === 'vision');
+    assert.ok(c, 'expected vision vague flag for ' + phrase);
+    assert.strictEqual(c.label, 'Unclear');
+    assert.strictEqual(c.why, 'The client says a vision exists, but has not stated it.');
+    assert.ok(c.readings.length >= 2);
+    assert.ok(B.questions(s).some((q) => q.key === c.key));
+  });
+}
+
+test('synthetic: Evidence Lock holds for reference URLs and vision phrases', () => {
+  const s = run('Build a website like https://example.com. I have a clear vision.');
+  for (const c of s.claims.filter((x) => x.label === 'Confirmed')) {
+    assert.strictEqual(s.sources[c.source].slice(c.start, c.end), c.quote);
+  }
+});
+
+test('synthetic: request without references or vision phrases produces no reference/vision points', () => {
+  const s = run('We need a website with 5 pages and features like search. Launch on 20 January 2027. Budget is ₹25,000.');
+  assert.ok(!s.claims.some((x) => x.key.startsWith('ref:') || x.key.startsWith('refphrase:') || x.key === 'm:refparts' || x.topic === 'vision'));
+});
+
+test('synthetic: email address does not produce a reference point', () => {
+  const s = run('Email us at info@bakery.com.');
+  assert.ok(!s.claims.some((x) => x.category === 'Design' && x.label !== 'Missing'));
+});
+
+test('synthetic: current/existing site domain stays Unclear with question', () => {
+  const s = run('Our current site is bakery.com.');
+  const c = find(s, 'refunclear:bakery.com', 'Unclear');
+  assert.ok(c);
+  assert.strictEqual(c.category, 'Design');
+  assert.strictEqual(c.quote, 'bakery.com');
+  assert.strictEqual(c.question, 'Is this your current site or a reference?');
+  assert.ok(!find(s, 'ref:bakery.com', 'Confirmed'));
+});
+
+test('synthetic: list of page names after like does not produce a reference point', () => {
+  const s = run('We need pages like Home, About and Contact.');
+  assert.ok(!s.claims.some((x) => x.key.startsWith('ref:') || x.key.startsWith('refphrase:')));
+});
+
+test('synthetic: I\'d like <Name> does not produce a reference point', () => {
+  const s = run("I'd like Ravi to approve it.");
+  assert.ok(!s.claims.some((x) => x.key.startsWith('ref:') || x.key.startsWith('refphrase:')));
+});
+
+test('synthetic: version number 2.0 does not produce a reference point', () => {
+  const s = run('Version 2.0 of the site.');
+  assert.ok(!s.claims.some((x) => x.key.startsWith('ref:') || x.key.startsWith('refphrase:')));
+});
+
+test('synthetic: e.g. abbreviation does not produce a reference point', () => {
+  const s = run('We want features e.g. a gallery.');
+  assert.ok(!s.claims.some((x) => x.key.startsWith('ref:') || x.key.startsWith('refphrase:')));
+  assert.ok(find(s, 'Photo gallery', 'Confirmed'));
+});
+
+test('synthetic: vague word inside loose date phrase is still flagged', () => {
+  const s = run("We need a website in a few days. We'll send the photos.");
+  assert.ok(s.claims.some((x) => x.category === 'Vague wording' && x.quote === 'a few'));
+});

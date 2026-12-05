@@ -16,6 +16,7 @@ Tests (Node 18 or later): `node --test tests/*.test.js`
 - Evidence Lock: a tool-made Confirmed point must match the exact source characters; click a quote to highlight it
 - List of sentences that no point uses
 - Vague-word flags with a plain-language reason and possible readings; none is assumed
+- Reference links/domains confirmed with a follow-up question on what to copy; unlinked reference phrases ("similar to ...") and unstated-vision phrases ("clear vision") stay Unclear
 - Platforms (such as Framer or WordPress) extracted; revisions, hosting and domain asked when missing
 - Negation ("we don't need a blog") and hedging ("maybe later") handling
 - Editable points, brief, checklist and questions; copy buttons
