@@ -240,3 +240,43 @@ test('checklist places client responsibilities in their own section outside deli
   assert.match(out, /^DELIVERABLES CHECKLIST[\s\S]*\n\nCLIENT RESPONSIBILITIES\n\[ \] We'll send photos/);
   assert.doesNotMatch(out.split('CLIENT RESPONSIBILITIES')[0], /We'll send photos/);
 });
+
+const ask = (s, f) => B.questions(s).findIndex(f) + 1;
+
+test('Reply Loop: numbered answers work without a space after the number', () => {
+  const s = run('We need a website.');
+  const n = ask(s, (c) => c.key === 'm:text');
+  B.applyReply(s, n + '.owner');
+  assert.ok(find(s, 'm:text', 'Confirmed'));
+  assert.ok(!B.questions(s).some((c) => /write the text/.test(c.question)));
+});
+
+test('Reply Loop: a date typed without a space is read as a date answer', () => {
+  const s = run('We need a website.');
+  const n = ask(s, (c) => c.key === 'date');
+  B.applyReply(s, n + '.20 november 2026');
+  assert.strictEqual(find(s, 'date', 'Confirmed').value, '20 november 2026');
+});
+
+test('Reply Loop: typing an offered option closes the question', () => {
+  const s = run('We need a modern website.');
+  const n = ask(s, (c) => c.topic === 'style');
+  B.applyReply(s, n + '. clean and minimal');
+  assert.ok(!B.questions(s).some((c) => /modern|"clean"/.test(c.question)));
+});
+
+test('Reply Loop: a loose date leaves only one deadline question', () => {
+  const s = run('We need a website ASAP.');
+  const n = ask(s, (c) => c.topic === 'deadline');
+  B.applyReply(s, n + '. within one week');
+  const q = B.questions(s).filter((c) => /date/i.test(c.question));
+  assert.strictEqual(q.length, 1);
+  assert.match(q[0].question, /within one week/);
+});
+
+test('Reply Loop: a calendar date closes all deadline questions', () => {
+  const s = run('We need a website ASAP.');
+  const n = ask(s, (c) => c.topic === 'deadline');
+  B.applyReply(s, n + '. 20 January 2027');
+  assert.ok(!B.questions(s).some((c) => /date|ASAP/i.test(c.question)));
+});

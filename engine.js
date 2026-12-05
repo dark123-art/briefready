@@ -204,8 +204,8 @@
         if (!h) continue;
         const [topic, field, readings] = VAGUE[pat];
         if ((topic === 'vision' && !free(h.i, h.t.length)) || inRef(h.i, h.t.length)) continue;
-        const lead = topic === 'deadline' ? 'What date must this be live? By "' + h.t + '" do you mean: ' : topic === 'vision' ? 'You mentioned "' + h.t + '" — could you share what you picture: ' : 'When you say "' + h.t + '", do you mean: ';
-        add(Object.assign({ category: 'Vague wording', key: 'vague:' + pat, topic, why: WHY[topic], field, value: '"' + h.t + '" can be read in more than one way', label: 'Unclear', readings, priority: { deadline: 18, scope: 25, budget: 24, quality: 42, style: 35, vision: 34 }[topic], question: lead + readings.map((r, i) => '(' + 'abc'[i] + ') ' + r).join(', ') + '?' }, at(h)));
+        const lead = topic === 'vision' ? 'You mentioned "' + h.t + '" — could you share what you picture: ' : 'When you say "' + h.t + '", do you mean: ';
+        add(Object.assign({ category: 'Vague wording', key: 'vague:' + pat, topic, why: WHY[topic], field, value: '"' + h.t + '" can be read in more than one way', label: 'Unclear', readings, priority: { deadline: 18, scope: 25, budget: 24, quality: 42, style: 35, vision: 34 }[topic], question: topic === 'deadline' ? 'You wrote "' + h.t + '". What exact calendar date must this be live?' : lead + readings.map((r, i) => '(' + 'abc'[i] + ') ' + r).join(', ') + '?' }, at(h)));
       }
     }
     return claims;
@@ -294,14 +294,19 @@
     const fresh = [];
     const lineRx = /[^\n]+/g; let m; const answered = [];
     while ((m = lineRx.exec(text))) {
-      const n = /^(\s*(?:q\s*)?(\d{1,2})\s*[.):\-]\s+)(.*\S)\s*$/i.exec(m[0]);
+      /* The space after the number is optional. "1.5 lakh" is not answer 1, but "2.20 November" is answer 2. */
+      const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)))(.*\\S)\\s*$', 'i').exec(m[0]);
       if (!n) continue;
       const target = state.claims.find((c) => c.id === asked[Number(n[2]) - 1]);
       if (!target || target.dropped) continue;
       const start = m.index + n[1].length, quote = n[3], end = start + quote.length;
       answered.push([m.index, m.index + m[0].length]);
-      const inner = extract(quote, src);
+      const plain = (v) => v.toLowerCase().replace(/[.!]+$/, '').trim();
+      const offered = target.readings.some((r) => plain(r) === plain(quote)) && target.topic !== 'deadline';
+      const inner = offered ? [] : extract(quote, src);
       const weak = HEDGE.test(quote) || /\?\s*$|\b(?:don'?t know|no idea|will (?:tell|confirm|let you know)|tbd|to be (?:decided|confirmed))\b/i.test(quote) || inner.some((c) => c.category === 'Vague wording' || c.key === 'looseDate');
+      const loose = inner.find((c) => c.key === 'looseDate');
+      if (loose && target.topic === 'deadline' && !HEDGE.test(quote)) { target.dropped = true; fresh.push(Object.assign(loose, { start: loose.start + start, end: loose.end + start })); continue; }
       if (weak) { target.note = 'Client replied "' + quote + '" but this is still open.'; continue; }
       /* A date, budget or page question is only settled by an answer of that kind. */
       const kind = target.topic === 'deadline' ? 'date' : target.topic === 'budget' ? 'budget' : target.key;
@@ -324,6 +329,7 @@
     for (const f of fresh) for (const c of state.claims) if (c.label === 'Missing' && (c.key === f.key || (c.key === 'm:features' && f.category === 'Feature') || (c.key === 'm:deliverable' && f.category === 'Deliverable') || (c.key === 'm:payment' && f.key === 'Online payment') || (c.key === 'pagecount' && f.category === 'Pages'))) c.dropped = true;
     const added = number(dedupe(fresh).filter((f) => !state.claims.some((c) => !c.dropped && c.key === f.key && c.label === f.label && c.value.toLowerCase() === f.value.toLowerCase())));
     state.claims.push(...added);
+    if (state.claims.some((c) => !c.dropped && c.key === 'date' && c.label === 'Confirmed')) for (const c of state.claims) if (c.topic === 'deadline' || c.key === 'looseDate') c.dropped = true;
     lock(state.claims, state.sources);
     conflicts(state.claims);
     state.sent = null;
