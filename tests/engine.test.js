@@ -1,0 +1,140 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const B = require('../engine.js');
+const run = (t) => B.analyze(t);
+const find = (s, key, label) => s.claims.find((c) => !c.dropped && c.key === key && (!label || c.label === label));
+
+/* [request, claim key, expected label, extra check] */
+const CASES = [
+  ['We need a website.', 'Website', 'Confirmed'],
+  ['Build a modern website quickly.', 'Website', 'Confirmed'],
+  ['I want an online store.', 'Online store', 'Confirmed'],
+  ['Please make a landing page.', 'Landing page', 'Confirmed'],
+  ['Add an order form.', 'Order form', 'Confirmed'],
+  ['We need a contact form and a gallery.', 'Photo gallery', 'Confirmed'],
+  ['We do not need a blog.', 'Blog', 'Confirmed', (c) => c.excluded],
+  ['No blog or search needed.', 'Search', 'Confirmed', (c) => c.excluded],
+  ['A blog is not required.', 'Blog', 'Confirmed', (c) => c.excluded],
+  ["We don't need a blog, but we want a booking system.", 'Booking', 'Confirmed', (c) => !c.excluded],
+  ['Maybe a blog later.', 'Blog', 'Unclear'],
+  ['Not sure if we need online payment.', 'Online payment', 'Unclear'],
+  ['Can you add a map?', 'Map', 'Unclear'],
+  ['The site needs 5 pages.', 'pagecount', 'Confirmed'],
+  ['Around 5 pages.', 'pagecount', 'Unclear'],
+  ['It must be live by 20 January 2027.', 'date', 'Confirmed'],
+  ['Launch on March 3rd.', 'date', 'Confirmed', (c) => /year not stated/.test(c.value)],
+  ['We need it in two weeks.', 'looseDate', 'Unclear'],
+  ['Finish by Friday.', 'looseDate', 'Unclear'],
+  ['Our budget is ₹25,000.', 'budget', 'Confirmed'],
+  ['Budget is around $500.', 'budget', 'Unclear'],
+  ["We'll send photos.", "resp:we'll send photos", 'Confirmed'],
+  ['Ravi will approve the design.', 'approver', 'Confirmed']
+];
+CASES.forEach(([text, key, label, extra], i) => test('sample ' + (i + 1) + ': ' + text, () => {
+  const c = find(run(text), key, label);
+  assert.ok(c, 'expected ' + key + ' ' + label);
+  if (extra) assert.ok(extra(c));
+}));
+
+for (const word of ['modern', 'simple', 'ASAP', 'quickly', 'user-friendly', 'cheap', 'professional']) {
+  test('vague term is flagged: ' + word, () => {
+    const c = run('We want it ' + word + '.').claims.find((x) => x.category === 'Vague wording');
+    assert.ok(c); assert.strictEqual(c.label, 'Unclear'); assert.ok(c.readings.length >= 2);
+  });
+}
+
+test('Evidence Lock: every Confirmed claim quotes the source exactly', () => {
+  const text = CASES.map((c) => c[0]).join(' ');
+  const s = run(text);
+  for (const c of s.claims.filter((x) => x.label === 'Confirmed')) assert.strictEqual(s.sources[c.source].slice(c.start, c.end), c.quote);
+});
+test('Evidence Lock rejects a tampered quote', () => {
+  const s = run('We need a website.'); const c = find(s, 'Website');
+  assert.ok(B.verify(c, s.sources)); c.quote = 'webshop'; assert.ok(!B.verify(c, s.sources));
+});
+test('vague request invents nothing', () => {
+  const s = run('Build a modern website quickly.');
+  assert.deepStrictEqual(s.claims.filter((c) => c.label === 'Confirmed').map((c) => c.key), ['Website']);
+  assert.match(B.brief(s), /Pages\n- Pages: To be confirmed/);
+  assert.match(B.brief(s), /Budget: To be confirmed/);
+});
+test('questions are numbered and limited to five by default', () => {
+  const s = run('Build a modern website quickly.');
+  const m = B.message(s, false);
+  assert.match(m, /\n5\. /); assert.doesNotMatch(m, /\n6\. /);
+});
+test('unused sentences are reported', () => {
+  assert.deepStrictEqual(B.unused(run('We need a website. My dog is called Bruno.')).map((u) => u.text), ['My dog is called Bruno.']);
+});
+test('Reply Loop: numbered answer confirms an item with a quote from the reply', () => {
+  const s = run('We need a website.');
+  const q = B.questions(s); const n = q.findIndex((c) => c.key === 'pagecount') + 1;
+  B.applyReply(s, n + '. 5 pages');
+  const c = find(s, 'pagecount', 'Confirmed');
+  assert.strictEqual(c.source, 1); assert.ok(B.verify(c, s.sources));
+});
+test('Reply Loop: a vague answer stays open', () => {
+  const s = run('We need a website.');
+  const n = B.questions(s).findIndex((c) => c.key === 'date') + 1;
+  B.applyReply(s, n + '. ASAP');
+  assert.ok(!find(s, 'date', 'Confirmed'));
+});
+test('Reply Loop: a changed date becomes a conflict, then can be resolved', () => {
+  const s = run('We need a website by 20 January 2027.');
+  B.applyReply(s, 'Please deliver by 5 February 2027.');
+  const both = s.claims.filter((c) => !c.dropped && c.conflict === 'date');
+  assert.strictEqual(both.length, 2); assert.ok(both.every((c) => c.label === 'Unclear'));
+  B.resolve(s, both[1].id);
+  assert.strictEqual(find(s, 'date', 'Confirmed').value, '5 February 2027');
+});
+test('contradiction inside one request is a conflict', () => {
+  assert.strictEqual(run('Add a blog. We do not need a blog.').claims.filter((c) => c.conflict === 'Blog').length, 2);
+});
+test('input is capped', () => assert.strictEqual(run('a'.repeat(9000)).sources[0].length, B.MAX));
+test('Reply Loop: "no" to a feature question is listed as out of scope', () => {
+  const s = run('We need a website with an order form.');
+  const n = B.questions(s).findIndex((c) => c.key === 'm:payment') + 1;
+  B.applyReply(s, n + '. No, customers only send a request');
+  assert.match(B.checklist(s), /OUT OF SCOPE[\s\S]*Payment handling: No, customers/);
+});
+test('Reply Loop: a date typed against the pages question does not settle it', () => {
+  const s = run('We need a website.');
+  const n = B.questions(s).findIndex((c) => c.key === 'pagecount') + 1;
+  B.applyReply(s, n + '. 20 January 2027');
+  assert.ok(!find(s, 'pagecount', 'Confirmed'));
+  assert.ok(find(s, 'date', 'Confirmed'));
+});
+test('Two Readings: no reading enters the brief until the client picks one', () => {
+  const s = run('We want a modern website.');
+  assert.doesNotMatch(B.brief(s), /clean and minimal/);
+  const n = B.questions(s).findIndex((c) => c.key === 'vague:modern') + 1;
+  B.applyReply(s, n + '. (a)');
+  assert.match(B.brief(s), /clean and minimal \(reply 1: "\(a\)"\)/);
+});
+const REQ = "We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP.";
+const verdict = (line, req) => B.audit(run(req || REQ), line)[0].verdict;
+test('Detector: matching line is backed', () => assert.strictEqual(verdict('Bakery website with order form'), 'backed'));
+test('Detector: refused feature is a contradiction', () => assert.strictEqual(verdict('Includes a blog'), 'contradicts'));
+test('Detector: out-of-scope heading agrees with a refusal', () => assert.strictEqual(verdict('Out of scope:\n- Blog'), 'backed'));
+test('Detector: new feature is flagged', () => assert.strictEqual(verdict('Online payment through Razorpay'), 'invented'));
+test('Detector: invented budget and page count are flagged', () => { assert.strictEqual(verdict('Budget: ₹40,000'), 'invented'); assert.strictEqual(verdict('5 pages'), 'invented'); });
+test('Detector: invented timeline is flagged', () => assert.strictEqual(verdict('Delivery within 2 weeks'), 'invented'));
+test('Detector: changed date is a contradiction', () => assert.strictEqual(verdict('Launch on 5 February 2027', 'Website by 20 January 2027.'), 'contradicts'));
+test('Detector: extra wording is not called fully backed', () => assert.strictEqual(verdict('Website with animations'), 'partly'));
+test('Detector: unrecognised line is never called backed', () => assert.strictEqual(verdict('Free hosting forever'), 'unchecked'));
+test('Detector: our own draft brief contains nothing invented or contradicted', () => {
+  const s = run(REQ);
+  assert.deepStrictEqual(B.audit(s, B.brief(s)).filter((r) => ['invented', 'contradicts'].includes(r.verdict)), []);
+});
+for (const word of ['basic', 'faster', 'polished', 'similar', 'strong', 'solid', 'interactive']) {
+  test('word from our evidence is flagged with a reason: ' + word, () => {
+    const c = run('We want it ' + word + '.').claims.find((x) => x.category === 'Vague wording');
+    assert.ok(c && c.why);
+  });
+}
+test('platform is confirmed with a quote', () => assert.ok(find(run('Design a website for us using Framer.'), 'Framer', 'Confirmed')));
+test('revisions and hosting are asked when not stated', () => {
+  const s = run('We need a website.');
+  assert.ok(find(s, 'm:revisions', 'Missing')); assert.ok(find(s, 'm:hosting', 'Missing'));
+});
+test('stated revisions are confirmed', () => assert.ok(find(run('Include two revisions.'), 'm:revisions', 'Confirmed')));

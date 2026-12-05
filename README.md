@@ -1,0 +1,61 @@
+# BriefReady: no quote, no claim
+
+Team Duo (Sanjeev, leader; Dominic). CodeAstra India 2026, Round 2.
+
+Paste a client's project request. BriefReady returns a draft brief that separates Confirmed, Unclear and Missing points, quotes the original wording, builds a deliverables checklist and writes numbered questions for the client. Everything can be edited and copied.
+
+## Run it
+Open `index.html` in a browser. No install, build step, account or API key.
+
+Tests (Node 18 or later): `node --test tests/*.test.js`
+
+## Completed features
+- One pasted request, shown beside the review
+- Extraction of deliverables, features, pages, dates, budget, responsibilities, approver and definition of done
+- Confirmed / Unclear / Missing labels; confirmed words stay highlighted in the original
+- Evidence Lock: a tool-made Confirmed point must match the exact source characters; click a quote to highlight it
+- List of sentences that no point uses
+- Vague-word flags with a plain-language reason and possible readings; none is assumed
+- Platforms (such as Framer or WordPress) extracted; revisions, hosting and domain asked when missing
+- Negation ("we don't need a blog") and hedging ("maybe later") handling
+- Editable points, brief, checklist and questions; copy buttons
+- Reply Loop: numbered client replies update points and cite the reply; contradictions are shown for the user to resolve
+- Invention Detector: paste any brief (chatbot or human) and see lines that add to, contradict or are not settled by the client's words
+- Optional save on this device (off by default), clear all, mobile layout
+
+## Technology
+Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `app.js` is the interface. Tests use Node's built-in test runner. No external libraries, APIs, AI models or datasets run in the product.
+
+## Privacy and security
+Text is processed in the browser. A Content Security Policy blocks outgoing connections from scripts. User text is inserted as text, never as HTML. Input is capped at 5,000 characters.
+
+## Changes from the Round 1 plan
+The technology matches the plan: HTML, CSS and JavaScript with a rules engine in the browser.
+
+| Round 1 plan | Round 2 status |
+| --- | --- |
+| Improvement 1: answer-merge loop | Built. Numbered replies update items with a new quote; conflicting answers are held for the user |
+| Improvement 2: vagueness lexicon with plain-language reasons | Built for the vague words reported in our evidence and others; each flag shows a reason |
+| Improvement 3: measured accuracy on hand-labelled requests | Not done yet. No accuracy figure is claimed |
+| Decision map including revisions, hosting and domain | Built |
+| Platforms extracted with quotes | Built for a short list of platforms |
+| Freelancer interviews and observation | Not yet recorded |
+| Not in the plan | Added Invention Detector, which checks briefs written elsewhere |
+| Not in the plan | Added possible readings for vague words; none enters the brief until the client answers |
+
+## Known limitations
+- Invention Detector compares recognised items, numbers and words; reworded points can be flagged or marked for manual reading, and it is not proof a line is right
+- English only, tuned for website requests
+- Only listed words and patterns are recognised; check "Sentences not used"
+- A matching quote proves the words exist, not that they were understood correctly
+- Reply answers rely on the client keeping the question numbers
+- Free-text answers are quoted as given and should be read by the user
+- No accuracy figure is claimed: the tests were written alongside the rules
+
+## Round 3: three major improvements
+1. **Client Answer Link:** a link that opens the questions as a simple phone form; answers return as a reply the tool can cite.
+2. **Hindi and Hinglish requests:** detect features, vague terms, negation and dates in mixed-language messages, keeping exact quotes.
+3. **Scope Change Guard:** compare a later message with the agreed brief, mark added, removed and changed items, and draft a change note for approval.
+
+## AI assistance
+The code, tests and documentation were produced with help from Claude (Anthropic). The team is responsible for reviewing, testing and explaining them.

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:">
+<title>BriefReady: no quote, no claim</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>BriefReady</h1>
+  <p>Paste a project request. See what is confirmed, what is unclear and what is missing. <strong>No quote, no claim.</strong></p>
+</header>
+<main>
+  <section class="card" aria-labelledby="h-in">
+    <h2 id="h-in">1. Paste the client's request</h2>
+    <label for="request" class="sr">Project request</label>
+    <textarea id="request" rows="5" maxlength="5000" placeholder="Example: We need a modern website for our bakery with an order form. We'll send photos. Need it ASAP."></textarea>
+    <div class="row">
+      <button id="go" class="primary">Review request</button>
+      <button id="example">Try an example</button>
+      <button id="clear">Clear all</button>
+      <label class="check"><input type="checkbox" id="save"> Save on this device</label>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="fine">Your text is processed in this browser and is not sent anywhere. English website requests work best.</p>
+  </section>
+
+  <div id="results" hidden>
+    <div class="cols">
+      <section class="card source" aria-labelledby="h-src">
+        <h2 id="h-src">Original wording</h2>
+        <div id="sources"></div>
+        <p class="fine">Confirmed words are shaded green. Select a quote to light it up here.</p>
+        <h3>Sentences not used</h3>
+        <ul id="unused"></ul>
+      </section>
+      <section class="card" aria-labelledby="h-rev">
+        <h2 id="h-rev">2. Review each point</h2>
+        <p id="counts"></p>
+        <div id="points"></div>
+        <details>
+          <summary>Add a point yourself</summary>
+          <div class="row">
+            <label class="sr" for="newcat">Type</label>
+            <select id="newcat"><option>Deliverable</option><option>Pages</option><option>Feature</option><option>Content</option><option>Date</option><option>Budget</option></select>
+            <label class="sr" for="newval">Detail</label>
+            <input id="newval" maxlength="200" placeholder="Detail you want to add">
+            <button id="add">Add</button>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="h-q">
+      <h2 id="h-q">3. Questions for the client</h2>
+      <label class="check"><input type="checkbox" id="allq"> Include all questions (default: top 5)</label>
+      <label class="sr" for="message">Questions to send</label>
+      <textarea id="message" rows="9"></textarea>
+      <div class="row"><button class="primary" data-copy="message">Copy questions</button></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-rep">
+      <h2 id="h-rep">4. Paste the client's reply</h2>
+      <label class="sr" for="reply">Client reply</label>
+      <textarea id="reply" rows="5" maxlength="5000" placeholder="1. Five pages&#10;2. 20 January 2027"></textarea>
+      <div class="row"><button id="apply" class="primary">Apply reply</button></div>
+    </section>
+
+    <div class="cols even">
+      <section class="card" aria-labelledby="h-b">
+        <h2 id="h-b">5. Editable brief</h2>
+        <label class="sr" for="brief">Draft brief</label>
+        <textarea id="brief" rows="22"></textarea>
+        <div class="row"><button class="primary" data-copy="brief">Copy brief</button><button data-reset="brief">Rebuild from points</button></div>
+      </section>
+      <section class="card" aria-labelledby="h-c">
+        <h2 id="h-c">Deliverables checklist</h2>
+        <label class="sr" for="checklist">Deliverables checklist</label>
+        <textarea id="checklist" rows="22"></textarea>
+        <div class="row"><button class="primary" data-copy="checklist">Copy checklist</button><button data-reset="checklist">Rebuild from points</button></div>
+      </section>
+    </div>
+    <section class="card" aria-labelledby="h-a">
+      <h2 id="h-a">6. Invention Detector: check any brief</h2>
+      <p class="fine">Paste a brief written by a chatbot, a teammate or yourself. Each line is checked against the client's words above.</p>
+      <label class="sr" for="other">Brief to check</label>
+      <textarea id="other" rows="7" maxlength="10000" placeholder="Paste another brief here, one point per line"></textarea>
+      <div class="row"><button id="audit" class="primary">Check against client's words</button><button id="sample">Load a made-up sample</button><button id="report" hidden>Copy report</button></div>
+      <p id="score" role="status"></p>
+      <div id="findings"></div>
+    </section>
+
+    <p class="fine">This is a draft made by rules. Read it before you send it: a matching quote proves the words exist, not that they were understood correctly.</p>
+  </div>
+</main>
+<footer>Team Duo · CodeAstra India 2026</footer>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

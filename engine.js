@@ -1,0 +1,395 @@
+/* BriefReady engine: deterministic rules. Runs in the browser and in Node. No network, no AI model. */
+(function (root) {
+  'use strict';
+  const MAX = 5000;
+  const re = (s) => new RegExp('\\b(?:' + s + ')\\b', 'gi');
+
+  const DELIVERABLES = [
+    ['Website', 'web ?sites?|web ?pages?(?= for)|site'],
+    ['Landing page', 'landing pages?'],
+    ['Online store', 'online (?:store|shop)|e-?commerce(?: (?:site|website|store))?|web ?shop'],
+    ['Mobile app', '(?:mobile|android|ios|phone) app(?:lication)?s?'],
+    ['Web app', 'web app(?:lication)?s?'],
+    ['Logo', 'logo(?: design)?']
+  ];
+  const FEATURES = [
+    ['Order form', 'order(?:ing)? forms?|online order(?:s|ing)?'],
+    ['Contact form', 'contact forms?|enquiry forms?|inquiry forms?'],
+    ['Booking', 'booking(?: (?:form|system|page))?s?|appointments?(?: (?:form|system|booking))?|reservations?'],
+    ['Online payment', '(?:online )?payments?(?: gateway)?|pay online|razorpay|stripe|upi'],
+    ['Photo gallery', '(?:photo |image )?gallery'],
+    ['Blog', 'blog'],
+    ['User login', 'log ?in|sign ?in|sign ?up|user accounts?'],
+    ['Search', 'search(?: (?:bar|feature|option))?'],
+    ['Product catalogue', '(?:product )?catalog(?:ue)?|product list(?:ing)?s?'],
+    ['Shopping cart', '(?:shopping )?cart|checkout'],
+    ['Chat or WhatsApp button', 'whats ?app(?: button)?|live chat|chat ?bot'],
+    ['Map', '(?:google )?maps?'],
+    ['Newsletter signup', 'newsletter'],
+    ['Admin panel', 'admin (?:panel|dashboard|page)'],
+    ['Testimonials', 'testimonials|reviews section'],
+    ['SEO', 'seo'],
+    ['Menu', '(?<!navigation )menu'],
+    ['Multiple languages', 'multi-?lingual|multiple languages']
+  ];
+  const VAGUE = {
+    'modern': ['style', 'Visual style', ['clean and minimal', 'bold and colourful', 'similar to a website you can share']],
+    'simple': ['scope', 'Meaning of "simple"', ['very few pages', 'a plain visual design', 'easy for you to update yourself']],
+    'professional': ['style', 'Meaning of "professional"', ['formal and corporate', 'polished but friendly', 'similar to a competitor you can name']],
+    'clean': ['style', 'Meaning of "clean"', ['lots of empty space', 'few colours', 'similar to a website you can share']],
+    'minimal(?:ist)?': ['style', 'Meaning of "minimal"', ['black and white', 'few elements on each page', 'similar to a website you can share']],
+    'attractive|beautiful|nice|cool|good[- ]looking|catchy': ['style', 'Meaning of the style wording', ['elegant and quiet', 'bright and playful', 'similar to a website you can share']],
+    'premium|luxury|classy': ['style', 'Meaning of "premium"', ['dark and elegant', 'light and spacious', 'similar to a brand you can name']],
+    'user[- ]friendly|easy to use|intuitive': ['quality', 'Meaning of "easy to use"', ['works well on phones', 'visitors finish the main task in a few clicks', 'you can update it yourself']],
+    'fast': ['quality', 'Meaning of "fast"', ['pages load quickly', 'delivered soon', 'both']],
+    'asap|a\\.s\\.a\\.p\\.?|as soon as possible|urgent(?:ly)?|quickly|quick|soon|immediately': ['deadline', 'Deadline wording', ['within one week', 'within one month', 'tied to an event on a date you can give']],
+    'cheap|affordable|low[- ]cost|reasonable (?:price|budget)|small budget|tight budget': ['budget', 'Budget wording', ['a fixed maximum amount', 'the lowest-cost version first, extras later', 'open to quotes in a range you can give']],
+    'etc\\.?|and so on|and stuff|something like that': ['scope', 'Open-ended list', ['the list is complete', 'there are more items you will name']],
+    'basic': ['scope', 'Meaning of "basic"', ['only the essential pages', 'a plain design', 'no extra functions for now']],
+    'faster': ['quality', 'Meaning of "faster"', ['pages load faster than today', 'the work is delivered sooner', 'visitors finish a task in fewer steps']],
+    'polished': ['style', 'Meaning of "polished"', ['consistent colours and fonts', 'smoother layout on phones', 'similar to a website you can share']],
+    'similar': ['scope', 'Meaning of "similar"', ['similar look', 'similar functions', 'both, for a website you can name']],
+    'strong|solid': ['quality', 'Meaning of "strong" or "solid"', ['reliable with no errors', 'a more convincing design', 'bringing in more enquiries']],
+    'interactive': ['scope', 'Meaning of "interactive"', ['animations', 'forms or tools visitors use', 'accounts or live content']],
+    'some|a few|several': ['scope', 'Unspecified quantity', ['an exact number you can give', 'a rough range']]
+  };
+  /* Plain-language reason shown with each vague-word flag. */
+  const WHY = { style: 'It describes taste, so two people can picture different designs.', scope: 'It does not say how much work is included.', quality: 'There is no way to test whether it has been achieved.', deadline: 'It is not a calendar date.', budget: 'It is not an amount.' };
+  const PLATFORMS = [['Framer', 'framer'], ['WordPress', 'word ?press'], ['Shopify', 'shopify'], ['Wix', 'wix'], ['Webflow', 'webflow'], ['React', 'react(?:\\.?js)?(?= (?:app|website|site|front|developer|native)|[.,;]|$)'], ['Android', 'android'], ['iOS', 'ios']];
+  const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  const EXACT_DATE = new RegExp('\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? ' + MONTH + '(?:,? \\d{4})?|' + MONTH + ' \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})(?![\\w/])', 'gi');
+  const LOOSE_DATE = re('(?:by|before|on|until) (?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|diwali|christmas|new year|month[- ]end|end of (?:the )?(?:week|month|year))|(?:in|within) (?:\\d+|a|one|two|three|four|a few) (?:days?|weeks?|months?)|next (?:week|month|year)|this (?:week|month)|tomorrow|(?:by|before|in) ' + MONTH);
+  const MONEY = /(?:(?:₹|\$|€|£|\brs\.?|\binr\b|\busd\b)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|lakhs?)\b)?|\b\d[\d,]*(?:\.\d+)?\s?(?:k\s)?(?:rupees|dollars|inr|usd)\b|\bbudget (?:is|of|:)?\s?(?:around |about |under |up to )?\d[\d,]*(?:\s?(?:k|lakhs?)\b)?)/gi;
+  const PAGECOUNT = re('(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?');
+  const NAMEDPAGE = re('(?:home|about(?: us)?|contact(?: us)?|pricing|services|products|faq|portfolio|team) pages?');
+  const RESP = re("(?:we|i|our team|the client|you)(?:'ll| will| can| shall| need to| have to| must| should| are going to) (?:also )?(?:send|provide|share|write|give|supply|upload|create|arrange|handle|manage|host|design)(?: (?!and\\b|but\\b)[\\w'’-]+){0,5}");
+  const APPROVER = re("(?:[A-Z]?[\\w'’]+ ){0,3}(?:will|must|should|has to) (?:approve|sign off)(?: (?!and\\b|but\\b)[\\w'’]+){0,4}|(?:approval|sign[- ]off) (?:from|by) (?:the |our |my )?[\\w'’]+");
+  const DONE = re("(?:definition of done|done when|complete when|success (?:means|is when))[^.!?\\n]*");
+
+  const HEDGE = /\b(?:maybe|might|may be|possibly|perhaps|not sure|unsure|if possible|if budget allows|later|could|probably|optional(?:ly)?|thinking (?:of|about)|not decided|either)\b/i;
+  const NEG_BEFORE = /\b(?:no|not|don'?t|do not|doesn'?t|does not|won'?t|will not|without|skip|exclude|never|no need (?:for|of))\b/i;
+  const NEG_AFTER = /^\s*(?:is |are )?(?:not (?:needed|required|wanted|necessary)|isn'?t (?:needed|required)|aren'?t (?:needed|required))/i;
+
+  /* Split into sentences, keeping character positions in the original text. */
+  function sentences(text) {
+    const out = [];
+    const rx = /(?:[^.!?\n]|\.(?=\w)|(?<=\b(?:rs|e\.g|i\.e))\.)+[.!?]*/gi;
+    let m;
+    while ((m = rx.exec(text))) {
+      const lead = m[0].length - m[0].trimStart().length;
+      const t = m[0].trim();
+      if (/\w/.test(t) && !/^\d{1,2}[.)]$/.test(t)) out.push({ start: m.index + lead, end: m.index + lead + t.length, text: t });
+    }
+    return out;
+  }
+  /* The clause around a match limits how far negation and hedging reach. */
+  function clauseAround(s, from, to) {
+    const cut = /[;:()]|,(?!\d)|\bbut\b|\bhowever\b|\band (?=(?:we|i|you|please|also|want|need)\b)/gi;
+    let a = 0, b = s.length, m;
+    while ((m = cut.exec(s))) {
+      if (m.index + m[0].length <= from) a = m.index + m[0].length;
+      else if (m.index >= to) { b = m.index; break; }
+    }
+    return { before: s.slice(a, from), after: s.slice(to, b), whole: s.slice(a, b) };
+  }
+  function polarity(sentence, from, to) {
+    const c = clauseAround(sentence, from, to);
+    if (HEDGE.test(c.whole) || /\?\s*$/.test(sentence) || /\bnot sure\b/i.test(sentence.slice(0, from))) return 'hedged';
+    if (NEG_AFTER.test(c.after) || (NEG_BEFORE.test(c.before.replace(/\bnot only\b/gi, '')))) return 'negated';
+    return 'plain';
+  }
+  function all(rx, s) {
+    rx.lastIndex = 0;
+    const out = []; let m;
+    while ((m = rx.exec(s))) { out.push({ i: m.index, t: m[0] }); if (!m[0]) rx.lastIndex++; }
+    return out;
+  }
+
+  function extract(text, src) {
+    const claims = [];
+    const add = (c) => claims.push(Object.assign({ source: src, label: 'Confirmed', origin: 'tool', question: '', readings: [], priority: 50 }, c));
+    for (const s of sentences(text)) {
+      const taken = [];
+      const free = (i, n) => !taken.some(([a, b]) => i < b && i + n > a);
+      const at = (h) => ({ start: s.start + h.i, end: s.start + h.i + h.t.length, quote: h.t });
+      const item = (category, key, name, h, priority) => {
+        const p = polarity(s.text, h.i, h.i + h.t.length);
+        const base = Object.assign({ category, key, field: name, priority }, at(h));
+        if (p === 'plain') add(Object.assign(base, { value: name }));
+        else if (p === 'negated') add(Object.assign(base, { value: 'Not wanted: ' + name, excluded: true }));
+        else add(Object.assign(base, { value: name + ' (not decided)', label: 'Unclear', question: 'Should ' + name.toLowerCase() + ' be part of this project? You wrote "' + s.text + '"' }));
+      };
+      for (const h of all(RESP, s.text)) {
+        const p = polarity(s.text, h.i, h.i + h.t.length);
+        add(Object.assign({ category: 'Responsibility', key: 'resp:' + h.t.toLowerCase(), field: 'Responsibility', value: h.t, priority: 40 }, at(h),
+          p === 'plain' ? {} : { label: 'Unclear', question: 'Please confirm who is responsible here: "' + s.text + '"' }));
+      }
+      for (const h of all(APPROVER, s.text)) add(Object.assign({ category: 'Approval', key: 'approver', field: 'Approver', value: h.t, priority: 45 }, at(h),
+        polarity(s.text, h.i, h.i + h.t.length) === 'plain' ? {} : { label: 'Unclear', question: 'Who gives final approval? You wrote "' + s.text + '"' }));
+      for (const h of all(/\b(?:(?:\d+|one|two|three|four|five) (?:rounds? of )?revisions?|revisions? (?:included|rounds?)[^.!?\n]*|(?:domain|hosting)(?: and (?:domain|hosting))?(?: is| are)? (?:ready|already [\w ]+|provided by [\w ]+))/gi, s.text)) {
+        const rev = /revision/i.test(h.t);
+        add(Object.assign({ category: rev ? 'Revisions' : 'Hosting and domain', key: rev ? 'm:revisions' : 'm:hosting', field: rev ? 'Revisions' : 'Hosting and domain', value: h.t, priority: 44 }, at(h),
+          polarity(s.text, h.i, h.i + h.t.length) === 'plain' ? {} : { label: 'Unclear', question: 'Please confirm: "' + s.text + '"' }));
+      }
+      for (const h of all(DONE, s.text)) add(Object.assign({ category: 'Definition of done', key: 'done', field: 'Definition of done', value: h.t, priority: 30 }, at(h)));
+      for (const list of [[DELIVERABLES, 'Deliverable', 10], [FEATURES, 'Feature', 15], [PLATFORMS, 'Platform', 26]]) {
+        for (const [name, pat] of list[0]) {
+          const hits = all(re(pat), s.text).filter((h) => free(h.i, h.t.length));
+          if (!hits.length) continue;
+          const h = hits[0];
+          if (list[1] === 'Deliverable') taken.push([h.i, h.i + h.t.length]);
+          item(list[1], name, name, h, list[2]);
+        }
+      }
+      for (const h of all(PAGECOUNT, s.text)) {
+        const p = polarity(s.text, h.i, h.i + h.t.length);
+        add(Object.assign({ category: 'Pages', key: 'pagecount', field: 'Number of pages', value: h.t.replace('-', ' '), priority: 12 }, at(h),
+          p === 'plain' && !/\b(?:around|about|roughly|or so|\d\s?-\s?\d)\b/i.test(s.text) ? {} : { label: 'Unclear', question: 'How many pages exactly? You wrote "' + s.text + '"' }));
+      }
+      for (const h of all(NAMEDPAGE, s.text)) item('Pages', 'page:' + h.t.toLowerCase().replace(/ pages?$/, ''), h.t.replace(/^./, (x) => x.toUpperCase()), h, 13);
+      for (const h of all(EXACT_DATE, s.text)) {
+        taken.push([h.i, h.i + h.t.length]);
+        const p = polarity(s.text, h.i, h.i + h.t.length);
+        const hasYear = /\d{4}|\/\d{2}$/.test(h.t);
+        add(Object.assign({ category: 'Date', key: 'date', field: 'Date', value: h.t + (hasYear ? '' : ' (year not stated)'), priority: 20 }, at(h),
+          p === 'plain' ? {} : { label: 'Unclear', question: 'Is "' + h.t + '" a firm date? You wrote "' + s.text + '"' }));
+      }
+      for (const h of all(LOOSE_DATE, s.text)) {
+        if (!free(h.i, h.t.length)) continue;
+        taken.push([h.i, h.i + h.t.length]);
+        add(Object.assign({ category: 'Date', key: 'looseDate', field: 'Relative date', value: h.t, label: 'Unclear', priority: 20, question: 'What exact calendar date do you mean by "' + h.t + '"?' }, at(h)));
+      }
+      for (const h of all(MONEY, s.text)) {
+        const firm = polarity(s.text, h.i, h.i + h.t.length) === 'plain' && !/\b(?:around|about|roughly|approx\w*|under|up to|max\w*)\b|\d\s?(?:-|to)\s?(?:₹|\$|rs)?\s?\d/i.test(s.text);
+        add(Object.assign({ category: 'Budget', key: 'budget', field: 'Budget', value: h.t, priority: 22 }, at(h),
+          firm ? {} : { label: 'Unclear', question: 'What is the firm budget? You wrote "' + s.text + '"' }));
+      }
+      for (const pat of Object.keys(VAGUE)) {
+        const h = all(re(pat), s.text)[0] || (pat.startsWith('etc') ? all(/\betc\b\.?/gi, s.text)[0] : null);
+        if (!h) continue;
+        const [topic, field, readings] = VAGUE[pat];
+        const lead = topic === 'deadline' ? 'What date must this be live? By "' + h.t + '" do you mean: ' : 'When you say "' + h.t + '", do you mean: ';
+        add(Object.assign({ category: 'Vague wording', key: 'vague:' + pat, topic, why: WHY[topic], field, value: '"' + h.t + '" can be read in more than one way', label: 'Unclear', readings, priority: { deadline: 18, scope: 25, budget: 24, quality: 42, style: 35 }[topic], question: lead + readings.map((r, i) => '(' + 'abc'[i] + ') ' + r).join(', ') + '?' }, at(h)));
+      }
+    }
+    return claims;
+  }
+
+  function missing(claims) {
+    const has = (f) => claims.some(f);
+    const cat = (c) => has((x) => x.category === c);
+    const vague = (t) => has((x) => x.topic === t);
+    const out = [];
+    const need = (cond, key, category, field, priority, question) => { if (cond) out.push({ category, key, field, value: 'To be confirmed', label: 'Missing', source: null, start: -1, end: -1, quote: '', origin: 'tool', readings: [], priority, question }); };
+    need(!cat('Deliverable'), 'm:deliverable', 'Deliverable', 'Main deliverable', 1, 'What exactly should we build (for example a website, an app or a logo)?');
+    need(!cat('Pages'), 'pagecount', 'Pages', 'Pages', 12, 'Which pages do you need, and how many?');
+    need(!cat('Feature'), 'm:features', 'Feature', 'Main functions', 14, 'What must visitors be able to do on it?');
+    need(has((x) => ['Order form', 'Booking', 'Shopping cart', 'Online store'].includes(x.key) && !x.excluded) && !has((x) => x.key === 'Online payment'), 'm:payment', 'Feature', 'Payment handling', 16, 'Should customers pay online, or only send a request?');
+    need(!has((x) => x.category === 'Responsibility' && /text|content|copy|writ/i.test(x.quote)), 'm:text', 'Content', 'Who writes the text', 28, 'Who will write the text for each page?');
+    need(!has((x) => x.category === 'Responsibility' && /photo|image|picture|video|content|logo/i.test(x.quote)), 'm:images', 'Content', 'Who provides images', 32, 'Who will provide the photos, logo and other images?');
+    need(!cat('Date') && !vague('deadline'), 'date', 'Date', 'Deadline', 19, 'What date must this be finished?');
+    need(!cat('Budget') && !vague('budget'), 'budget', 'Budget', 'Budget', 23, 'What is your budget?');
+    need(!has((x) => /revision/i.test(x.quote)), 'm:revisions', 'Revisions', 'Revisions', 48, 'How many rounds of changes should be included?');
+    need(!has((x) => /hosting|domain/i.test(x.quote)), 'm:hosting', 'Hosting and domain', 'Hosting and domain', 44, 'Do you already have a domain and hosting, and who will pay for them?');
+    need(!cat('Definition of done'), 'done', 'Definition of done', 'Definition of done', 30, 'How will we both know the work is finished?');
+    need(!cat('Approval'), 'approver', 'Approval', 'Approver', 46, 'Who gives final approval?');
+    need(!vague('style') && !has((x) => x.category === 'Deliverable' && x.key === 'Logo'), 'm:style', 'Design', 'Visual style', 38, 'What visual style do you want? An example link would help.');
+    return out;
+  }
+
+  /* Evidence Lock: a Confirmed claim must point at the exact words in its source. */
+  function verify(claim, sources) {
+    const s = claim.source === null ? undefined : sources[claim.source];
+    return typeof s === 'string' && !!claim.quote && claim.start >= 0 && s.slice(claim.start, claim.end) === claim.quote;
+  }
+  function lock(claims, sources) {
+    for (const c of claims) if (c.label === 'Confirmed' && c.origin === 'tool' && !verify(c, sources)) { c.label = 'Unclear'; c.question = c.question || 'Please confirm: ' + c.field; }
+    return claims;
+  }
+
+  const SINGLE = ['date', 'budget', 'pagecount', 'approver'];
+  const norm = (v) => String(v).toLowerCase().replace(/\(.*?\)|[,\s]|(?:st|nd|rd|th)\b/g, '');
+  /* Two different confirmed statements about the same thing are a conflict the user must resolve. */
+  function conflicts(claims) {
+    const groups = {};
+    for (const c of claims) {
+      if (c.label === 'Missing' || c.dropped) continue;
+      if (!(SINGLE.includes(c.key) || c.category === 'Feature' || c.category === 'Deliverable')) continue;
+      if (c.label !== 'Confirmed' && !c.conflict) continue;
+      (groups[c.key] = groups[c.key] || []).push(c);
+    }
+    for (const list of Object.values(groups)) {
+      const distinct = new Set(list.map((c) => SINGLE.includes(c.key) ? norm(c.value) : String(!!c.excluded)));
+      if (distinct.size < 2) continue;
+      const q = 'You gave different answers about ' + list[0].field.toLowerCase() + ': ' + list.map((c) => '"' + c.quote + '"').join(' and ') + '. Which is correct?';
+      for (const c of list) { c.label = 'Unclear'; c.conflict = list[0].key; c.question = q; c.priority = 2; }
+    }
+    return claims;
+  }
+
+  function dedupe(claims) {
+    const seen = new Set();
+    return claims.filter((c) => { const k = c.key + '|' + c.label + '|' + c.value.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  let counter = 0;
+  const number = (list) => { for (const c of list) if (!c.id) c.id = 'c' + Date.now().toString(36) + '-' + (++counter); return list; };
+
+  function analyze(request) {
+    const text = String(request).slice(0, MAX);
+    const found = dedupe(extract(text, 0));
+    const claims = number(conflicts(lock(found, [text])).concat(missing(found)));
+    return { sources: [text], claims, sent: null };
+  }
+
+  function questions(state) {
+    const seen = new Set();
+    return state.claims.filter((c) => !c.dropped && c.label !== 'Confirmed' && c.question)
+      .sort((a, b) => a.priority - b.priority)
+      .filter((c) => !seen.has(c.question) && seen.add(c.question));
+  }
+
+  /* Reply Loop: numbered lines answer the numbered questions; other lines are read like a request. */
+  function applyReply(state, reply) {
+    const text = String(reply).slice(0, MAX);
+    const src = state.sources.length;
+    const asked = state.sent || questions(state).map((c) => c.id);
+    state.sources.push(text);
+    const fresh = [];
+    const lineRx = /[^\n]+/g; let m; const answered = [];
+    while ((m = lineRx.exec(text))) {
+      const n = /^(\s*(?:q\s*)?(\d{1,2})\s*[.):\-]\s+)(.*\S)\s*$/i.exec(m[0]);
+      if (!n) continue;
+      const target = state.claims.find((c) => c.id === asked[Number(n[2]) - 1]);
+      if (!target || target.dropped) continue;
+      const start = m.index + n[1].length, quote = n[3], end = start + quote.length;
+      answered.push([m.index, m.index + m[0].length]);
+      const inner = extract(quote, src);
+      const weak = HEDGE.test(quote) || /\?\s*$|\b(?:don'?t know|no idea|will (?:tell|confirm|let you know)|tbd|to be (?:decided|confirmed))\b/i.test(quote) || inner.some((c) => c.category === 'Vague wording' || c.key === 'looseDate');
+      if (weak) { target.note = 'Client replied "' + quote + '" but this is still open.'; continue; }
+      /* A date, budget or page question is only settled by an answer of that kind. */
+      const kind = target.topic === 'deadline' ? 'date' : target.topic === 'budget' ? 'budget' : target.key;
+      const isDate = inner.some((c) => c.key === 'date');
+      const wrong = (kind === 'date' && !isDate) || (kind === 'budget' && (isDate || !/\d/.test(quote))) || (kind === 'pagecount' && (isDate || !/\d|\bpages?\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b|home|about|contact/i.test(quote)));
+      if (wrong) { target.note = 'Reply "' + quote + '" does not look like an answer to this question, so it is still open.'; for (const c of inner) if (c.category !== 'Vague wording') fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start })); continue; }
+      const same = inner.filter((c) => c.key === target.key);
+      const letter = /^\(?([abc])\)?\.?$/i.exec(quote);
+      const picked = letter && target.readings[letter[1].toLowerCase().charCodeAt(0) - 97];
+      if (target.conflict) for (const c of state.claims) if (c.conflict === target.conflict) { c.dropped = true; }
+      target.dropped = true;
+      fresh.push({ category: target.category === 'Vague wording' ? (target.topic === 'deadline' ? 'Date' : target.topic === 'budget' ? 'Budget' : 'Clarification') : target.category,
+        key: target.category === 'Vague wording' ? (target.topic === 'deadline' ? 'date' : target.topic === 'budget' ? 'budget' : 'answer:' + target.key) : target.key,
+        field: target.topic === 'deadline' ? 'Deadline' : target.topic === 'budget' ? 'Budget' : target.field, value: picked || (same.length === 1 && SINGLE.includes(target.key) ? same[0].value : quote),
+        label: 'Confirmed', source: src, start, end, quote, origin: 'tool', readings: [], priority: target.priority, question: '', answers: target.question, excluded: (same.length === 1 && !!same[0].excluded) || (['Feature', 'Deliverable'].includes(target.category) && /^no\b/i.test(quote)) });
+      for (const c of inner) if (c.key !== target.key && c.category !== 'Vague wording' && !(target.category === 'Pages' && c.category === 'Pages')) fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start }));
+    }
+    for (const c of extract(text, src)) if (!answered.some(([a, b]) => c.start >= a && c.start < b)) fresh.push(c);
+    /* A reply that settles a missing item removes the placeholder. */
+    for (const f of fresh) for (const c of state.claims) if (c.label === 'Missing' && (c.key === f.key || (c.key === 'm:features' && f.category === 'Feature') || (c.key === 'm:deliverable' && f.category === 'Deliverable') || (c.key === 'm:payment' && f.key === 'Online payment') || (c.key === 'pagecount' && f.category === 'Pages'))) c.dropped = true;
+    const added = number(dedupe(fresh).filter((f) => !state.claims.some((c) => !c.dropped && c.key === f.key && c.label === f.label && c.value.toLowerCase() === f.value.toLowerCase())));
+    state.claims.push(...added);
+    lock(state.claims, state.sources);
+    conflicts(state.claims);
+    state.sent = null;
+    return added.length;
+  }
+
+  /* Resolve a conflict: the user picks the statement that stands. */
+  function resolve(state, id) {
+    const win = state.claims.find((c) => c.id === id);
+    if (!win || !win.conflict) return;
+    for (const c of state.claims) if (c.conflict === win.conflict && c !== win) c.dropped = true;
+    delete win.conflict; win.label = 'Confirmed'; win.question = ''; win.resolved = true;
+  }
+
+  function unused(state) {
+    const out = [];
+    state.sources.forEach((text, i) => { for (const s of sentences(text)) if (!state.claims.some((c) => c.source === i && c.start < s.end && c.end > s.start)) out.push(Object.assign({ source: i }, s)); });
+    return out;
+  }
+
+  const from = (c) => c.origin === 'user' ? ' (added or edited by you)' : c.source === null ? ' (set by you)' : ' (' + (c.source === 0 ? 'request' : 'reply ' + c.source) + ': "' + c.quote + '")';
+  const SECTIONS = [['Deliverables', ['Deliverable']], ['Pages', ['Pages']], ['Features', ['Feature']], ['Platform', ['Platform']], ['Revisions', ['Revisions']], ['Hosting and domain', ['Hosting and domain']], ['Content and responsibilities', ['Responsibility', 'Content']], ['Design and clarifications', ['Design', 'Clarification']], ['Dates', ['Date']], ['Budget', ['Budget']], ['Definition of done', ['Definition of done']], ['Approval', ['Approval']]];
+  function brief(state) {
+    const live = state.claims.filter((c) => !c.dropped);
+    const lines = ['PROJECT BRIEF (draft)', ''];
+    for (const [title, cats] of SECTIONS) {
+      lines.push(title);
+      const here = live.filter((c) => cats.includes(c.category));
+      const ok = here.filter((c) => c.label === 'Confirmed');
+      for (const c of ok) lines.push('- ' + (c.answers ? c.field + ': ' : '') + c.value + from(c));
+      const open = [...new Set(here.filter((c) => c.label !== 'Confirmed').map((c) => c.field))];
+      for (const f of open) lines.push('- ' + f + ': To be confirmed');
+      if (!ok.length && !open.length) lines.push('- To be confirmed');
+      lines.push('');
+    }
+    const vague = live.filter((c) => c.category === 'Vague wording' && c.label !== 'Confirmed');
+    if (vague.length) { lines.push('Wording still open'); for (const c of vague) lines.push('- "' + c.quote + '": To be confirmed'); lines.push(''); }
+    state.sources.forEach((s, i) => lines.push(i === 0 ? 'Original request' : 'Client reply ' + i, '"' + s.trim() + '"', ''));
+    return lines.join('\n').trim();
+  }
+  function checklist(state) {
+    const live = state.claims.filter((c) => !c.dropped && !c.excluded);
+    const work = ['Deliverable', 'Pages', 'Feature', 'Responsibility', 'Content'];
+    const ok = live.filter((c) => c.label === 'Confirmed' && work.includes(c.category)).map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value);
+    const open = [...new Set(live.filter((c) => c.label !== 'Confirmed' && work.includes(c.category)).map((c) => '[ ] To be confirmed: ' + c.field))];
+    const no = state.claims.filter((c) => !c.dropped && c.excluded && c.label === 'Confirmed').map((c) => '- ' + (c.answers ? c.field + ': ' : '') + c.value);
+    return ['DELIVERABLES CHECKLIST', ...(ok.length ? ok : ['(nothing confirmed yet)']), ...open, ...(no.length ? ['', 'OUT OF SCOPE (stated by client)', ...no] : [])].join('\n');
+  }
+  function message(state, all_) {
+    const q = questions(state);
+    const pick = all_ ? q : q.slice(0, 5);
+    if (!pick.length) return 'No open questions found. Please still review the brief with the client.';
+    return 'Before we start, could you answer these? Please reply using the same numbers.\n\n' + pick.map((c, i) => (i + 1) + '. ' + c.question).join('\n');
+  }
+
+  /* Invention Detector: check someone else's brief against what the client actually wrote. */
+  const COMMON = new Set('a an the and or of to for with in on at by from is are be will shall should must can we our you your their it its this that as project brief website site include includes including included feature features page pages deliverable deliverables client need needs needed require requires required requirement requirements want wanted add build create provide provides provided send sends budget date deadline scope not no out request reply'.split(' '));
+  const words = (t) => (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).map((w) => w.length > 3 ? w.replace(/s$/, '') : w);
+  const RANK = { contradicts: 5, invented: 4, unsettled: 3, unchecked: 2, partly: 1, backed: 0 };
+  function audit(state, draft) {
+    const said = state.claims.filter((c) => c.source !== null && !c.dropped && c.category !== 'Vague wording');
+    const source = state.sources.join('\n');
+    const known = new Set(words(source));
+    const out = []; let outOfScope = false;
+    for (const raw of String(draft).slice(0, MAX * 2).split('\n')) {
+      let line = raw.replace(/^\s*(?:#{1,6}|[-*•]|\d{1,2}[.)]|\[[ x]?\])\s*/i, '').replace(/\*\*|__/g, '').trim();
+      if (/^(?:original request|client reply \d+)$/i.test(line)) break; /* quoted source text is not a claim */
+      line = line.replace(/\s*\((?:request|reply \d+): ".*"\)$/, '');
+      if (!/[\p{L}\p{N}]/u.test(line) || /\bto be confirmed\b/i.test(line)) continue; /* open items claim nothing */
+      if (SECTIONS.some(([t]) => t.toLowerCase() === line.toLowerCase()) || /^wording still open$/i.test(line)) continue;
+      if (/^[^.!?]{0,40}:$/.test(line) || /^#/.test(raw.trim()) || /^(?:project brief|deliverables|features|pages|budget|timeline|dates|scope|out of scope|not included)(?: \(draft\))?$/i.test(line)) { outOfScope = /out of scope|not included|exclu/i.test(line); continue; }
+      const excludedLine = outOfScope || /^(?:out of scope|not included|excluded|not wanted)\b/i.test(line);
+      const findings = [];
+      const items = extract(line, 0).filter((c) => c.category !== 'Vague wording' && c.category !== 'Responsibility');
+      for (const it of items) {
+        const same = said.filter((c) => c.key === it.key);
+        const ok = same.filter((c) => c.label === 'Confirmed');
+        const name = it.field + ' "' + it.quote + '"';
+        const add = (verdict, text, c) => findings.push({ verdict, text, evidence: c ? c.quote : '', source: c ? c.source : null, start: c ? c.start : -1, end: c ? c.end : -1 });
+        if (!same.length) add('invented', name + ' was not found in the client\'s words.');
+        else if (!ok.length) add('unsettled', name + ' is not settled by the client.', same[0]);
+        else if (SINGLE.includes(it.key)) {
+          const m = ok.find((c) => norm(c.value) === norm(it.value));
+          if (m) add('backed', name + ' matches.', m); else add('contradicts', name + ' differs from what the client wrote.', ok[0]);
+        } else if (it.category === 'Feature' || it.category === 'Deliverable') {
+          const no = excludedLine || !!it.excluded;
+          const m = ok.find((c) => !!c.excluded === no);
+          if (m) add('backed', name + ' matches.', m); else add('contradicts', name + (no ? ' is excluded here, but the client asked for it.' : ' is included here, but the client said no.'), ok[0]);
+        } else add('backed', name + ' matches.', ok[0]);
+      }
+      const nums = (line.match(/\d[\d,]*/g) || []).filter((n) => !known.has(n) && !words(source.replace(/,/g, '')).includes(n.replace(/,/g, '')));
+      if (nums.length) findings.push({ verdict: 'invented', text: 'Number(s) the client never wrote: ' + nums.join(', '), evidence: '', source: null });
+      const extra = [...new Set(words(line))].filter((w) => !known.has(w) && !COMMON.has(w) && !/^\d+$/.test(w));
+      let verdict = findings.reduce((v, f) => RANK[f.verdict] > RANK[v] ? f.verdict : v, 'backed');
+      if (!findings.length) {
+        const at = source.toLowerCase().indexOf(line.toLowerCase().replace(/[.]+$/, ''));
+        if (at < 0) verdict = 'unchecked';
+      } else if (verdict === 'backed' && extra.length) verdict = 'partly';
+      out.push({ line, verdict, findings, extra });
+    }
+    return out;
+  }
+
+  const api = { audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
+})(this);

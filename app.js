@@ -1,0 +1,139 @@
+/* BriefReady interface. All user text is inserted with textContent, never as HTML. */
+(function () {
+  'use strict';
+  const B = window.BriefReady, $ = (id) => document.getElementById(id), KEY = 'briefready';
+  let state = null, active = null;
+  const edited = { brief: false, checklist: false, message: false };
+  const builders = { brief: () => B.brief(state), checklist: () => B.checklist(state), message: () => B.message(state, $('allq').checked) };
+  const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
+  const say = (t) => { $('status').textContent = t; };
+  const store = (fn) => { try { return fn(window.localStorage); } catch (e) { return null; } };
+  const persist = () => store((s) => $('save').checked && state ? s.setItem(KEY, JSON.stringify({ state, edited, text: { brief: $('brief').value, checklist: $('checklist').value, message: $('message').value } })) : s.removeItem(KEY));
+
+  function show(source, start, end) { active = { source, start, end }; renderSources(); const m = document.querySelector('mark.on'); if (m) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+
+  /* Confirmed quotes stay highlighted; the selected quote is shown stronger. */
+  function marked(text, i) {
+    const spans = state.claims.filter((c) => !c.dropped && c.label === 'Confirmed' && c.source === i && B.verify(c, state.sources)).map((c) => [c.start, c.end]);
+    const on = active && active.source === i ? [active.start, active.end] : null;
+    const cuts = [...new Set([0, text.length, ...spans.flat(), ...(on || [])])].sort((x, y) => x - y);
+    return cuts.slice(0, -1).map((from, k) => {
+      const to = cuts[k + 1], part = text.slice(from, to), inside = ([x, y]) => from >= x && to <= y;
+      if (on && inside(on)) return el('mark', { className: 'on', textContent: part });
+      return spans.some(inside) ? el('mark', { className: 'ok', textContent: part }) : part;
+    });
+  }
+
+  function renderSources() {
+    $('sources').replaceChildren(...state.sources.map((text, i) => el('div', {}, el('h3', { textContent: i ? 'Client reply ' + i : 'Request' }), el('p', { className: 'raw' }, ...marked(text, i)))));
+    const u = B.unused(state);
+    $('unused').replaceChildren(...(u.length ? u.map((s) => { const b = el('button', { className: 'quote', textContent: s.text }); b.onclick = () => show(s.source, s.start, s.end); return el('li', {}, b); }) : [el('li', { textContent: 'Every sentence is linked to at least one point.' })]));
+  }
+
+  function card(c) {
+    const icon = { Confirmed: '✓', Unclear: '?', Missing: '○' }[c.label];
+    const box = el('article', { className: 'point ' + c.label.toLowerCase() });
+    const sel = el('select', { ariaLabel: 'Label for ' + c.field });
+    for (const l of ['Confirmed', 'Unclear', 'Missing']) sel.append(el('option', { textContent: l, selected: l === c.label }));
+    sel.onchange = () => {
+      if (sel.value === 'Confirmed' && !B.verify(c, state.sources) && c.origin !== 'user') { say('Evidence Lock: "' + c.field + '" has no quote, so it cannot be Confirmed. Edit its text to add it as your own point.'); sel.value = c.label; return; }
+      c.label = sel.value; c.byUser = true; if (c.label !== 'Confirmed' && !c.question) c.question = 'Please confirm: ' + c.value; update();
+    };
+    const val = el('input', { value: c.value, ariaLabel: 'Text for ' + c.field, maxLength: 300 });
+    val.onchange = () => { const v = val.value.trim(); if (!v) { val.value = c.value; return; } c.value = v; c.origin = 'user'; update(); };
+    const rm = el('button', { className: 'small', textContent: 'Remove', ariaLabel: 'Remove ' + c.field });
+    rm.onclick = () => { c.dropped = true; update(); };
+    box.append(el('div', { className: 'head' }, el('span', { className: 'badge', textContent: icon + ' ' + c.label }), el('strong', { textContent: c.field }), el('small', { textContent: c.category })), el('div', { className: 'row' }, val, sel, rm));
+    if (c.quote) { const q = el('button', { className: 'quote', textContent: (c.source ? 'Reply ' + c.source : 'Request') + ': "' + c.quote + '"' }); q.onclick = () => show(c.source, c.start, c.end); box.append(q); }
+    if (c.origin === 'user') box.append(el('p', { className: 'fine', textContent: 'Added or edited by you. Not confirmed by the client.' }));
+    else if (c.byUser) box.append(el('p', { className: 'fine', textContent: 'Label changed by you.' }));
+    if (c.why && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Why flagged: ' + c.why }));
+    if (c.readings.length && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Possible readings (none is assumed):' }), el('ul', { className: 'readings' }, ...c.readings.map((r) => el('li', { textContent: r }))));
+    if (c.note) box.append(el('p', { className: 'note', textContent: c.note }));
+    if (c.conflict) { const k = el('button', { textContent: 'Conflict: keep this one' }); k.onclick = () => { B.resolve(state, c.id); update(); }; box.append(k); }
+    return box;
+  }
+
+  function render() {
+    $('results').hidden = !state;
+    if (!state) return;
+    renderSources();
+    const live = state.claims.filter((c) => !c.dropped);
+    const order = { Unclear: 1, Missing: 2, Confirmed: 0 };
+    $('counts').textContent = ['Confirmed', 'Unclear', 'Missing'].map((l) => live.filter((c) => c.label === l).length + ' ' + l.toLowerCase()).join(' · ');
+    $('points').replaceChildren(...live.slice().sort((a, b) => (b.conflict ? 1 : 0) - (a.conflict ? 1 : 0) || order[a.label] - order[b.label] || a.priority - b.priority).map(card));
+    for (const id of Object.keys(builders)) if (!edited[id]) $(id).value = builders[id]();
+  }
+  function update() {
+    render(); $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true;
+    const kept = Object.keys(edited).filter((k) => edited[k]);
+    say(kept.length ? 'Points updated. Your hand-edited ' + kept.join(' and ') + ' was kept; use "Rebuild from points" to refresh it.' : 'Updated.');
+    persist();
+  }
+  const reset = () => { if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } for (const k in edited) edited[k] = false; active = null; };
+
+  $('go').onclick = () => {
+    const t = $('request').value.trim();
+    if (!t) { say('Paste a request first.'); $('request').focus(); return; }
+    reset(); state = B.analyze(t); render(); say('Review ready.'); persist();
+    $('results').scrollIntoView({ behavior: 'smooth' });
+  };
+  $('example').onclick = () => { $('request').value = "We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP."; $('go').click(); };
+  $('clear').onclick = () => { state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
+  $('save').onchange = () => { persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
+  $('apply').onclick = () => {
+    const t = $('reply').value.trim();
+    if (!t) { say('Paste the reply first.'); return; }
+    const n = B.applyReply(state, t); $('reply').value = ''; edited.message = false; update();
+    $('status').textContent += ' Reply applied: ' + n + ' new point(s). Check for conflicts at the top of the review.';
+    $('h-rev').scrollIntoView({ behavior: 'smooth' });
+  };
+  $('add').onclick = () => {
+    const v = $('newval').value.trim(); if (!v) return;
+    state.claims.push({ id: 'u' + Date.now(), category: $('newcat').value, key: 'user:' + Date.now(), field: $('newcat').value, value: v, label: 'Confirmed', origin: 'user', source: null, start: -1, end: -1, quote: '', readings: [], priority: 50, question: '' });
+    $('newval').value = ''; update();
+  };
+  $('allq').onchange = () => { edited.message = false; render(); };
+  for (const id of Object.keys(builders)) $(id).oninput = () => { edited[id] = true; persist(); };
+  for (const b of document.querySelectorAll('[data-reset]')) b.onclick = () => { edited[b.dataset.reset] = false; render(); persist(); };
+  for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
+    const box = $(b.dataset.copy);
+    if (b.dataset.copy === 'message') { const q = B.questions(state); state.sent = ($('allq').checked ? q : q.slice(0, 5)).map((c) => c.id); persist(); }
+    try { await navigator.clipboard.writeText(box.value); say('Copied.'); }
+    catch (e) { box.select(); say(document.execCommand('copy') ? 'Copied.' : 'Press Ctrl+C to copy the selected text.'); }
+    const old = b.textContent; b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = old; }, 1500);
+  };
+
+  const VERDICT = { contradicts: '✗ Contradicts client', invented: '! Not said by client', unsettled: '? Not settled', unchecked: '○ Cannot check, read it yourself', partly: '◐ Partly backed', backed: '✓ Backed' };
+  let reportText = '';
+  const clearAudit = () => { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; };
+  function runAudit() {
+    const t = $('other').value.trim(); clearAudit();
+    if (!t) { $('score').textContent = 'Paste a brief to check first.'; return; }
+    const res = B.audit(state, t);
+    const bad = res.filter((r) => r.verdict === 'invented' || r.verdict === 'contradicts').length;
+    $('score').textContent = res.length + ' line(s) checked: ' + bad + ' with something the client did not say or contradicts, ' + res.filter((r) => r.verdict === 'backed').length + ' backed.';
+    $('findings').replaceChildren(...res.map((r) => {
+      const box = el('article', { className: 'point audit-' + r.verdict }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: VERDICT[r.verdict] })), el('p', { textContent: r.line }));
+      for (const f of r.findings) {
+        box.append(el('p', { className: 'fine', textContent: f.text }));
+        if (f.evidence) { const q = el('button', { className: 'quote', textContent: 'Client wrote: "' + f.evidence + '"' }); q.onclick = () => { show(f.source, f.start, f.end); $('h-src').scrollIntoView({ behavior: 'smooth' }); }; box.append(q); }
+      }
+      if (r.extra.length) box.append(el('p', { className: 'fine', textContent: 'Words not in the client\'s text: ' + r.extra.join(', ') }));
+      return box;
+    }));
+    reportText = 'BRIEF CHECK\n\n' + res.map((r) => VERDICT[r.verdict] + ': ' + r.line + r.findings.map((f) => '\n  - ' + f.text + (f.evidence ? ' Client wrote: "' + f.evidence + '"' : '')).join('')).join('\n');
+    $('report').hidden = false;
+  }
+  $('audit').onclick = runAudit;
+  $('other').oninput = clearAudit;
+  $('sample').onclick = () => { $('other').value = 'Bakery website with order form\nIncludes a blog for weekly recipes\nOnline payment through Razorpay\n5 pages\nDelivery within 2 weeks\nBudget: ₹40,000\nClient will send photos'; runAudit(); };
+  $('report').onclick = async () => { try { await navigator.clipboard.writeText(reportText); say('Report copied.'); $('report').textContent = 'Copied ✓'; } catch (e) { $('other').value = reportText; $('other').select(); } setTimeout(() => { $('report').textContent = 'Copy report'; }, 1500); };
+
+  const saved = store((s) => JSON.parse(s.getItem(KEY)));
+  if (saved && saved.state) {
+    state = saved.state; Object.assign(edited, saved.edited); $('save').checked = true; $('request').value = state.sources[0];
+    for (const c of state.claims) c.id = c.id || 'c' + Math.random();
+    render(); for (const k in edited) if (edited[k]) $(k).value = saved.text[k];
+  }
+})();
