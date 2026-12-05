@@ -234,3 +234,9 @@ test('synthetic: vague word inside loose date phrase is still flagged', () => {
   const s = run("We need a website in a few days. We'll send the photos.");
   assert.ok(s.claims.some((x) => x.category === 'Vague wording' && x.quote === 'a few'));
 });
+
+test('checklist places client responsibilities in their own section outside deliverables', () => {
+  const out = B.checklist(run(REQ));
+  assert.match(out, /^DELIVERABLES CHECKLIST[\s\S]*\n\nCLIENT RESPONSIBILITIES\n\[ \] We'll send photos/);
+  assert.doesNotMatch(out.split('CLIENT RESPONSIBILITIES')[0], /We'll send photos/);
+});

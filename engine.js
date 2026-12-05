@@ -366,11 +366,14 @@
   }
   function checklist(state) {
     const live = state.claims.filter((c) => !c.dropped && !c.excluded);
-    const work = ['Deliverable', 'Pages', 'Feature', 'Responsibility', 'Content'];
+    const work = ['Deliverable', 'Pages', 'Feature', 'Content'];
     const ok = live.filter((c) => c.label === 'Confirmed' && work.includes(c.category)).map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value);
     const open = [...new Set(live.filter((c) => c.label !== 'Confirmed' && work.includes(c.category)).map((c) => '[ ] To be confirmed: ' + c.field))];
+    const respOk = live.filter((c) => c.label === 'Confirmed' && c.category === 'Responsibility').map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value);
+    const respOpen = [...new Set(live.filter((c) => c.label !== 'Confirmed' && c.category === 'Responsibility').map((c) => '[ ] To be confirmed: ' + c.value))];
+    const resp = respOk.length || respOpen.length ? ['', 'CLIENT RESPONSIBILITIES', ...respOk, ...respOpen] : [];
     const no = state.claims.filter((c) => !c.dropped && c.excluded && c.label === 'Confirmed').map((c) => '- ' + (c.answers ? c.field + ': ' : '') + c.value);
-    return ['DELIVERABLES CHECKLIST', ...(ok.length ? ok : ['(nothing confirmed yet)']), ...open, ...(no.length ? ['', 'OUT OF SCOPE (stated by client)', ...no] : [])].join('\n');
+    return ['DELIVERABLES CHECKLIST', ...(ok.length ? ok : ['(nothing confirmed yet)']), ...open, ...resp, ...(no.length ? ['', 'OUT OF SCOPE (stated by client)', ...no] : [])].join('\n');
   }
   function message(state, all_) {
     const q = questions(state);
