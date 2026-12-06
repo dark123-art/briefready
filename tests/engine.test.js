@@ -280,3 +280,17 @@ test('Reply Loop: a calendar date closes all deadline questions', () => {
   B.applyReply(s, n + '. 20 January 2027');
   assert.ok(!B.questions(s).some((c) => /date|ASAP/i.test(c.question)));
 });
+
+test('Reply Loop: "1.2 rounds" answers question 1 with 2 rounds', () => {
+  const s = run('We need a website.');
+  const n = ask(s, (c) => c.key === 'm:revisions');
+  B.applyReply(s, n + '.2 rounds');
+  assert.ok(find(s, 'm:revisions', 'Confirmed'));
+});
+
+test('a request stating rounds of changes counts as revisions', () => {
+  const s = run('We need a website with 2 rounds of changes.');
+  assert.ok(s.claims.some((c) => c.category === 'Revisions' && c.label === 'Confirmed'));
+  assert.ok(!s.claims.some((c) => c.key === 'm:revisions' && c.label === 'Missing'));
+});
+

@@ -134,8 +134,8 @@
       }
       for (const h of all(APPROVER, s.text)) add(Object.assign({ category: 'Approval', key: 'approver', field: 'Approver', value: h.t, priority: 45 }, at(h),
         polarity(s.text, h.i, h.i + h.t.length) === 'plain' ? {} : { label: 'Unclear', question: 'Who gives final approval? You wrote "' + s.text + '"' }));
-      for (const h of all(/\b(?:(?:\d+|one|two|three|four|five) (?:rounds? of )?revisions?|revisions? (?:included|rounds?)[^.!?\n]*|(?:domain|hosting)(?: and (?:domain|hosting))?(?: is| are)? (?:ready|already [\w ]+|provided by [\w ]+))/gi, s.text)) {
-        const rev = /revision/i.test(h.t);
+      for (const h of all(/\b(?:(?:\d+|one|two|three|four|five) (?:rounds?(?: of (?:revisions?|changes?|edits?))?|revisions?)\b|revisions? (?:included|rounds?)[^.!?\n]*|(?:domain|hosting)(?: and (?:domain|hosting))?(?: is| are)? (?:ready|already [\w ]+|provided by [\w ]+))/gi, s.text)) {
+        const rev = /revision|round/i.test(h.t);
         add(Object.assign({ category: rev ? 'Revisions' : 'Hosting and domain', key: rev ? 'm:revisions' : 'm:hosting', field: rev ? 'Revisions' : 'Hosting and domain', value: h.t, priority: 44 }, at(h),
           polarity(s.text, h.i, h.i + h.t.length) === 'plain' ? {} : { label: 'Unclear', question: 'Please confirm: "' + s.text + '"' }));
       }
@@ -225,7 +225,7 @@
     need(!has((x) => x.category === 'Responsibility' && /photo|image|picture|video|content|logo/i.test(x.quote)), 'm:images', 'Content', 'Who provides images', 32, 'Who will provide the photos, logo and other images?');
     need(!cat('Date') && !vague('deadline'), 'date', 'Date', 'Deadline', 19, 'What date must this be finished?');
     need(!cat('Budget') && !vague('budget'), 'budget', 'Budget', 'Budget', 23, 'What is your budget?');
-    need(!has((x) => /revision/i.test(x.quote)), 'm:revisions', 'Revisions', 'Revisions', 48, 'How many rounds of changes should be included?');
+    need(!has((x) => /revision|round/i.test(x.quote)), 'm:revisions', 'Revisions', 'Revisions', 48, 'How many rounds of changes should be included?');
     need(!has((x) => /hosting|domain/i.test(x.quote)), 'm:hosting', 'Hosting and domain', 'Hosting and domain', 44, 'Do you already have a domain and hosting, and who will pay for them?');
     need(!cat('Definition of done'), 'done', 'Definition of done', 'Definition of done', 30, 'How will we both know the work is finished?');
     need(!cat('Approval'), 'approver', 'Approval', 'Approver', 46, 'Who gives final approval?');
@@ -295,7 +295,7 @@
     const lineRx = /[^\n]+/g; let m; const answered = [];
     while ((m = lineRx.exec(text))) {
       /* The space after the number is optional. "1.5 lakh" is not answer 1, but "2.20 November" is answer 2. */
-      const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)))(.*\\S)\\s*$', 'i').exec(m[0]);
+      const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)|(?=\\d+(?![\\d.]|\\s*(?:lakhs?|k|crores?|%|rupees|dollars)\\b))))(.*\\S)\\s*$', 'i').exec(m[0]);
       if (!n) continue;
       const target = state.claims.find((c) => c.id === asked[Number(n[2]) - 1]);
       if (!target || target.dropped) continue;

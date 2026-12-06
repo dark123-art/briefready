@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 91 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 93 tests): `node --test tests/*.test.js`
 
 ## Completed features
 - One pasted request, shown beside the review
