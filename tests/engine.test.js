@@ -381,3 +381,33 @@ test('scope guard: a message with only matching facts asks for no approval', () 
   const note = B.changeNote(B.compare(base(), 'We need an order form.'));
   assert.doesNotMatch(note, /approved/);
 });
+
+/* Indian and shorthand budget formats */
+const budgetOf = (msg) => B.compare(base(), msg).filter((i) => i.field === 'Budget');
+for (const [msg, now] of [
+  ['Budget is now 1.5 lakh', /1\.5 lakh/i],
+  ['The budget is now 2 lakhs.', /2 lakhs/i],
+  ['Budget is now 50k', /50k/i],
+  ['Budget is now Rs 1,50,000', /1,50,000/],
+  ['Our budget is now 1 crore.', /1 crore/i],
+  ['Budget is now Rs 60,000', /60,000/],
+]) {
+  test('scope guard: budget change is found for "' + msg + '"', () => {
+    const b = budgetOf(msg);
+    assert.strictEqual(b.length, 1);
+    assert.strictEqual(b[0].type, 'changed');
+    assert.match(b[0].now, now);
+    assert.match(b[0].was, /40000/);
+  });
+}
+test('scope guard: the same amount written differently is not a change', () => {
+  const b = budgetOf('Budget is still Rs 40,000.');
+  assert.ok(b.every((i) => i.type === 'same'));
+  const c = budgetOf('Our budget is ₹40000.');
+  assert.ok(c.every((i) => i.type === 'same'));
+});
+test('analyze: lakh budget in a request is Confirmed with a quote', () => {
+  const s = run('We need a website. Budget is 1.5 lakh.');
+  const c = s.claims.find((x) => x.field === 'Budget' && x.label === 'Confirmed');
+  assert.ok(c && /1\.5 lakh/i.test(c.quote));
+});

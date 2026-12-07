@@ -28,3 +28,4 @@ footer{color:var(--mute);font-size:.85rem;padding-bottom:24px;padding-top:12px}
 a.btn[aria-disabled=true],button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:800px){.cols,.cols.even{grid-template-columns:1fr}.source{position:static;max-height:none}}
 .audit-backed{border-left-color:var(--ok)}.audit-partly,.audit-unsettled{border-left-color:#c98700}.audit-invented,.audit-contradicts{border-left-color:var(--miss)}.audit-invented .badge,.audit-contradicts .badge{background:var(--missbg);color:var(--miss)}.audit-backed .badge{background:var(--okbg);color:var(--ok)}.audit-partly .badge,.audit-unsettled .badge{background:var(--warnbg);color:var(--warn)}.point p{margin:6px 0;overflow-wrap:anywhere}
+.point .row{margin-top:8px}.point button.quote{display:block;max-width:100%}

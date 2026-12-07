@@ -60,7 +60,10 @@
   const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
   const EXACT_DATE = new RegExp('\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? ' + MONTH + '(?:,? \\d{4})?|' + MONTH + ' \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})(?![\\w/])', 'gi');
   const LOOSE_DATE = re('(?:by|before|on|until) (?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|diwali|christmas|new year|month[- ]end|end of (?:the )?(?:week|month|year))|(?:in|within) (?:\\d+|a|one|two|three|four|a few) (?:days?|weeks?|months?)|next (?:week|month|year)|this (?:week|month)|tomorrow|(?:by|before|in) ' + MONTH);
-  const MONEY = /(?:(?:₹|\$|€|£|\brs\.?|\binr\b|\busd\b)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|lakhs?)\b)?|\b\d[\d,]*(?:\.\d+)?\s?(?:k\s)?(?:rupees|dollars|inr|usd)\b|\bbudget (?:is|of|:)?\s?(?:around |about |under |up to )?\d[\d,]*(?:\s?(?:k|lakhs?)\b)?)/gi;
+  const UNIT = '(?:k|lakhs?|lacs?|crores?|cr)\\b';
+  const MONEY = new RegExp('(?:(?:₹|\\$|€|£|\\brs\\.?|\\binr\\b|\\busd\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:rupees|dollars|inr|usd)\\b|\\bbudget(?:\\s+(?:is|of|now|will be|should be|around|about|under|up to|max(?:imum)?|only|just|at|to)|:)*\\s?(?:₹|rs\\.?\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?)', 'gi');
+  /* Amounts compare by value, so "Rs 40,000" and "₹40000" are the same and "1.5 lakh" is 150000. */
+  const amount = (v) => { const m = /(\d[\d,]*(?:\.\d+)?)\s?(k|lakhs?|lacs?|crores?|cr)?\b/i.exec(String(v)); if (!m) return null; const n = parseFloat(m[1].replace(/,/g, '')), u = (m[2] || '').toLowerCase(); return n * (u === 'k' ? 1e3 : /^(?:lakh|lac)/.test(u) ? 1e5 : /^cr/.test(u) ? 1e7 : 1); };
   const PAGECOUNT = re('(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?');
   const NAMEDPAGE = re('(?:home|about(?: us)?|contact(?: us)?|pricing|services|products|faq|portfolio|team) pages?');
   const RESP = re("(?:we|i|our team|the client|you)(?:'ll| will| can| shall| need to| have to| must| should| are going to) (?:also )?(?:send|provide|share|write|give|supply|upload|create|arrange|handle|manage|host|design)(?: (?!and\\b|but\\b)[\\w'’-]+){0,5}");
@@ -476,7 +479,7 @@
         else if (c.category === 'Feature' || c.category === 'Deliverable') {
           if (!!old.excluded === !!c.excluded) it = { type: 'same', field: c.field, was: showClaim(old), now: showClaim(c) };
           else it = c.excluded ? { type: 'removed', field: c.field, was: 'in the brief', now: 'out of scope' } : { type: 'changed', field: c.field, was: 'out of scope', now: 'now wanted' };
-        } else it = norm(old.value) === norm(c.value) ? { type: 'same', field: c.field, was: old.value, now: showClaim(c) } : { type: 'changed', field: c.field, was: old.value, now: c.value };
+        } else it = (c.category === 'Budget' && amount(old.value) !== null && amount(c.value) !== null ? amount(old.value) === amount(c.value) : norm(old.value) === norm(c.value)) ? { type: 'same', field: c.field, was: old.value, now: showClaim(c) } : { type: 'changed', field: c.field, was: old.value, now: c.value };
       }
       const id = it.type + '|' + it.field + '|' + it.now;
       if (seen.has(id)) continue;

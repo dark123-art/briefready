@@ -50,7 +50,7 @@
     if (c.why && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Why flagged: ' + c.why }));
     if (c.readings.length && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Possible readings (none is assumed):' }), el('ul', { className: 'readings' }, ...c.readings.map((r) => el('li', { textContent: r }))));
     if (c.note) box.append(el('p', { className: 'note', textContent: c.note }));
-    if (c.conflict) { const k = el('button', { textContent: 'Conflict: keep this one' }); k.onclick = () => { B.resolve(state, c.id); update(); }; box.append(k); }
+    if (c.conflict) { const k = el('button', { textContent: 'Conflict: keep this one' }); k.onclick = () => { B.resolve(state, c.id); update(); }; box.append(el('div', { className: 'row' }, k)); }
     return box;
   }
 
@@ -70,12 +70,12 @@
     say(kept.length ? 'Points updated. Your hand-edited ' + kept.join(' and ') + ' was kept; use "Rebuild from points" to refresh it.' : 'Updated.');
     persist();
   }
-  const reset = () => { if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; for (const k in edited) edited[k] = false; active = null; };
+  const reset = () => { $('linkbox').hidden = true; $('linkbox').value = ''; if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; for (const k in edited) edited[k] = false; active = null; };
 
   $('go').onclick = () => {
     const t = $('request').value.trim();
     if (!t) { say('Paste a request first.'); $('request').focus(); return; }
-    reset(); state = B.analyze(t); render(); say('Review ready.'); persist();
+    reset(); $('linkbox').hidden = true; $('linkbox').value = ''; state = B.analyze(t); render(); say('Review ready.'); persist();
     $('results').scrollIntoView({ behavior: 'smooth' });
   };
   $('example').onclick = () => { $('request').value = "We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP."; $('go').click(); };
@@ -148,7 +148,7 @@
     $('scopescore').textContent = items.length ? n + ' point(s) differ from or add to the brief, ' + (items.length - n) + ' already there.' : 'No change found. Read the message yourself before you rely on that.';
     $('scopeout').replaceChildren(...items.map((i) => el('article', { className: 'point sc-' + i.type }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SC[i.type] }), el('strong', { textContent: i.field })),
       el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: 'Client wrote: "' + i.quote + '"' }))));
-    $('note').value = B.changeNote(items); $('notewrap').hidden = false;
+    $('note').value = B.changeNote(items); $('notewrap').hidden = false; $('adopt').hidden = !items.some((i) => i.type !== 'same');
   };
   $('adopt').onclick = () => {
     const n = B.applyReply(state, scopeText); $('later').value = ''; edited.message = false; update();
