@@ -60,7 +60,9 @@
       <label class="check"><input type="checkbox" id="allq"> Include all questions (default: top 5)</label>
       <label class="sr" for="message">Questions to send</label>
       <textarea id="message" rows="9"></textarea>
-      <div class="row"><button class="primary" data-copy="message">Copy questions</button></div>
+      <div class="row"><button class="primary" data-copy="message">Copy questions</button><button id="clientlink">Copy client link</button></div>
+      <input id="linkbox" readonly hidden aria-label="Client link">
+      <p class="fine">The client link opens these questions as a simple form on a phone. The questions are inside the link, so nothing is stored. The client sends their answers back as a message, and you paste it into step 4. The link uses the questions as generated, not your hand edits.</p>
     </section>
 
     <section class="card" aria-labelledby="h-rep">

@@ -93,6 +93,17 @@
     state.claims.push({ id: 'u' + Date.now(), category: $('newcat').value, key: 'user:' + Date.now(), field: $('newcat').value, value: v, label: 'Confirmed', origin: 'user', source: null, start: -1, end: -1, quote: '', readings: [], priority: 50, question: '' });
     $('newval').value = ''; update();
   };
+  $('clientlink').onclick = async () => {
+    const q = B.questions(state), pick = $('allq').checked ? q : q.slice(0, 5);
+    if (!pick.length) { say('There are no open questions to send.'); return; }
+    state.sent = pick.map((c) => c.id); persist();
+    const url = new URL('client.html', location.href);
+    url.hash = B.shareFragment(pick.map((c) => c.question));
+    const box = $('linkbox'); box.value = url.href; box.hidden = false;
+    try { await navigator.clipboard.writeText(box.value); say('Client link copied. Send it to the client; paste their reply in step 4.'); }
+    catch (e) { box.select(); say(document.execCommand('copy') ? 'Client link copied. Send it to the client; paste their reply in step 4.' : 'Press Ctrl+C to copy the selected link.'); }
+    const b = $('clientlink'); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy client link'; }, 1500);
+  };
   $('allq').onchange = () => { edited.message = false; render(); };
   for (const id of Object.keys(builders)) $(id).oninput = () => { edited[id] = true; persist(); };
   for (const b of document.querySelectorAll('[data-reset]')) b.onclick = () => { edited[b.dataset.reset] = false; render(); persist(); };

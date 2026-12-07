@@ -436,6 +436,30 @@
     return out;
   }
 
-  const api = { audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  /* Client Answer Link: the questions travel inside the link text; nothing is stored or sent anywhere. */
+  const SHARE_MAX = 20, SHARE_Q = 400, SHARE_A = 500;
+  function shareFragment(list) {
+    return 'q=' + encodeURIComponent(JSON.stringify(list.slice(0, SHARE_MAX).map((x) => String(x).slice(0, SHARE_Q))));
+  }
+  function parseShare(fragment) {
+    try {
+      const m = /(?:^|[#&])q=([^&]*)/.exec(String(fragment));
+      if (!m) return [];
+      const a = JSON.parse(decodeURIComponent(m[1]));
+      if (!Array.isArray(a) || a.some((x) => typeof x !== 'string' || !x.trim())) return [];
+      return a.slice(0, SHARE_MAX).map((x) => x.slice(0, SHARE_Q));
+    } catch (e) { return []; }
+  }
+  /* Numbered like the questions, so Apply reply can match each answer to its question. Blank answers are left out. */
+  function formatAnswers(list, answers) {
+    const lines = [];
+    list.forEach((_, i) => {
+      const a = String(answers[i] || '').replace(/\s+/g, ' ').trim().slice(0, SHARE_A);
+      if (a) lines.push((i + 1) + '. ' + a);
+    });
+    return lines.join('\n');
+  }
+
+  const api = { shareFragment, parseShare, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

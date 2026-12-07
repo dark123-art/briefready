@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:">
+<meta name="referrer" content="no-referrer">
+<title>Answer your freelancer's questions</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>A few questions for you</h1>
+  <p>Your freelancer needs these answers before starting work. Answer what you can, and leave the rest blank.</p>
+</header>
+<main class="client">
+  <section class="card" id="empty" hidden>
+    <h2>This link has no questions</h2>
+    <p>Please ask your freelancer to send the link again.</p>
+  </section>
+  <div id="form">
+    <section class="card" aria-labelledby="h-qs">
+      <h2 id="h-qs">Questions</h2>
+      <div id="list"></div>
+    </section>
+    <section class="card" aria-labelledby="h-send">
+      <h2 id="h-send">Send your answers back</h2>
+      <label for="out">This is what will be sent</label>
+      <textarea id="out" rows="6" readonly></textarea>
+      <div class="row">
+        <button id="copy" class="primary">Copy my answers</button>
+        <a id="wa" class="btn" href="#" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+        <a id="mail" class="btn" href="#">Send by email</a>
+      </div>
+      <p id="msg" role="status" class="fine"></p>
+      <p class="fine">Nothing is saved or sent from this page. Your answers reach your freelancer only when you send them yourself.</p>
+    </section>
+  </div>
+</main>
+<footer>BriefReady · Team Duo</footer>
+<script src="engine.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

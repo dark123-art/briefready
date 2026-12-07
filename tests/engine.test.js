@@ -294,3 +294,37 @@ test('a request stating rounds of changes counts as revisions', () => {
   assert.ok(!s.claims.some((c) => c.key === 'm:revisions' && c.label === 'Missing'));
 });
 
+
+test('client link: questions survive the link and come back unchanged', () => {
+  const s = run('We need a modern website for our bakery. Need it ASAP.');
+  const qs = B.questions(s).map((c) => c.question);
+  assert.deepStrictEqual(B.parseShare('#' + B.shareFragment(qs)), qs);
+  const odd = ['Do you want a "café" page & more? 100% #1 ₹5,000 (a) yes, (b) no'];
+  assert.deepStrictEqual(B.parseShare('#' + B.shareFragment(odd)), odd);
+});
+
+test('client link: broken or hostile fragments give no questions', () => {
+  for (const f of ['', '#', '#q=', '#q=%E0%A4%A', '#q=not json', '#q={"a":1}', '#q=[1,2]', '#q=["ok",""]', '#x=1'])
+    assert.deepStrictEqual(B.parseShare(f), []);
+  assert.strictEqual(B.parseShare('#' + B.shareFragment(Array(50).fill('Why?'))).length, 20);
+  assert.strictEqual(B.parseShare('#' + B.shareFragment(['x'.repeat(2000)]))[0].length, 400);
+});
+
+test('client link: formatted answers are numbered like the questions and skip blanks', () => {
+  const qs = ['one?', 'two?', 'three?'];
+  assert.strictEqual(B.formatAnswers(qs, ['a  b\nc', '', '  ok ']), '1. a b c\n3. ok');
+  assert.strictEqual(B.formatAnswers(qs, []), '');
+});
+
+test('client link: a reply built by the client form is applied by Reply Loop', () => {
+  const s = run('We need a modern website for our bakery with an order form. Need it ASAP.');
+  s.sent = B.questions(s).slice(0, 5).map((c) => c.id);
+  const qs = B.questions(s).slice(0, 5).map((c) => c.question);
+  const pages = qs.findIndex((q) => /pages/i.test(q));
+  const text = qs.findIndex((q) => /write the text/i.test(q));
+  const answers = qs.map(() => '');
+  answers[pages] = '5 pages'; answers[text] = 'owner';
+  B.applyReply(s, B.formatAnswers(qs, answers));
+  assert.ok(find(s, 'pagecount', 'Confirmed'));
+  assert.ok(find(s, 'm:text', 'Confirmed'));
+});

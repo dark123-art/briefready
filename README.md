@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 93 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 97 tests): `node --test tests/*.test.js`
 
 ## Completed features
 - One pasted request, shown beside the review
@@ -24,11 +24,12 @@ Tests (Node 18 or later, 93 tests): `node --test tests/*.test.js`
 - Negation ("we don't need a blog") and hedging ("maybe later") handling
 - Editable points, brief, checklist and questions; copy buttons
 - Reply Loop: numbered client replies update points and cite the reply; contradictions are shown for the user to resolve
+- Client Answer Link: copy a link that opens the questions as a simple phone form (`client.html`); the questions travel inside the link and nothing is stored. The client sends their answers back as a numbered message (copy, WhatsApp or email), and you paste it into Apply reply
 - Invention Detector: paste any brief (chatbot or human) and see lines that add to, contradict or are not settled by the client's words
 - Optional save on this device (off by default), clear all, mobile layout
 
 ## Technology
-Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `app.js` is the interface. Tests use Node's built-in test runner. No external libraries, APIs, AI models or datasets run in the product.
+Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. No external libraries, APIs, AI models or datasets run in the product.
 
 ## Privacy and security
 Text is processed in the browser. A Content Security Policy blocks outgoing connections from scripts. User text is inserted as text, never as HTML. Input is capped at 5,000 characters.
