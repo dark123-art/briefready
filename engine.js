@@ -460,6 +460,43 @@
     return lines.join('\n');
   }
 
-  const api = { shareFragment, parseShare, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  /* Scope Change Guard: compare a later client message with what the brief already confirms. Nothing is changed. */
+  const showClaim = (c) => c.excluded ? c.value : (c.value === c.field || c.category === 'Vague wording' ? c.field : c.field + ': ' + c.value);
+  function compare(state, message) {
+    const text = String(message).slice(0, MAX);
+    const have = state.claims.filter((c) => !c.dropped && c.label === 'Confirmed');
+    const seen = new Set(), items = [];
+    for (const c of extract(text, state.sources.length)) {
+      if (c.label === 'Missing') continue;
+      let it;
+      if (c.label !== 'Confirmed') it = { type: 'open', field: c.field, was: '', now: c.category === 'Vague wording' ? c.field : c.value };
+      else {
+        const old = have.find((x) => x.key === c.key);
+        if (!old) it = { type: 'added', field: c.field, was: '', now: showClaim(c) };
+        else if (c.category === 'Feature' || c.category === 'Deliverable') {
+          if (!!old.excluded === !!c.excluded) it = { type: 'same', field: c.field, was: showClaim(old), now: showClaim(c) };
+          else it = c.excluded ? { type: 'removed', field: c.field, was: 'in the brief', now: 'out of scope' } : { type: 'changed', field: c.field, was: 'out of scope', now: 'now wanted' };
+        } else it = norm(old.value) === norm(c.value) ? { type: 'same', field: c.field, was: old.value, now: showClaim(c) } : { type: 'changed', field: c.field, was: old.value, now: c.value };
+      }
+      const id = it.type + '|' + it.field + '|' + it.now;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      items.push(Object.assign(it, { quote: c.quote }));
+    }
+    const rank = { removed: 0, changed: 1, added: 2, open: 3, same: 4 };
+    return items.sort((a, b) => rank[a.type] - rank[b.type]);
+  }
+  function changeNote(items) {
+    if (!items.length) return 'No change found in the latest message. Please read it yourself.';
+    const part = (title, type, fmt) => { const l = items.filter((i) => i.type === type); return l.length ? [title, ...l.map((i) => '- ' + fmt(i) + ' (you wrote: "' + i.quote + '")'), ''] : []; };
+    const lines = ['CHANGE NOTE (draft, for approval)', 'Your latest message changes the brief. Please check each item.', '',
+      ...part('Added', 'added', (i) => i.now), ...part('Changed', 'changed', (i) => i.field + ': ' + i.was + ' -> ' + i.now),
+      ...part('Removed from scope', 'removed', (i) => i.field + ' is now out of scope'), ...part('Not settled yet, please answer', 'open', (i) => i.now),
+      ...part('Already in the brief, no change', 'same', (i) => i.now)];
+    if (items.some((i) => i.type !== 'same' && i.type !== 'open')) lines.push('Added or changed items can affect the price and the delivery date. Please reply "approved", or tell me which items to leave out. Work on these items starts only after you approve.');
+    return lines.join('\n').trim();
+  }
+
+  const api = { compare, changeNote, shareFragment, parseShare, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

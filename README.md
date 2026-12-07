@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 97 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 104 tests): `node --test tests/*.test.js`
 
 ## Completed features
 - One pasted request, shown beside the review
@@ -25,6 +25,7 @@ Tests (Node 18 or later, 97 tests): `node --test tests/*.test.js`
 - Editable points, brief, checklist and questions; copy buttons
 - Reply Loop: numbered client replies update points and cite the reply; contradictions are shown for the user to resolve
 - Client Answer Link: copy a link that opens the questions as a simple phone form (`client.html`); the questions travel inside the link and nothing is stored. The client sends their answers back as a numbered message (copy, WhatsApp or email), and you paste it into Apply reply
+- Scope Change Guard: paste a later client message; each point is marked added, changed, removed from scope, not settled or already in the brief, with the client's quote, and a change note is drafted for approval. Nothing changes until you add it to the brief
 - Invention Detector: paste any brief (chatbot or human) and see lines that add to, contradict or are not settled by the client's words
 - Optional save on this device (off by default), clear all, mobile layout
 

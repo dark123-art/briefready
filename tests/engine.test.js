@@ -328,3 +328,56 @@ test('client link: a reply built by the client form is applied by Reply Loop', (
   assert.ok(find(s, 'pagecount', 'Confirmed'));
   assert.ok(find(s, 'm:text', 'Confirmed'));
 });
+
+const base = () => {
+  const s = run('We need a website with an order form and a blog is not needed. Budget is Rs 40000. It must be live by 20 January 2027. The site needs 5 pages.');
+  return s;
+};
+const types = (items) => items.map((i) => i.type + ':' + i.field);
+
+test('scope guard: a new feature is added', () => {
+  const items = B.compare(base(), 'Please also add a booking system.');
+  assert.ok(types(items).includes('added:Booking'));
+});
+
+test('scope guard: a different budget, date and page count are changes with old and new values', () => {
+  const items = B.compare(base(), 'The budget is now Rs 60000. Launch by 25 January 2027. Make it 8 pages.');
+  const ch = items.filter((i) => i.type === 'changed');
+  assert.deepStrictEqual(ch.map((i) => i.field).sort(), ['Budget', 'Date', 'Number of pages']);
+  assert.match(ch.find((i) => i.field === 'Budget').was, /40000/);
+  assert.match(ch.find((i) => i.field === 'Budget').now, /60000/);
+});
+
+test('scope guard: dropping a feature is removed from scope, and wanting an excluded one is a change', () => {
+  const items = B.compare(base(), 'We do not need the order form any more. Actually we want a blog after all.');
+  assert.ok(types(items).includes('removed:Order form'));
+  assert.ok(types(items).includes('changed:Blog'));
+});
+
+test('scope guard: the same facts are already in the brief, and hedged ones are not settled', () => {
+  const items = B.compare(base(), 'We need an order form. Maybe a photo gallery later.');
+  assert.ok(types(items).includes('same:Order form'));
+  assert.ok(types(items).includes('open:Photo gallery'));
+});
+
+test('scope guard: comparing does not change the brief', () => {
+  const s = base();
+  const before = JSON.stringify(s.claims);
+  B.compare(s, 'Add a map. Budget is now Rs 90000.');
+  assert.strictEqual(JSON.stringify(s.claims), before);
+  assert.strictEqual(s.sources.length, 1);
+});
+
+test('scope guard: the change note lists each group with the client quote and asks for approval', () => {
+  const note = B.changeNote(B.compare(base(), 'Also add a map. Budget is now Rs 60000.'));
+  assert.match(note, /^CHANGE NOTE \(draft, for approval\)/);
+  assert.match(note, /Added\n- Map \(you wrote: "map"\)/);
+  assert.match(note, /Changed\n- Budget: .*40000.* -> .*60000/);
+  assert.match(note, /reply "approved"/);
+  assert.strictEqual(B.changeNote([]), 'No change found in the latest message. Please read it yourself.');
+});
+
+test('scope guard: a message with only matching facts asks for no approval', () => {
+  const note = B.changeNote(B.compare(base(), 'We need an order form.'));
+  assert.doesNotMatch(note, /approved/);
+});

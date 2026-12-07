@@ -65,12 +65,12 @@
     for (const id of Object.keys(builders)) if (!edited[id]) $(id).value = builders[id]();
   }
   function update() {
-    render(); $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true;
+    render(); clearScope(); $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true;
     const kept = Object.keys(edited).filter((k) => edited[k]);
     say(kept.length ? 'Points updated. Your hand-edited ' + kept.join(' and ') + ' was kept; use "Rebuild from points" to refresh it.' : 'Updated.');
     persist();
   }
-  const reset = () => { if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } for (const k in edited) edited[k] = false; active = null; };
+  const reset = () => { if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; for (const k in edited) edited[k] = false; active = null; };
 
   $('go').onclick = () => {
     const t = $('request').value.trim();
@@ -79,7 +79,7 @@
     $('results').scrollIntoView({ behavior: 'smooth' });
   };
   $('example').onclick = () => { $('request').value = "We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP."; $('go').click(); };
-  $('clear').onclick = () => { state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
+  $('clear').onclick = () => { state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval', 'later']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
   $('save').onchange = () => { persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
   $('apply').onclick = () => {
     const t = $('reply').value.trim();
@@ -136,6 +136,26 @@
     reportText = 'BRIEF CHECK\n\n' + res.map((r) => VERDICT[r.verdict] + ': ' + r.line + r.findings.map((f) => '\n  - ' + f.text + (f.evidence ? ' Client wrote: "' + f.evidence + '"' : '')).join('')).join('\n');
     $('report').hidden = false;
   }
+  /* Scope Change Guard */
+  const SC = { added: '+ Added', changed: '~ Changed', removed: '− Removed from scope', open: '? Not settled', same: '✓ Already in the brief' };
+  let scopeText = '';
+  const clearScope = () => { $('scopeout').replaceChildren(); $('scopescore').textContent = ''; $('notewrap').hidden = true; $('note').value = ''; };
+  $('compare').onclick = () => {
+    const t = $('later').value.trim(); clearScope();
+    if (!t) { $('scopescore').textContent = 'Paste the client\'s later message first.'; return; }
+    const items = B.compare(state, t); scopeText = t;
+    const n = items.filter((i) => i.type !== 'same').length;
+    $('scopescore').textContent = items.length ? n + ' point(s) differ from or add to the brief, ' + (items.length - n) + ' already there.' : 'No change found. Read the message yourself before you rely on that.';
+    $('scopeout').replaceChildren(...items.map((i) => el('article', { className: 'point sc-' + i.type }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SC[i.type] }), el('strong', { textContent: i.field })),
+      el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: 'Client wrote: "' + i.quote + '"' }))));
+    $('note').value = B.changeNote(items); $('notewrap').hidden = false;
+  };
+  $('adopt').onclick = () => {
+    const n = B.applyReply(state, scopeText); $('later').value = ''; edited.message = false; update();
+    say('Added to the brief: ' + n + ' new point(s). Check for conflicts at the top of the review.'); $('h-rev').scrollIntoView({ behavior: 'smooth' });
+  };
+  $('sample2').onclick = () => { $('later').value = 'Also add a blog. We do not need the order form any more. Make it 8 pages. Maybe a photo gallery later. Please use a modern website.'; $('compare').click(); };
+  $('later').oninput = clearScope;
   $('audit').onclick = runAudit;
   $('other').oninput = clearAudit;
   $('sample').onclick = () => { $('other').value = 'Bakery website with order form\nIncludes a blog for weekly recipes\nOnline payment through Razorpay\n5 pages\nDelivery within 2 weeks\nBudget: ₹40,000\nClient will send photos'; runAudit(); };

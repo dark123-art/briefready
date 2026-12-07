@@ -96,6 +96,22 @@
       <div id="findings"></div>
     </section>
 
+    <section class="card" aria-labelledby="h-sc">
+      <h2 id="h-sc">7. Scope Change Guard: a later message from the client</h2>
+      <p class="fine">After the brief is agreed, paste any new message from the client. Each point is compared with the brief and marked added, changed, removed, not settled or already there. Nothing is changed until you choose to.</p>
+      <label class="sr" for="later">Later message</label>
+      <textarea id="later" rows="4" maxlength="5000" placeholder="Example: Also add a blog. Make it 8 pages. The budget is now Rs 60000."></textarea>
+      <div class="row"><button id="compare" class="primary">Compare with the brief</button><button id="sample2">Load a made-up sample</button></div>
+      <p id="scopescore" role="status"></p>
+      <div id="scopeout"></div>
+      <div id="notewrap" hidden>
+        <label for="note">Change note to send for approval (you can edit it)</label>
+        <textarea id="note" rows="10"></textarea>
+        <div class="row"><button class="primary" data-copy="note">Copy change note</button><button id="adopt">Add these to the brief</button></div>
+        <p class="fine">Use "Add these to the brief" only after the client has approved. Conflicts with earlier answers appear at the top of the review for you to resolve.</p>
+      </div>
+    </section>
+
     <p class="fine">This is a draft made by rules. Read it before you send it: a matching quote proves the words exist, not that they were understood correctly.</p>
   </div>
 </main>
