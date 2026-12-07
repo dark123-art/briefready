@@ -112,11 +112,41 @@
       </div>
     </section>
 
+    <section class="card" aria-labelledby="h-seal">
+      <h2 id="h-seal">8. Approval Seal: freeze the brief after approval</h2>
+      <p class="fine">After the client approves, paste their message to attach a seal number to the brief, the approval message and any open items. The seal does not prove who sent the message; it only shows the text was not changed after sealing.</p>
+      <label class="sr" for="sealmsg">Client's approval message</label>
+      <textarea id="sealmsg" rows="3" maxlength="5000" placeholder="Example: Looks good, approved. Please start!"></textarea>
+      <div id="sealopen" class="point sealopen" hidden>
+        <p><strong>Open points will be written into the seal:</strong></p>
+        <ul id="sealopenlist" class="readings"></ul>
+        <label class="check"><input type="checkbox" id="sealack"> I know these points are still open and want them written into the seal</label>
+      </div>
+      <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button></div>
+      <p id="sealstatus" role="status" aria-live="polite" class="fine"></p>
+      <div id="sealwrap" hidden>
+        <label for="sealout">Sealed brief (send this full text, or keep a copy)</label>
+        <textarea id="sealout" rows="12" readonly></textarea>
+        <div class="row"><button class="primary" data-copy="sealout">Copy sealed brief</button><button id="sealnum">Copy seal number</button></div>
+        <p id="sealdrift" class="note drift" hidden></p>
+      </div>
+      <h3>Check a seal</h3>
+      <label class="sr" for="sealcheck">Sealed brief to check</label>
+      <textarea id="sealcheck" rows="8" placeholder="Paste a sealed brief here, including the SEAL and SHA-256 lines."></textarea>
+      <div class="row">
+        <label class="sr" for="sealexp">Seal number the client was sent (optional)</label>
+        <input id="sealexp" maxlength="40" placeholder="Seal number the client was sent (optional, BR-XXXX-XXXX-XXXX-XXXX)">
+        <button id="verify" class="primary">Check seal</button>
+      </div>
+      <article id="verdict" class="point" hidden role="status" aria-live="polite"></article>
+    </section>
+
     <p class="fine">This is a draft made by rules. Read it before you send it: a matching quote proves the words exist, not that they were understood correctly.</p>
   </div>
 </main>
 <footer>Team Duo · CodeAstra India 2026</footer>
 <script src="engine.js"></script>
+<script src="seal.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

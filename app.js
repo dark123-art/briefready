@@ -1,7 +1,7 @@
 /* BriefReady interface. All user text is inserted with textContent, never as HTML. */
 (function () {
   'use strict';
-  const B = window.BriefReady, $ = (id) => document.getElementById(id), KEY = 'briefready';
+  const B = window.BriefReady, S = window.BriefSeal, $ = (id) => document.getElementById(id), KEY = 'briefready';
   let state = null, active = null;
   const edited = { brief: false, checklist: false, message: false };
   const builders = { brief: () => B.brief(state), checklist: () => B.checklist(state), message: () => B.message(state, $('allq').checked) };
@@ -63,6 +63,8 @@
     $('counts').textContent = ['Confirmed', 'Unclear', 'Missing'].map((l) => live.filter((c) => c.label === l).length + ' ' + l.toLowerCase()).join(' · ');
     $('points').replaceChildren(...live.slice().sort((a, b) => (b.conflict ? 1 : 0) - (a.conflict ? 1 : 0) || order[a.label] - order[b.label] || a.priority - b.priority).map(card));
     for (const id of Object.keys(builders)) if (!edited[id]) $(id).value = builders[id]();
+    if (state.lastSeal && state.lastSeal.text) { $('sealout').value = state.lastSeal.text; $('sealwrap').hidden = false; }
+    showDrift();
   }
   function update() {
     render(); clearScope(); $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true;
@@ -70,7 +72,8 @@
     say(kept.length ? 'Points updated. Your hand-edited ' + kept.join(' and ') + ' was kept; use "Rebuild from points" to refresh it.' : 'Updated.');
     persist();
   }
-  const reset = () => { $('linkbox').hidden = true; $('linkbox').value = ''; if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; for (const k in edited) edited[k] = false; active = null; };
+  const clearSeal = () => { if (!$('sealmsg')) return; $('sealmsg').value = ''; $('sealack').checked = false; $('sealopen').hidden = true; $('sealopenlist').replaceChildren(); $('sealstatus').textContent = ''; $('sealout').value = ''; $('sealwrap').hidden = true; $('sealdrift').textContent = ''; $('sealdrift').hidden = true; $('sealcheck').value = ''; $('sealexp').value = ''; $('verdict').replaceChildren(); $('verdict').hidden = true; $('verdict').className = 'point'; };
+  const reset = () => { $('linkbox').hidden = true; $('linkbox').value = ''; if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; clearSeal(); for (const k in edited) edited[k] = false; active = null; };
 
   $('go').onclick = () => {
     const t = $('request').value.trim();
@@ -105,7 +108,7 @@
     const b = $('clientlink'); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy client link'; }, 1500);
   };
   $('allq').onchange = () => { edited.message = false; render(); };
-  for (const id of Object.keys(builders)) $(id).oninput = () => { edited[id] = true; persist(); };
+  for (const id of Object.keys(builders)) $(id).oninput = () => { edited[id] = true; if (id === 'brief') showDrift(); persist(); };
   for (const b of document.querySelectorAll('[data-reset]')) b.onclick = () => { edited[b.dataset.reset] = false; render(); persist(); };
   for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
     const box = $(b.dataset.copy);
@@ -161,10 +164,71 @@
   $('sample').onclick = () => { $('other').value = 'Bakery website with order form\nIncludes a blog for weekly recipes\nOnline payment through Razorpay\n5 pages\nDelivery within 2 weeks\nBudget: ₹40,000\nClient will send photos'; runAudit(); };
   $('report').onclick = async () => { try { await navigator.clipboard.writeText(reportText); say('Report copied.'); $('report').textContent = 'Copied ✓'; } catch (e) { $('other').value = reportText; $('other').select(); } setTimeout(() => { $('report').textContent = 'Copy report'; }, 1500); };
 
+  /* Approval Seal */
+  const SEAL_LABELS = { intact: '✓ Seal intact', altered: '✗ Altered after sealing', different: '! Not the seal you entered', malformed: '○ Not a readable seal' };
+  function showDrift() {
+    if (!$('sealdrift') || !S) return;
+    if (!state || !state.lastSeal || !state.lastSeal.text) { $('sealdrift').textContent = ''; $('sealdrift').hidden = true; return; }
+    const d = S.drift(state.lastSeal.text, $('brief').value);
+    if (!d.length) { $('sealdrift').textContent = ''; $('sealdrift').hidden = true; return; }
+    $('sealdrift').textContent = 'Brief changed since seal ' + state.lastSeal.id + ':\n' + d.join('\n') + '\nSeal again after the client approves the change.';
+    $('sealdrift').hidden = false;
+  }
+  $('seal').onclick = () => {
+    if (!state) { $('sealstatus').textContent = 'Review a request first.'; return; }
+    const chk = S.checkApproval($('sealmsg').value);
+    if (!chk.ok) { $('sealstatus').textContent = chk.reason; return; }
+    const open = S.openPoints(state);
+    $('sealopenlist').replaceChildren(...open.map((x) => el('li', { textContent: x })));
+    if (open.length && !$('sealack').checked) {
+      $('sealopen').hidden = false;
+      $('sealstatus').textContent = 'Some points are still open (' + open.length + '). Resolve them first, or tick the box to write them into the seal.';
+      return;
+    }
+    $('sealopen').hidden = !open.length;
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+    const res = S.build({ brief: $('brief').value, approval: $('sealmsg').value, open, date, supersedes: state.lastSeal ? state.lastSeal.id : '' });
+    if (!res.ok) { $('sealstatus').textContent = res.reason; return; }
+    state.lastSeal = { id: res.id, text: res.text };
+    $('sealout').value = res.text;
+    $('sealwrap').hidden = false;
+    $('sealstatus').textContent = 'Sealed: ' + res.id + '. Send this text (or the seal number) so any later change can be spotted.';
+    showDrift();
+    persist();
+  };
+  $('sealsample').onclick = () => { $('sealmsg').value = 'Looks good, approved. Please start!'; $('sealstatus').textContent = ''; };
+  $('sealnum').onclick = async () => {
+    if (!state || !state.lastSeal) return;
+    const id = state.lastSeal.id;
+    try { await navigator.clipboard.writeText(id); $('sealstatus').textContent = 'Seal number copied: ' + id; }
+    catch (e) { $('sealout').select(); $('sealstatus').textContent = document.execCommand('copy') ? 'Seal number copied: ' + id : 'Seal number: ' + id; }
+    const b = $('sealnum'); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy seal number'; }, 1500);
+  };
+  $('verify').onclick = () => {
+    const res = S.verify($('sealcheck').value, $('sealexp').value);
+    const box = $('verdict');
+    box.className = 'point verdict-' + res.status;
+    const kids = [el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SEAL_LABELS[res.status] }), res.id ? el('strong', { textContent: res.id }) : '')];
+    if (res.status === 'intact') {
+      kids.push(el('p', { textContent: res.matched ? 'Matches the seal number you entered (' + res.id + '). No character in the sealed text changed after sealing.' : 'This text matches its own seal (' + res.id + '), but anyone can reseal an edited text. Also enter the seal number the client was sent to confirm they match.' }));
+    } else if (res.status === 'altered') {
+      kids.push(el('p', { textContent: 'This text was altered after sealing (text hashes to ' + res.actualId + ', seal says ' + res.id + ').' }));
+    } else if (res.status === 'different') {
+      kids.push(el('p', { textContent: 'This text is consistent on its own (' + res.id + '), but it is not the seal number you entered (' + res.expectedId + ').' }));
+    } else {
+      kids.push(el('p', { textContent: res.reason || 'Paste the complete sealed brief including the SEAL and SHA-256 lines.' }));
+    }
+    kids.push(el('p', { className: 'fine', textContent: 'A seal only shows the text was not changed after sealing; it does not prove who sent the approval.' }));
+    box.replaceChildren(...kids);
+    box.hidden = false;
+  };
+
   const saved = store((s) => JSON.parse(s.getItem(KEY)));
   if (saved && saved.state) {
     state = saved.state; Object.assign(edited, saved.edited); $('save').checked = true; $('request').value = state.sources[0];
     for (const c of state.claims) c.id = c.id || 'c' + Math.random();
     render(); for (const k in edited) if (edited[k]) $(k).value = saved.text[k];
+    showDrift();
   }
 })();

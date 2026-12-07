@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 104 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 159 tests): `node --test tests/*.test.js`
 
 ## Completed features
 - One pasted request, shown beside the review
@@ -26,11 +26,12 @@ Tests (Node 18 or later, 104 tests): `node --test tests/*.test.js`
 - Reply Loop: numbered client replies update points and cite the reply; contradictions are shown for the user to resolve
 - Client Answer Link: copy a link that opens the questions as a simple phone form (`client.html`); the questions travel inside the link and nothing is stored. The client sends their answers back as a numbered message (copy, WhatsApp or email), and you paste it into Apply reply
 - Scope Change Guard: paste a later client message; each point is marked added, changed, removed from scope, not settled or already in the brief, with the client's quote, and a change note is drafted for approval. Nothing changes until you add it to the brief
+- Approval Seal: freeze an approved brief with the client's approval quote, any still-open items, a date and a SHA-256 seal number so any later character change fails verification (does not prove who approved)
 - Invention Detector: paste any brief (chatbot or human) and see lines that add to, contradict or are not settled by the client's words
 - Optional save on this device (off by default), clear all, mobile layout
 
 ## Technology
-Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. No external libraries, APIs, AI models or datasets run in the product.
+Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. No external libraries, APIs, AI models or datasets run in the product.
 
 ## Privacy and security
 Text is processed in the browser. A Content Security Policy blocks outgoing connections from scripts. User text is inserted as text, never as HTML. Input is capped at 5,000 characters.
@@ -58,6 +59,8 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - Reply answers rely on the client keeping the question numbers
 - Free-text answers are quoted as given and should be read by the user
 - No accuracy figure is claimed: the tests were written alongside the rules
+- Approval Seal is an unkeyed checksum: anyone with the text can edit and re-seal it, so the seal number must be kept separately by the other party; it does not prove who sent the approval or when
+- Approval Seal reads hold and withdrawal wording from a fixed word list, so an unusual way of withdrawing approval can be missed; read the client's message yourself before sealing
 
 ## Round 3: three major improvements
 1. **Client Answer Link:** a link that opens the questions as a simple phone form; answers return as a reply the tool can cite.
