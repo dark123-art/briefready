@@ -77,12 +77,13 @@
     return String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/[ \t]+$/, '')).join('\n').replace(/^\n+|\n+$/g, '');
   }
 
+  /* The danda (।) ends a Hindi sentence; \p{L}\p{N} (not \w) so a Devanagari sentence is not dropped as "no letters". */
   function sentences(text) {
-    const out = [], rx = /(?:[^.!?\n]|\.(?=\w)|(?<=\b(?:rs|e\.g|i\.e))\.)+[.!?]*/gi;
+    const out = [], rx = /(?:[^.!?\n।॥]|\.(?=\w)|(?<=\b(?:rs|e\.g|i\.e))\.)+[.!?।॥]*/gi;
     let m;
     while ((m = rx.exec(text))) {
       const lead = m[0].length - m[0].trimStart().length, t = m[0].trim();
-      if (/\w/.test(t)) out.push({ start: m.index + lead, end: m.index + lead + t.length, text: t });
+      if (/[\p{L}\p{N}]/u.test(t)) out.push({ start: m.index + lead, end: m.index + lead + t.length, text: t });
     }
     return out;
   }
@@ -92,24 +93,43 @@
   const APPROVE_COND = /\b(?:if|once|unless|until|after|but|maybe|will approve|let me check)\b/i;
   const APPROVE_HOLD = /\b(?:wait|hold on|hold off|not yet|don't start|do not start|stop|pause|cancel|let me check|check with|until|unless|but|however|only if|after we|once we|maybe|not sure|on second thought|changed my mind|change my mind|ignore|disregard|scrap that|revise|reconsider|not final|draft only)\b/i;
 
+  /* ---- Hindi and Hinglish wording ----
+     \b only knows ASCII letters, so word edges come from Unicode lookarounds. fold() makes the common spellings of a Devanagari
+     word equal (nukta, chandrabindu, digits). It is used only to TEST a sentence; the quote still comes from the original text. */
+  const WB = '[\\p{L}\\p{M}\\p{N}_]';
+  const BASE = { 0x958: '\u0915', 0x959: '\u0916', 0x95A: '\u0917', 0x95B: '\u091C', 0x95C: '\u0921', 0x95D: '\u0922', 0x95E: '\u092B', 0x95F: '\u092F' };
+  const fold = (t) => String(t).replace(/[\u093C\u200C\u200D]/g, '').replace(/[\u0958-\u095F]/g, (c) => BASE[c.charCodeAt(0)]).replace(/\u0901/g, '\u0902').replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x966));
+  const hi = (src, flags) => new RegExp('(?<!' + WB + ')(?:' + fold(src) + ')(?!' + WB + ')', flags || 'iu');
+  const APPROVE_HI = hi('approved?\\s+(?:hai|hain|h|kiya|kar\\s+diya)|approve\\s+(?:hai|kiya|karta|karti|kar\\s+(?:raha|rahi|diya))|finali[sz]e\\s+(?:karo|kar\\s+do|kijiye|kariye|kar\\s+dijiye|kar\\s+dein)|final\\s+(?:karo|kar\\s+do|kijiye)|shuru\\s+(?:karo|kar\\s+do|kardo|kijiye|kariye|kar\\s+dijiye|kar\\s+dein)|start\\s+(?:karo|kar\\s+do|kijiye|kariye)|kaam\\s+shuru|aage\\s+badho|aage\\s+badhiye|go\\s+ahead\\s+(?:karo|kar\\s+do)|(?:theek|thik|tik|sahi|ठीक|सही)\\s+hai\\s*,?\\s*(?:kar\\s+do|karo|kijiye|kariye|chalu\\s+karo)|(?:manzoor|manjoor)\\s+hai|मंज़ूर\\s+है|स्वीकृत\\s+है|अप्रूव्ड\\s+है|अप्रूव\\s+है|फाइनल\\s+(?:करो|कर\\s+दो|कीजिए)|फाइनलाइज़\\s+(?:करो|कर\\s+दो)|शुरू\\s+(?:करो|कर\\s+दो|कीजिए|करें)|शुरु\\s+(?:करो|कर\\s+दो)|आगे\\s+बढ़ो|आगे\\s+बढ़िए');
+  /* "koi dikkat nahi" is part of a yes ("no problem"), so it must not count as a refusal. */
+  const BENIGN = hi('(?:koi|kuch|kisi)\\s+(?:aur\\s+)?(?:dikkat|problem|issue|samasya|pareshani|tension|change|badlav|sawal|doubt|fark|aapatti|apatti|shikayat|दिक्कत|समस्या|परेशानी|बदलाव|सवाल|आपत्ति|शिकायत)\\s+(?:nahi|nahin|nhi|नहीं?)(?:\\s+hai|\\s+है)?|कोई\\s+(?:दिक्कत|समस्या|परेशानी)\\s+(?:नहीं?)(?:\\s+है)?', 'giu');
+  const NEG_HI = hi('nahi|nahin|nhi|na\\s+hi|नहीं?|mat|मत|bina|बिना');
+  const COND_HI = hi('lekin|magar|par|parantu|kintu|jabki|agar|jab\\s+tak|jabtak|tab\\s+tak|tabhi|tab\\s+hi|shart|bas\\s+(?:ek|do|itna)|ya\\s+phir|shayad|ho\\s+sakta|लेकिन|मगर|परंतु|किंतु|अगर|जब\\s+तक|बस\\s+(?:एक|दो|इतना)|पर|शायद');
+  const HOLD_HI = hi('ruko|ruk\\s+jao|ruk\\s+jaiye|rukiye|ruk\\s+jaiyega|ruk\\s+ja|rukna|ek\\s+minute|ek\\s+min|wait\\s+karo|hold\\s+karo|abhi\\s+(?:nahi|nahin|nhi|mat)|soch\\s+(?:ke|kar|raha|rahi|rahe)|sochke|sochkar|batata\\s+(?:hoon|hu)|batati\\s+(?:hoon|hu)|bata\\s+dunga|bata\\s+dungi|bataunga|bataungi|baad\\s+(?:mein|me|main)|baadme|pehle\\s+(?:check|dekh|confirm|bata|baat)\\w*|check\\s+kar(?:ke|ta|ti|unga|ungi)\\w*|puch(?:ke|kar|na|ta|ti)\\w*|cancel|kancel|raddh|rad\\s+kar|rehne\\s+do|rahne\\s+do|chhod\\s+do|man\\s+badal|mann\\s+badal|plan\\s+badal|badal\\s+diya|revise\\s+karo|ek\\s+change|kuch\\s+change|रुको|रुकिए|रुक\\s+जाओ|रुक\\s+जाइए|एक\\s+मिनट|अभी\\s+(?:नहीं?|मत)|सोच\\s+(?:के|कर|रहा|रही|रहे)|सोचकर|सोचके|बताता\\s+हूं|बताती\\s+हूं|बताऊंगा|बताऊंगी|बाद\\s+में|पहले\\s+(?:चेक|देख|कन्फर्म|बता|बात)[\\p{L}\\p{M}]*|कैंसिल|रद्द|रहने\\s+दो|छोड़\\s+दो|मन\\s+बदल|प्लान\\s+बदल|बदल\\s+दिया');
+  const isApprove = (t) => APPROVE_WORD.test(t) || APPROVE_HI.test(fold(t));
+  const isNeg = (t) => APPROVE_NEG.test(t) || NEG_HI.test(fold(t).replace(BENIGN, ' '));
+  const isCond = (t) => APPROVE_COND.test(t) || COND_HI.test(fold(t));
+  const isHold = (t) => APPROVE_HOLD.test(t) || HOLD_HI.test(fold(t));
+
   function checkApproval(message) {
     if (typeof message !== 'string' || !message.trim()) return { ok: false, reason: 'Paste the client\'s approval message first.' };
     if (message.length > MAX) return { ok: false, reason: 'The approval message is longer than 5,000 characters.' };
     const all = sentences(message);
     let clean = null, sawNeg = false, sawCond = false;
     for (const s of all) {
-      if (!APPROVE_WORD.test(s.text)) continue;
-      if (APPROVE_NEG.test(s.text)) { sawNeg = true; continue; }
-      if (APPROVE_COND.test(s.text) || APPROVE_HOLD.test(s.text)) { sawCond = true; continue; }
+      if (!isApprove(s.text)) continue;
+      if (isNeg(s.text)) { sawNeg = true; continue; }
+      if (isCond(s.text) || isHold(s.text)) { sawCond = true; continue; }
       if (!clean) clean = s;
     }
     if (clean) {
-      const held = all.some((s) => s !== clean && (APPROVE_NEG.test(s.text) || APPROVE_COND.test(s.text) || APPROVE_HOLD.test(s.text)));
+      const held = all.some((s) => s !== clean && (isNeg(s.text) || isCond(s.text) || isHold(s.text)));
       if (held) return { ok: false, reason: 'The message also contains words that may put the approval on hold. Ask the client for one clear approval message.' };
       return { ok: true, quote: clean.text, start: clean.start, end: clean.end };
     }
     if (sawNeg) return { ok: false, reason: 'That wording refuses or cancels approval. Ask for a clear yes.' };
     if (sawCond) return { ok: false, reason: 'That approval has a condition (such as "if", "once", "but" or "maybe"). Seal only after the client agrees clearly.' };
+    if (all.some((s) => isHold(s.text) || isNeg(s.text))) return { ok: false, reason: 'That message asks to wait, think about it or cancel (for example "ruko", "abhi nahi", "baad mein"). It is not an approval.' };
     return { ok: false, reason: 'No clear approval wording found (such as "approved", "go ahead", "looks good", "agreed", "confirmed" or "please start").' };
   }
 

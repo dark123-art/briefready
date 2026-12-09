@@ -4,33 +4,88 @@
   const MAX = 5000;
   const re = (s) => new RegExp('\\b(?:' + s + ')\\b', 'gi');
 
+  /* ---- Script support: English, Romanized Hinglish and Devanagari Hindi in one text ----
+     JS \b only knows ASCII letters, so it cannot find the edges of Devanagari words (vowel signs are marks, not letters).
+     ure() builds the boundary from Unicode lookarounds instead, so one pattern style works for every script. */
+  const WB = '[\\p{L}\\p{M}\\p{N}_]';
+  const NONASCII = /[^\x00-\x7f]/;
+  const SPECIAL = /[\u093C\u200C\u200D\u0901\u0958-\u095F\u0966-\u096F]/;
+  const BASE = { 0x958: '\u0915', 0x959: '\u0916', 0x95A: '\u0917', 0x95B: '\u091C', 0x95C: '\u0921', 0x95D: '\u0922', 0x95E: '\u092B', 0x95F: '\u092F', 0x901: '\u0902' };
+  /* A matching view of a text. Hindi keyboards produce different but equal spellings (nukta as a separate mark or built in,
+     chandrabindu or anusvara, Devanagari or ASCII digits), so matching runs on a folded copy: nukta and zero-width joiners dropped,
+     chandrabindu -> anusvara, Devanagari digits -> ASCII. from[]/to[] map every folded position back to the ORIGINAL text, so quotes
+     and offsets always come from the client's real characters (Evidence Lock depends on that). Plain English text is returned as is. */
+  function fold(text) {
+    const t = String(text);
+    if (!SPECIAL.test(t)) return { f: t, from: null, to: null };
+    let f = ''; const from = [], to = [];
+    for (let i = 0; i < t.length; i++) {
+      const c = t.charCodeAt(i);
+      if (c === 0x93C || c === 0x200C || c === 0x200D) { if (to.length) to[to.length - 1] = i + 1; continue; }
+      let ch = t[i];
+      if (BASE[c]) ch = BASE[c]; else if (c >= 0x966 && c <= 0x96F) ch = String(c - 0x966);
+      from.push(i); to.push(i + 1); f += ch;
+    }
+    return { f, from, to };
+  }
+  const folded = (t) => fold(t).f;
+  const ucache = new Map();
+  /* Unicode-aware word-bounded regex; the pattern is folded the same way as the text. */
+  function ure(src, flags) {
+    const key = src + '/' + (flags || 'giu');
+    let r = ucache.get(key);
+    if (!r) { r = new RegExp('(?<!' + WB + ')(?:' + (NONASCII.test(src) ? folded(src) : src) + ')(?!' + WB + ')', flags || 'giu'); ucache.set(key, r); }
+    r.lastIndex = 0;
+    return r;
+  }
+  /* When two patterns hit the same words, the longer hit wins. */
+  function merge(...lists) {
+    const hits = [].concat(...lists).sort((a, b) => a.i - b.i || b.t.length - a.t.length);
+    const out = [];
+    for (const h of hits) {
+      const last = out[out.length - 1];
+      if (last && h.i < last.i + last.t.length) { if (h.t.length > last.t.length) out[out.length - 1] = h; continue; }
+      out.push(h);
+    }
+    return out;
+  }
+  /* Cut text to the limit without leaving half of an emoji or other surrogate pair at the end. */
+  function clip(text, max) {
+    const t = String(text == null ? '' : text), n = max || MAX;
+    if (t.length <= n) return t;
+    const last = t.charCodeAt(n - 1);
+    return t.slice(0, last >= 0xD800 && last <= 0xDBFF ? n - 1 : n);
+  }
+
   const DELIVERABLES = [
-    ['Website', 'web ?sites?|web ?pages?(?= for)|site'],
-    ['Landing page', 'landing pages?'],
-    ['Online store', 'online (?:store|shop)|e-?commerce(?: (?:site|website|store))?|web ?shop'],
-    ['Mobile app', '(?:mobile|android|ios|phone) app(?:lication)?s?'],
-    ['Web app', 'web app(?:lication)?s?'],
-    ['Logo', 'logo(?: design)?']
+    ['Website', 'web ?sites?|web ?pages?(?= for)|site', 'वेब ?साइट|वेब ?साईट|साइट|वेब ?पेज'],
+    ['Landing page', 'landing pages?', 'लैंडिंग ?पेज'],
+    ['Online store', 'online (?:store|shop)|e-?commerce(?: (?:site|website|store))?|web ?shop', 'online\\s+(?:dukaan|dukan)|ऑनलाइन\\s*(?:दुकान|स्टोर|शॉप)|ई-?कॉमर्स'],
+    ['Mobile app', '(?:mobile|android|ios|phone) app(?:lication)?s?', 'मोबाइल\\s*(?:ऐप्लिकेशन|एप्लीकेशन|एप्लिकेशन|ऐप्प|एप्प|ऐप|एप)'],
+    ['Web app', 'web app(?:lication)?s?', 'वेब\\s*(?:ऐप्लिकेशन|एप्लीकेशन|एप्लिकेशन|ऐप|एप)'],
+    ['Logo', 'logo(?: design)?', 'लोगो'],
+    /* "app chahiye" does not say mobile or web, so it stays plain "App" and missing() asks which. */
+    ['App', '(?!)', 'app(?:lication)?(?=\\s+(?:chahiye|chahie|chaiye|banana|banwana|banwani|banani|bana|banao|banwao|banane|develop|ki\\s+zaroorat))|ऐप्लिकेशन|एप्लीकेशन|एप्लिकेशन|ऐप्प|एप्प|ऐप|एप']
   ];
   const FEATURES = [
-    ['Order form', 'order(?:ing)? forms?|online order(?:s|ing)?'],
-    ['Contact form', 'contact forms?|enquiry forms?|inquiry forms?'],
-    ['Booking', 'booking(?: (?:form|system|page))?s?|appointments?(?: (?:form|system|booking))?|reservations?'],
-    ['Online payment', '(?:online )?payments?(?: gateway)?|pay online|razorpay|stripe|upi'],
-    ['Photo gallery', '(?:photo |image )?gallery'],
-    ['Blog', 'blog'],
-    ['User login', 'log ?in|sign ?in|sign ?up|user accounts?'],
-    ['Search', 'search(?: (?:bar|feature|option))?'],
-    ['Product catalogue', '(?:product )?catalog(?:ue)?|product list(?:ing)?s?'],
-    ['Shopping cart', '(?:shopping )?cart|checkout'],
-    ['Chat or WhatsApp button', 'whats ?app(?: button)?|live chat|chat ?bot'],
-    ['Map', '(?:google )?maps?'],
-    ['Newsletter signup', 'newsletter'],
-    ['Admin panel', 'admin (?:panel|dashboard|page)'],
-    ['Testimonials', 'testimonials|reviews section'],
-    ['SEO', 'seo'],
-    ['Menu', '(?<!navigation )menu'],
-    ['Multiple languages', 'multi-?lingual|multiple languages']
+    ['Order form', 'order(?:ing)? forms?|online order(?:s|ing)?', 'order\\s+(?:lene\\s+ka\\s+|karne\\s+ka\\s+)?form|order\\s+lene\\s+(?:ka|ki)\\s+(?:option|facility|system|suvidha)|ऑर्डर\\s*फॉर्म|ऑनलाइन\\s*ऑर्डर(?:िंग)?|ऑर्डर\\s*लेने\\s*(?:का|की)\\s*(?:फॉर्म|सुविधा|ऑप्शन)'],
+    ['Contact form', 'contact forms?|enquiry forms?|inquiry forms?', 'contact\\s+karne\\s+ka\\s+form|sampark\\s+form|कॉन्टैक्ट\\s*फॉर्म|कांटेक्ट\\s*फॉर्म|संपर्क\\s*फॉर्म'],
+    ['Booking', 'booking(?: (?:form|system|page))?s?|appointments?(?: (?:form|system|booking))?|reservations?', 'बुकिंग(?:्स)?|अपॉइंटमेंट|अपॉयंटमेंट|रिज़र्वेशन|appointments?\\s+lene?'],
+    ['Online payment', '(?:online )?payments?(?: gateway)?|pay online|razorpay|stripe|upi', 'online\\s+(?:paise|paisa)|paise\\s+(?:lene|dene)|payment\\s+(?:lena|lene|dena|karna)|paytm|phonepe|gpay|google\\s?pay|bhim|ऑनलाइन\\s*(?:पेमेंट|पेमेन्ट|भुगतान|पैसे)|पेमेंट|पेमेन्ट|भुगतान|यूपीआई|रेज़रपे|पेटीएम|फोनपे|गूगल\\s*पे'],
+    ['Photo gallery', '(?:photo |image )?gallery', '(?:फोटो\\s*|इमेज\\s*)?गैलरी'],
+    ['Blog', 'blog', 'ब्लॉग|ब्लोग'],
+    ['User login', 'log ?in|sign ?in|sign ?up|user accounts?', 'लॉगिन|लॉग\\s?इन|साइन\\s?(?:अप|इन)|यूज़र\\s*अकाउंट|अकाउंट\\s*बनाने'],
+    ['Search', 'search(?: (?:bar|feature|option))?', 'सर्च(?:\\s*(?:बार|ऑप्शन|फीचर))?'],
+    ['Product catalogue', '(?:product )?catalog(?:ue)?|product list(?:ing)?s?', 'कैटलॉग|कैटलौग|प्रोडक्ट\\s*लिस्ट(?:िंग)?'],
+    ['Shopping cart', '(?:shopping )?cart|checkout', 'कार्ट|चेकआउट|चेक\\s*आउट'],
+    ['Chat or WhatsApp button', 'whats ?app(?: button)?|live chat|chat ?bot', 'व्हाट्सएप|व्हाट्सऐप|वॉट्सऐप|वाट्सएप|वॉट्सएप|व्हाट्स\\s*ऐप|लाइव\\s*चैट|चैटबॉट'],
+    ['Map', '(?:google )?maps?', 'गूगल\\s*मैप्?स?|मैप|नक्शा'],
+    ['Newsletter signup', 'newsletter', 'न्यूज़लेटर|न्यूजलेटर'],
+    ['Admin panel', 'admin (?:panel|dashboard|page)', 'एडमिन\\s*(?:पैनल|डैशबोर्ड|पेज)|admin\\s+ka\\s+(?:panel|dashboard)'],
+    ['Testimonials', 'testimonials|reviews section', 'टेस्टिमोनियल्?स?|रिव्यू\\s*सेक्शन|customer\\s+reviews?'],
+    ['SEO', 'seo', 'एसईओ'],
+    ['Menu', '(?<!navigation )menu', 'मेन्यू|मेनू|menu\\s+card'],
+    ['Multiple languages', 'multi-?lingual|multiple languages', 'hindi\\s+(?:aur|and)\\s+english|english\\s+(?:aur|and)\\s+hindi|dono\\s+(?:languages?|bhasha(?:on|o)?)|हिंदी\\s*(?:और|व|एवं)\\s*(?:इंग्लिश|अंग्रेजी)|दो\\s*भाषा(?:ओं)?']
   ];
   const VAGUE = {
     'modern': ['style', 'Visual style', ['clean and minimal', 'bold and colourful', 'similar to a website you can share']],
@@ -54,18 +109,66 @@
     'some|a few|several': ['scope', 'Unspecified quantity', ['an exact number you can give', 'a rough range']],
     "clear vision|i know what i want|you(?:['’]ll| will) know what i mean|i(?:['’]ll| will) know it when i see it|you know the style": ['vision', 'Unstated vision', ['describe the layout and style in a few sentences', 'share 1-2 example websites you like']]
   };
+  /* Same shape as VAGUE. Hinglish and Hindi vague wording: each gets a plain-language reason and readings; none is assumed. */
+  const STYLE_READINGS = ['elegant and quiet', 'bright and playful', 'similar to a website you can share'];
+  const VAGUE_HI = {
+    'jaldi\\s+se\\s+jaldi|jaldi\\s+se|jaldi|jldi|jald|turant|fatafat|foran|जल्दी\\s+से\\s+जल्दी|जल्दी|जल्द|तुरंत|फटाफट|तत्काल': ['deadline', 'Deadline wording', ['within one week', 'within one month', 'tied to an event on a date you can give']],
+    '(?:zyada|jyada|zyaada|jyaada|ज्यादा)\\s+(?:mehen?ga|mahen?ga|mahanga|महंगा)\\s+(?:nahi|nahin|nhi|नहीं?)|(?:mehen?ga|mahen?ga|mahanga|महंगा)\\s+(?:nahi|nahin|nhi|नहीं?)|kam\\s+(?:budget|kharch\\w*|paise)|sasta\\s+sa|sasta|sasti|saste|सस्ता|सस्ती|सस्ते|कम\\s+बजट|कम\\s+खर्च': ['budget', 'Budget wording', ['a fixed maximum amount', 'the lowest-cost version first, extras later', 'open to quotes in a range you can give']],
+    'badhiya\\s+sa|badhiya|badiya|badhia|acchi\\s+si|achhi\\s+si|achi\\s+si|accha\\s+sa|achha\\s+sa|acha\\s+sa|acchi\\s+sa|mast|zabardast|jabardast|shandar|sundar|khubsurat|dhansu|झकास|बढ़िया\\s+सा|बढ़िया|अच्छी\\s+सी|अच्छा\\s+सा|शानदार|जबरदस्त|सुंदर|खूबसूरत': ['style', 'Meaning of the style wording', STYLE_READINGS],
+    'simple\\s+(?:sa|si|se)|saral\\s+(?:sa|si)|sada\\s+sa|sada|सिंपल\\s+(?:सा|सी)|सिम्पल\\s+(?:सा|सी)|सादा\\s+सा|सादा|सरल\\s+सा': ['scope', 'Meaning of \"simple\"', ['very few pages', 'a plain visual design', 'easy for you to update yourself']],
+    'wagera(?:\\s+wagera)?|waghera|vagaira|vagairah|wagairah|aadi|ityadi|aur\\s+bhi\\s+kuch|aisa\\s+kuch|वगैरह(?:\\s+वगैरह)?|वगैरा|इत्यादि|आदि': ['scope', 'Open-ended list', ['the list is complete', 'there are more items you will name']],
+    'dekh\\s+lenge|dekh\\s+lena|dekh\\s+lete\\s+hain|dekhenge|dekhte\\s+hain|देख\\s+लेंगे|देख\\s+लेना|देखते\\s+हैं|देखेंगे': ['defer', 'Decision left open', ['include it in this project', 'leave it out for now', 'decide later, on a date you can give']],
+    'aap\\s+samajh\\s+(?:jao|jaao|jaiye|jaiyega|jaoge|jayenge|jaenge)|samajh\\s+(?:jao|jaao|jaiye|jaiyega|jana)|aap\\s+samajhdar\\s+ho|jaise\\s+aapko\\s+theek\\s+lage|jo\\s+aapko\\s+theek\\s+lage|aap\\s+par\\s+chhod|aapki\\s+marzi|आप\\s+समझ\\s+(?:जाओ|जाइए|जाइये)|समझ\\s+(?:जाओ|जाइए|जाइये)|जैसा\\s+आपको\\s+ठीक\\s+लगे|आप\\s+पर\\s+छोड़|आपकी\\s+मर्जी': ['vision', 'Unstated expectations', ['describe the layout and style in a few sentences', 'share 1-2 example websites you like']],
+    'thoda\\s+sa|thodi\\s+si|thode\\s+se|kuch\\s+ek|kuch\\s+kuch|kuch\\s+(?:pages|features|cheezein|cheeze|cheezen)|थोड़ा\\s+सा|थोड़ी\\s+सी|थोड़े\\s+से|कुछ\\s+एक|कुछ\\s+पेज|कुछ\\s+चीज़ें|कुछ\\s+चीजें': ['scope', 'Unspecified quantity', ['an exact number you can give', 'a rough range']],
+    'theek[- ]?thaak|thik[- ]?thak|normal\\s+sa|kaam\\s+chalau|kuch\\s+bhi\\s+chalega|jo\\s+bhi\\s+chalega|ठीक[- ]?ठाक|काम\\s+चलाऊ|कुछ\\s+भी\\s+चलेगा': ['quality', 'Meaning of the quality wording', ['a plain version that simply works', 'a good-looking version without extras', 'similar to a website you can share']],
+    'aasan(?:\\s+(?:sa|si))?|asaan|easy\\s+(?:sa|si|wala)|आसान(?:\\s+(?:सा|सी))?': ['quality', 'Meaning of \"easy\"', ['works well on phones', 'visitors finish the main task in a few clicks', 'you can update it yourself']],
+    'tez|tezi\\s+se|तेज़|तेज': ['quality', 'Meaning of \"fast\"', ['pages load quickly', 'delivered soon', 'both']]
+  };
   /* Plain-language reason shown with each vague-word flag. */
-  const WHY = { style: 'It describes taste, so two people can picture different designs.', scope: 'It does not say how much work is included.', quality: 'There is no way to test whether it has been achieved.', deadline: 'It is not a calendar date.', budget: 'It is not an amount.', vision: 'The client says a vision exists, but has not stated it.' };
+  const WHY = { defer: 'It postpones the decision without saying what was decided.', style: 'It describes taste, so two people can picture different designs.', scope: 'It does not say how much work is included.', quality: 'There is no way to test whether it has been achieved.', deadline: 'It is not a calendar date.', budget: 'It is not an amount.', vision: 'The client says a vision exists, but has not stated it.' };
   const PLATFORMS = [['Framer', 'framer'], ['WordPress', 'word ?press'], ['Shopify', 'shopify'], ['Wix', 'wix'], ['Webflow', 'webflow'], ['React', 'react(?:\\.?js)?(?= (?:app|website|site|front|developer|native)|[.,;]|$)'], ['Android', 'android'], ['iOS', 'ios']];
   const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
   const EXACT_DATE = new RegExp('\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? ' + MONTH + '(?:,? \\d{4})?|' + MONTH + ' \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})(?![\\w/])', 'gi');
   const LOOSE_DATE = re('(?:by|before|on|until) (?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|diwali|christmas|new year|month[- ]end|end of (?:the )?(?:week|month|year))|(?:in|within) (?:\\d+|a|one|two|three|four|a few) (?:days?|weeks?|months?)|next (?:week|month|year)|this (?:week|month)|tomorrow|(?:by|before|in) ' + MONTH);
+  /* Hindi and Hinglish dates. Festivals have no fixed date, so they always stay Unclear and ask for a calendar date. */
+  const MONTH_HI = '(?:' + MONTH + '|janvari|farvari|julai|agast|sitambar|aktubar|navambar|disambar|जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर)';
+  const EXACT_DATE_HI = '\\d{1,2}(?:st|nd|rd|th)?\\s*(?:tarikh\\s+|tareekh\\s+|तारीख\\s+)?(?:ko\\s+|को\\s+)?' + MONTH_HI + '(?:\\s*,?\\s*\\d{4})?';
+  const DAYNAME = 'monday|tuesday|wednesday|thursday|friday|saturday|sunday|somvar|somwar|mangalvar|mangalwar|budhvar|budhwar|guruvar|guruwar|brihaspativar|shukravar|shukrawar|shanivar|shaniwar|ravivar|raviwar|itwar|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|इतवार';
+  const FESTIVAL = 'diwali|deepawali|dipawali|दिवाली|दीवाली|दीपावली|eid|ईद|holi|होली|dussehra|dasara|दशहरा|navratri|नवरात्रि|नवरात्र|raksha\\s?bandhan|rakhi|राखी|ganesh\\s+chaturthi|गणेश\\s+चतुर्थी|durga\\s+puja|chhath|छठ|baisakhi|pongal|onam|christmas|new\\s+year|navvarsh|नया\\s+साल|shaadi|vivah|शादी|विवाह|wedding|birthday|janamdin|जन्मदिन|anniversary';
+  const NUMW = '\\d+|ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|bees|kuch|एक|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|बीस|कुछ';
+  const LOOSE_HI = '(?:agle|agla|agli)\\s+(?:hafte|hafta|week|mahine|mahina|month|saal|year)(?:\\s+(?:tak|ke\\s+andar|se\\s+pehle|mein|me))?|(?:is|iss)\\s+(?:hafte|hafta|mahine|mahina|saal)(?:\\s+(?:tak|ke\\s+end\\s+tak|ke\\s+andar))?|(?:' + NUMW + ')\\s+(?:din|dino|hafte|hafta|mahine|mahina|saal|दिन|हफ्ते|महीने|साल)(?:\\s+(?:mein|me|ke\\s+andar|ke\\s+ander|tak|se\\s+pehle|में|के\\s+अंदर|तक))?|(?:aaj|kal|parso|narso|parson|आज|कल|परसों)(?:\\s+(?:raat|subah|shaam))?\\s+(?:tak|se\\s+pehle|hi|तक|से\\s+पहले)|(?:' + DAYNAME + ')\\s+(?:tak|se\\s+pehle|ko|तक|से\\s+पहले|को)|(?:mahine|month|महीने)\\s+(?:ke\\s+|के\\s+)?(?:end|aakhir|ant|अंत|आखिर)\\s*(?:tak|se\\s+pehle|तक)?|(?:' + FESTIVAL + ')\\s+(?:se\\s+pehle|se\\s+phle|se\\s+pahle|tak|ke\\s+pehle|ke\\s+baad|ke\\s+liye|ke\\s+time|ke\\s+aaspaas|ke\\s+aas\\s+paas|ke\\s+dauran|से\\s+पहले|तक|के\\s+बाद|के\\s+लिए|के\\s+आसपास)|\\d{1,2}\\s*(?:tarikh|tareekh|तारीख)(?:\\s+(?:tak|se\\s+pehle|ko|तक|से\\s+पहले|को))?|(?:अगले|अगली)\\s+(?:हफ्ते|महीने|साल|हफ़्ते)|इस\\s+(?:हफ्ते|महीने)|(?:महीने\\s+के\\s+अंत)(?:\\s+तक)?';
   const UNIT = '(?:k|lakhs?|lacs?|crores?|cr)\\b';
+  const UNIT_HI = '(?:k|hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|lac|crores?|cr|हज़ार|हजार|लाख|करोड़|करोड)';
+  const CUR_HI = '(?:₹|rs\\.?|inr|रु\\.?|रुपये|रुपए)';
+  const RUPEE_WORD = '(?:rupaye|rupay|rupaiye|rupees?|rs|रुपये|रुपए|रुपया|रु)';
+  const CAP_WORD = '(?:tak|तक|ke\\s+andar|ke\\s+ander|के\\s+अंदर|se\\s+kam|से\\s+कम)';
+  const NUM_HI = '\\d[\\d,]*(?:\\.\\d+)?';
+  /* Bare "20k" is only read as money next to a Hinglish cue, so English "20k followers" is not a budget. */
+  const K_CUE = '(?=\\s+(?:tak|ke|ka|ki|mein|me|se|hai|ho|rupaye|rs|rupees|budget|तक|के|का|की|में|से|है)(?![\\p{L}\\p{M}\\p{N}_]))';
+  const MONEY_HI = CUR_HI + '\\s?' + NUM_HI + '(?:\\s?(?:-|–|to|se)\\s?(?:' + CUR_HI + '\\s?)?' + NUM_HI + ')?(?:\\s?' + UNIT_HI + ')?(?:\\s+' + CAP_WORD + ')?'
+    + '|' + NUM_HI + '(?:\\s?(?:-|–|to|se|से)\\s?' + NUM_HI + ')?\\s?(?:hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|lac|crores?|हज़ार|हजार|लाख|करोड़|करोड)(?:\\s+' + RUPEE_WORD + ')?(?:\\s+' + CAP_WORD + ')?'
+    + '|' + NUM_HI + '\\s?k(?:\\s?(?:-|–|to|se)\\s?' + NUM_HI + '\\s?k)?' + K_CUE + '(?:\\s+' + RUPEE_WORD + ')?(?:\\s+' + CAP_WORD + ')?'
+    + '|' + NUM_HI + '\\s?' + RUPEE_WORD + '(?:\\s+' + CAP_WORD + ')?';
+  const CAP_AFTER = '^\\s*(?:' + RUPEE_WORD + '\\s+)?(?:' + CAP_WORD + '|ke\\s+aaspaas|के\\s+आसपास|ke\\s+around|lagbhag|ke\\s+karib)';
+  const CAP_BEFORE = '(?:lagbhag|takriban|karib\\s+karib|karib|qareeb|aaspaas|aas\\s+paas|zyada\\s+se\\s+zyada|jyada\\s+se\\s+jyada|kam\\s+se\\s+kam|maximum|minimum|max|min|at\\s+least|adhiktam|लगभग|करीब|ज्यादा\\s+से\\s+ज्यादा|कम\\s+से\\s+कम|अधिकतम|न्यूनतम)\\s*$';
   const MONEY = new RegExp('(?:(?:₹|\\$|€|£|\\brs\\.?|\\binr\\b|\\busd\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:rupees|dollars|inr|usd)\\b|\\bbudget(?:\\s+(?:is|of|now|will be|should be|around|about|under|up to|max(?:imum)?|only|just|at|to)|:)*\\s?(?:₹|rs\\.?\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?)', 'gi');
   /* Amounts compare by value, so "Rs 40,000" and "₹40000" are the same and "1.5 lakh" is 150000. */
-  const amount = (v) => { const m = /(\d[\d,]*(?:\.\d+)?)\s?(k|lakhs?|lacs?|crores?|cr)?\b/i.exec(String(v)); if (!m) return null; const n = parseFloat(m[1].replace(/,/g, '')), u = (m[2] || '').toLowerCase(); return n * (u === 'k' ? 1e3 : /^(?:lakh|lac)/.test(u) ? 1e5 : /^cr/.test(u) ? 1e7 : 1); };
+  /* A range such as "15-20 hazaar" is returned as the text "15000-20000", so it never equals a single amount. */
+  const mult = (u) => !u ? 1 : u === 'k' || /^(?:haz|haj|thou|हज)/.test(u) ? 1e3 : /^(?:lakh|lac|लाख)/.test(u) ? 1e5 : /^(?:cr|करोड)/.test(u) ? 1e7 : 1;
+  const AMT = '(\\d[\\d,]*(?:\\.\\d+)?)\\s?(k|hazaar|hazar|hajar|hajaar|thousand|हजार|lakhs?|lacs?|lac|लाख|crores?|cr|करोड़|करोड)?(?![a-z])';
+  const amount = (v) => {
+    const t = folded(String(v)).toLowerCase();
+    const m = new RegExp(AMT + '(?:\\s?(?:-|–|to|se|से)\\s?(?:₹|rs\\.?)?\\s?' + AMT + ')?', 'i').exec(t);
+    if (!m) return null;
+    const n1 = parseFloat(m[1].replace(/,/g, '')), n2 = m[3] ? parseFloat(m[3].replace(/,/g, '')) : null;
+    const u1 = (m[2] || '').toLowerCase(), u2 = (m[4] || '').toLowerCase();
+    if (n2 === null) return n1 * mult(u1);
+    return n1 * mult(u1 || u2) + '-' + n2 * mult(u2 || u1);
+  };
   const PAGECOUNT = re('(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?');
   const NAMEDPAGE = re('(?:home|about(?: us)?|contact(?: us)?|pricing|services|products|faq|portfolio|team) pages?');
+  const PAGECOUNT_HI = '(?:\\d+|ek|do|teen|char|chaar|paanch|panch|chhe|chhah|saat|aath|nau|das|एक|दो|तीन|चार|पांच|पाँच|छह|छः|सात|आठ|नौ|दस)[- ]?(?:pages?|पेज(?:ेस|ों)?|पन्ने)';
+  const NAMEDPAGE_HI = '(?:होम|अबाउट(?:\\s*अस)?|कॉन्टैक्ट(?:\\s*अस)?|कांटेक्ट|प्राइसिंग|सर्विसेज|सर्विसेस|प्रोडक्ट(?:्स)?|एफएक्यू|पोर्टफोलियो|टीम)\\s?पेज';
   const RESP = re("(?:we|i|our team|the client|you)(?:'ll| will| can| shall| need to| have to| must| should| are going to) (?:also )?(?:send|provide|share|write|give|supply|upload|create|arrange|handle|manage|host|design)(?: (?!and\\b|but\\b)[\\w'’-]+){0,5}");
   const APPROVER = re("(?:[A-Z]?[\\w'’]+ ){0,3}(?:will|must|should|has to) (?:approve|sign off)(?: (?!and\\b|but\\b)[\\w'’]+){0,4}|(?:approval|sign[- ]off) (?:from|by) (?:the |our |my )?[\\w'’]+");
   const DONE = re("(?:definition of done|done when|complete when|success (?:means|is when))[^.!?\\n]*");
@@ -79,21 +182,41 @@
   const NEG_BEFORE = /\b(?:no|not|don'?t|do not|doesn'?t|does not|won'?t|will not|without|skip|exclude|never|no need (?:for|of))\b/i;
   const NEG_AFTER = /^\s*(?:is |are )?(?:not (?:needed|required|wanted|necessary)|isn'?t (?:needed|required)|aren'?t (?:needed|required))/i;
 
+  /* Hindi and Hinglish put the negation AFTER the thing ("blog nahi chahiye", "order form hata do"); "bina" goes before it.
+     The gap rule stops a later "nahi" from reaching back across a verb that already said "yes" ("website chahiye jo slow nahi ho"). */
+  const STOP = 'chahiye|chahie|chaiye|hai|hain|ho|hona|hoga|hogi|aur|ya|और|या|है|हैं|चाहिए|चाहिये|होना|होगा';
+  const W1 = '[^\\s,;.!?]+';
+  const NEG_TERM = '(?:nahi|nahin|nhi|नहीं?|mat|मत|hata(?:o|iye|iyega|na|ana)?|hatao|हटा[\\p{L}\\p{M}]*|हटाओ|nikal[a-z]*|निकाल[\\p{L}\\p{M}]*|bina|बिना|(?:skip|drop|remove|delete|exclude)\\s+(?:kar|kijiye|karo)[a-z]*|chhod(?:o|\\s?do|\\s?den|\\s?dena)|rehne\\s+do|rahne\\s+do)';
+  const NEG_AFTER_HI = ure('^(?:\\s+(?:aur|ya|और|या)(?:\\s+' + W1 + '){1,3}|(?:\\s+(?!(?:' + STOP + ')(?![\\p{L}\\p{M}\\p{N}_]))' + W1 + '){0,3})\\s+' + NEG_TERM, 'iu');
+  const NEG_BEFORE_HI = ure('(?:bina|बिना)\\s+(?:(?!(?:ke|ki|ka|के|की|का)(?![\\p{L}\\p{M}\\p{N}_]))[^\\s,;.!?]+\\s+){0,2}$', 'iu');
+  const HEDGE_HI = ure('shayad|shaayad|shayd|sayad|ho\\s+sakta(?:\\s+hai)?|ho\\s+sakti(?:\\s+hai)?|soch\\s*(?:rah|rh)[\\p{L}]*|soch(?:te|ta|ti)\\s+(?:hain?|hoon|hun|hu)|soch(?:na|ne)\\s+(?:padega|hoga)|dekhna\\s+(?:padega|hoga)|agar\\s+(?:budget|bajat|paise|paisa|samay|time|ho\\s+sake|ho\\s+jaye|ho\\s+jaaye|ho\\s+paye|possible|sambhav)|(?:ho|mil|aa|chal|ban|lag)\\s+(?:jaye|jaaye|jae|sake|paye|jayega)\\s+(?:to|toh)|baad\\s+(?:mein|me|main)|abhi\\s+(?:nahi|nahin|nhi|decide|tay|tai)|filhaal|filhal|(?:decide|tay|tai|pakka|final|confirm)\\s+nahi|pata\\s+nahi|nahi\\s+pata|शायद|हो\\s+सकता\\s+है|हो\\s+सकती\\s+है|सोच\\s+रह[\\p{L}\\p{M}]*|देखना\\s+पड़ेगा|देखना\\s+होगा|अगर\\s+(?:बजट|पैसे|समय|हो\\s+सके|संभव)|बाद\\s+में|पता\\s+नहीं|तय\\s+नहीं|पक्का\\s+नहीं|अभी\\s+नहीं|फिलहाल', 'iu');
+  const WEAK_HI = ure('pata\\s+nahi|nahi\\s+pata|bataunga|bataungi|batayenge|bata\\s+dunga|bata\\s+dungi|batata\\s+hoon|batati\\s+hoon|tay\\s+nahi|decide\\s+nahi|नहीं\\s+पता|पता\\s+नहीं|बताऊंगा|बताऊंगी|बताएंगे', 'iu');
+  const NO_ANSWER = ure('^(?:no|nahi|nahin|nhi|नहीं?)', 'iu');
+  const hedgy = (t) => { const f = folded(t); return HEDGE.test(f) || HEDGE_HI.test(f); };
+  /* "iski zaroorat nahi" points back at the item named just before it, so the negation is found after the fact (see extract). */
+  const NEG_PHRASE = '(?:(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\\s+(?:nahi|nahin|nhi|नहीं?)|(?:nahi|nahin|nhi|नहीं?)\\s+(?:chahiye|chahie|chaiye|banana|banwana|karna|rakhna|daalna|चाहिए|चाहिये)|(?:mat|मत)\\s+(?:daalo|dalo|rakho|rakhna|banao|banana|lagao|karo|डालो|रखो|बनाओ)|hata\\s?(?:do|dena|dijiye|o)|hatao|nikal\\s?(?:do|dena)|हटा\\s?(?:दो|दें|दीजिए)|हटाओ|निकाल\\s?(?:दो|दें))';
+  const ANAPH_NEG = '(?:(?:iski|iske|isko|ise|isse|inki|inko|unki|uski|इसकी|इसके|इसको|इसे|इनकी|इनको|उसकी)|(?:ye|yeh|wo|woh|यह|ये|वो|वह)(?:\\s+sab)?)\\s+' + NEG_PHRASE;
+  const RESP_HI = '(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो|डोमेन|होस्टिंग)\\s+(?:sab\\s+|sara\\s+|saara\\s+|सब\\s+)?(?:hum|ham|main|mai|mein|aap|tum|client|हम|मैं|मै|आप|तुम)\\s+(?:khud\\s+|hi\\s+|खुद\\s+)?(?:de|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे|भेज|लिख)[\\p{L}\\p{M}]*|(?:hum|ham|main|mai|aap|हम|मैं|आप)\\s+(?:khud\\s+|hi\\s+)?(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|कंटेंट|टेक्स्ट|लोगो|वीडियो)\\s+(?:de|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे|भेज|लिख)[\\p{L}\\p{M}]*';
+
   /* Split into sentences, keeping character positions in the original text. */
   function sentences(text) {
     const out = [];
-    const rx = /(?:[^.!?\n]|\.(?=\w)|(?<=\b(?:rs|e\.g|i\.e))\.)+[.!?]*/gi;
+    /* The danda (।) ends a Hindi sentence the way a full stop does. */
+    const rx = /(?:[^.!?\n।॥]|\.(?=\w)|(?<=\b(?:rs|e\.g|i\.e))\.)+[.!?।॥]*/gi;
     let m;
     while ((m = rx.exec(text))) {
       const lead = m[0].length - m[0].trimStart().length;
       const t = m[0].trim();
-      if (/\w/.test(t) && !/^\d{1,2}[.)]$/.test(t)) out.push({ start: m.index + lead, end: m.index + lead + t.length, text: t });
+      /* \p{L}\p{N}, not \w: Devanagari letters are not \w, so a Hindi sentence would otherwise be dropped. */
+      if (/[\p{L}\p{N}]/u.test(t) && !/^\d{1,2}[.)]$/.test(t)) out.push({ start: m.index + lead, end: m.index + lead + t.length, text: t });
     }
     return out;
   }
   /* The clause around a match limits how far negation and hedging reach. */
   function clauseAround(s, from, to) {
-    const cut = /[;:()]|,(?!\d)|\bbut\b|\bhowever\b|\band (?=(?:we|i|you|please|also|want|need)\b)/gi;
+    /* Hinglish "lekin" ends a clause like "but"; "aur" starts a new clause only after a finished verb ("... chahiye aur blog shayad"),
+       because "blog aur gallery nahi chahiye" shares one negation. */
+    const cut = /[;:()।॥]|,(?!\d)|\bbut\b|\bhowever\b|\band (?=(?:we|i|you|please|also|want|need)\b)|(?<![\p{L}\p{M}\p{N}_])(?:lekin|magar|parantu|kintu|jabki|लेकिन|मगर|परंतु|किंतु|जबकि)(?![\p{L}\p{M}\p{N}_])|(?<=(?<![\p{L}\p{M}\p{N}_])(?:hai|hain|chahiye|chahie|chaiye|hoga|hogi|karna|banana|banwana|do|है|हैं|चाहिए|चाहिये|होगा)\s+)(?:aur|और)(?![\p{L}\p{M}\p{N}_])/giu;
     let a = 0, b = s.length, m;
     while ((m = cut.exec(s))) {
       if (m.index + m[0].length <= from) a = m.index + m[0].length;
@@ -103,21 +226,30 @@
   }
   function polarity(sentence, from, to) {
     const c = clauseAround(sentence, from, to);
-    if (HEDGE.test(c.whole) || /\?\s*$/.test(sentence) || /\bnot sure\b/i.test(sentence.slice(0, from))) return 'hedged';
-    if (NEG_AFTER.test(c.after) || (NEG_BEFORE.test(c.before.replace(/\bnot only\b/gi, '')))) return 'negated';
+    const whole = folded(c.whole), after = folded(c.after), before = folded(c.before);
+    /* Hedging is checked first: "payment abhi nahi" means "not now", which is undecided, not excluded. */
+    if (HEDGE.test(whole) || HEDGE_HI.test(whole) || /[?？]\s*$/.test(sentence) || /\bnot sure\b/i.test(sentence.slice(0, from))) return 'hedged';
+    if (NEG_AFTER.test(after) || NEG_AFTER_HI.test(after) || NEG_BEFORE.test(before.replace(/\bnot only\b/gi, '')) || NEG_BEFORE_HI.test(before)) return 'negated';
     return 'plain';
   }
+  /* Hits are reported in the ORIGINAL text (position i, original characters t), even when matching ran on the folded view. */
   function all(rx, s) {
     rx.lastIndex = 0;
-    const out = []; let m;
-    while ((m = rx.exec(s))) { out.push({ i: m.index, t: m[0] }); if (!m[0]) rx.lastIndex++; }
+    const v = fold(s), out = []; let m;
+    while ((m = rx.exec(v.f))) {
+      if (!m[0]) { rx.lastIndex++; continue; }
+      const a = v.from ? v.from[m.index] : m.index, b = v.to ? v.to[m.index + m[0].length - 1] : m.index + m[0].length;
+      out.push({ i: a, t: s.slice(a, b) });
+    }
     return out;
   }
 
   function extract(text, src) {
     const claims = [];
     const add = (c) => claims.push(Object.assign({ source: src, label: 'Confirmed', origin: 'tool', question: '', readings: [], priority: 50 }, c));
+    let lastStart = 0;
     for (const s of sentences(text)) {
+      const prevStart = lastStart; lastStart = s.start;
       const taken = [];
       const refSpans = [];
       const free = (i, n) => !taken.some(([a, b]) => i < b && i + n > a);
@@ -130,7 +262,7 @@
         else if (p === 'negated') add(Object.assign(base, { value: 'Not wanted: ' + name, excluded: true }));
         else add(Object.assign(base, { value: name + ' (not decided)', label: 'Unclear', question: 'Should ' + name.toLowerCase() + ' be part of this project? You wrote "' + s.text + '"' }));
       };
-      for (const h of all(RESP, s.text)) {
+      for (const h of merge(all(RESP, s.text), all(ure(RESP_HI), s.text))) {
         const p = polarity(s.text, h.i, h.i + h.t.length);
         add(Object.assign({ category: 'Responsibility', key: 'resp:' + h.t.toLowerCase(), field: 'Responsibility', value: h.t, priority: 40 }, at(h),
           p === 'plain' ? {} : { label: 'Unclear', question: 'Please confirm who is responsible here: "' + s.text + '"' }));
@@ -171,44 +303,70 @@
         add({ category: 'Design', key: 'refphrase:' + clean.toLowerCase(), field: 'Reference example', value: '"' + clean + '" needs a link and clear scope', label: 'Unclear', priority: 36, start: s.start + h.i, end: s.start + h.i + clean.length, quote: clean, question: 'For "' + clean + '", can you share the exact link and tell us which parts to follow (layout, colours, features, or tone)?' });
       }
       for (const list of [[DELIVERABLES, 'Deliverable', 10], [FEATURES, 'Feature', 15], [PLATFORMS, 'Platform', 26]]) {
-        for (const [name, pat] of list[0]) {
-          const hits = all(re(pat), s.text).filter((h) => free(h.i, h.t.length));
+        for (const [name, pat, hi] of list[0]) {
+          const hits = merge(all(re(pat), s.text), hi ? all(ure(hi), s.text) : []).filter((h) => free(h.i, h.t.length));
           if (!hits.length) continue;
           const h = hits[0];
           if (list[1] === 'Deliverable') taken.push([h.i, h.i + h.t.length]);
           item(list[1], name, name, h, list[2]);
         }
       }
-      for (const h of all(PAGECOUNT, s.text)) {
+      for (const h of merge(all(PAGECOUNT, s.text), all(ure(PAGECOUNT_HI), s.text))) {
         const p = polarity(s.text, h.i, h.i + h.t.length);
         add(Object.assign({ category: 'Pages', key: 'pagecount', field: 'Number of pages', value: h.t.replace('-', ' '), priority: 12 }, at(h),
-          p === 'plain' && !/\b(?:around|about|roughly|or so|\d\s?-\s?\d)\b/i.test(s.text) ? {} : { label: 'Unclear', question: 'How many pages exactly? You wrote "' + s.text + '"' }));
+          p === 'plain' && !/\b(?:around|about|roughly|or so|\d\s?(?:-|to|se)\s?\d)\b/i.test(folded(s.text)) ? {} : { label: 'Unclear', question: 'How many pages exactly? You wrote "' + s.text + '"' }));
       }
-      for (const h of all(NAMEDPAGE, s.text)) item('Pages', 'page:' + h.t.toLowerCase().replace(/ pages?$/, ''), h.t.replace(/^./, (x) => x.toUpperCase()), h, 13);
-      for (const h of all(EXACT_DATE, s.text)) {
+      for (const h of merge(all(NAMEDPAGE, s.text), all(ure(NAMEDPAGE_HI), s.text))) item('Pages', 'page:' + h.t.toLowerCase().replace(/ pages?$/, ''), h.t.replace(/^./, (x) => x.toUpperCase()), h, 13);
+      for (const h of merge(all(EXACT_DATE, s.text), all(ure(EXACT_DATE_HI), s.text))) {
         taken.push([h.i, h.i + h.t.length]);
         const p = polarity(s.text, h.i, h.i + h.t.length);
-        const hasYear = /\d{4}|\/\d{2}$/.test(h.t);
+        const hasYear = /\d{4}|\/\d{2}$/.test(folded(h.t));
         add(Object.assign({ category: 'Date', key: 'date', field: 'Date', value: h.t + (hasYear ? '' : ' (year not stated)'), priority: 20 }, at(h),
           p === 'plain' ? {} : { label: 'Unclear', question: 'Is "' + h.t + '" a firm date? You wrote "' + s.text + '"' }));
       }
-      for (const h of all(LOOSE_DATE, s.text)) {
+      for (const h of merge(all(LOOSE_DATE, s.text), all(ure(LOOSE_HI), s.text))) {
         if (!free(h.i, h.t.length)) continue;
         taken.push([h.i, h.i + h.t.length]);
         add(Object.assign({ category: 'Date', key: 'looseDate', field: 'Relative date', value: h.t, label: 'Unclear', priority: 20, question: 'What exact calendar date do you mean by "' + h.t + '"?' }, at(h)));
       }
-      for (const h of all(MONEY, s.text)) {
-        const firm = polarity(s.text, h.i, h.i + h.t.length) === 'plain' && !/\b(?:around|about|roughly|approx\w*|under|up to|max\w*)\b|\d\s?(?:-|to)\s?(?:₹|\$|rs)?\s?\d/i.test(s.text);
+      for (const h of merge(all(MONEY, s.text), all(ure(MONEY_HI), s.text))) {
+        /* "20k tak" is a ceiling and "15-20 hazaar" a range, so neither is a firm budget. The cap word must touch the amount:
+           in "kal tak 20000" the "tak" belongs to the date. */
+        const soft = /\b(?:around|about|roughly|approx\w*|under|up to|max\w*)\b|\d\s?(?:-|–|to|se)\s?(?:₹|\$|rs\.?)?\s?\d/i.test(folded(s.text))
+          || ure(CAP_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(CAP_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(CAP_WORD, 'iu').test(folded(h.t));
+        const firm = polarity(s.text, h.i, h.i + h.t.length) === 'plain' && !soft;
         add(Object.assign({ category: 'Budget', key: 'budget', field: 'Budget', value: h.t, priority: 22 }, at(h),
           firm ? {} : { label: 'Unclear', question: 'What is the firm budget? You wrote "' + s.text + '"' }));
+      }
+      const vagueClaim = (pat, topic, field, readings, h) => {
+        const lead = topic === 'vision' ? 'You mentioned "' + h.t + '" — could you share what you picture: ' : 'When you say "' + h.t + '", do you mean: ';
+        add(Object.assign({ category: 'Vague wording', key: 'vague:' + pat, topic, why: WHY[topic], field, value: '"' + h.t + '" can be read in more than one way', label: 'Unclear', readings, priority: { deadline: 18, scope: 25, budget: 24, quality: 42, style: 35, vision: 34, defer: 33 }[topic], question: topic === 'deadline' ? 'You wrote "' + h.t + '". What exact calendar date must this be live?' : lead + readings.map((r, i) => '(' + 'abc'[i] + ') ' + r).join(', ') + '?' }, at(h)));
+      };
+      /* Hinglish and Hindi vague wording first; an English word inside the same words ("simple" in "simple sa") is then not flagged twice. */
+      const hiSpans = [];
+      for (const pat of Object.keys(VAGUE_HI)) {
+        const h = all(ure(pat), s.text)[0];
+        if (!h || inRef(h.i, h.t.length)) continue;
+        hiSpans.push([h.i, h.i + h.t.length]);
+        const [topic, field, readings] = VAGUE_HI[pat];
+        vagueClaim(pat, topic, field, readings, h);
       }
       for (const pat of Object.keys(VAGUE)) {
         const h = all(re(pat), s.text)[0] || (pat.startsWith('etc') ? all(/\betc\b\.?/gi, s.text)[0] : null);
         if (!h) continue;
         const [topic, field, readings] = VAGUE[pat];
-        if ((topic === 'vision' && !free(h.i, h.t.length)) || inRef(h.i, h.t.length)) continue;
-        const lead = topic === 'vision' ? 'You mentioned "' + h.t + '" — could you share what you picture: ' : 'When you say "' + h.t + '", do you mean: ';
-        add(Object.assign({ category: 'Vague wording', key: 'vague:' + pat, topic, why: WHY[topic], field, value: '"' + h.t + '" can be read in more than one way', label: 'Unclear', readings, priority: { deadline: 18, scope: 25, budget: 24, quality: 42, style: 35, vision: 34 }[topic], question: topic === 'deadline' ? 'You wrote "' + h.t + '". What exact calendar date must this be live?' : lead + readings.map((r, i) => '(' + 'abc'[i] + ') ' + r).join(', ') + '?' }, at(h)));
+        if ((topic === 'vision' && !free(h.i, h.t.length)) || inRef(h.i, h.t.length) || hiSpans.some(([a, b]) => h.i < b && h.i + h.t.length > a)) continue;
+        vagueClaim(pat, topic, field, readings, h);
+      }
+      /* "Blog chahiye. Iski zaroorat nahi." The pronoun points back at the last item named, so that item becomes Not wanted.
+         The quote is stretched to cover the pronoun clause, so the evidence for the exclusion is inside the quote. */
+      for (const h of all(ure(ANAPH_NEG), s.text)) {
+        const upto = s.start + h.i;
+        const t = claims.slice().reverse().find((c) => c.source === src && c.origin === 'tool' && (c.category === 'Deliverable' || c.category === 'Feature') && c.end <= upto && c.start >= prevStart
+          && ((c.label === 'Confirmed' && !c.excluded) || (c.label === 'Unclear' && /\(not decided\)$/.test(c.value))));
+        if (!t) continue;
+        const end = s.start + h.i + h.t.length;
+        Object.assign(t, { value: 'Not wanted: ' + t.field, label: 'Confirmed', excluded: true, question: '', end, quote: text.slice(t.start, end) });
       }
     }
     return claims;
@@ -224,8 +382,9 @@
     need(!cat('Pages'), 'pagecount', 'Pages', 'Pages', 12, 'Which pages do you need, and how many?');
     need(!cat('Feature'), 'm:features', 'Feature', 'Main functions', 14, 'What must visitors be able to do on it?');
     need(has((x) => ['Order form', 'Booking', 'Shopping cart', 'Online store'].includes(x.key) && !x.excluded) && !has((x) => x.key === 'Online payment'), 'm:payment', 'Feature', 'Payment handling', 16, 'Should customers pay online, or only send a request?');
-    need(!has((x) => x.category === 'Responsibility' && /text|content|copy|writ/i.test(x.quote)), 'm:text', 'Content', 'Who writes the text', 28, 'Who will write the text for each page?');
-    need(!has((x) => x.category === 'Responsibility' && /photo|image|picture|video|content|logo/i.test(x.quote)), 'm:images', 'Content', 'Who provides images', 32, 'Who will provide the photos, logo and other images?');
+    need(has((x) => x.key === 'App' && !x.excluded) && !has((x) => ['Mobile app', 'Web app'].includes(x.key) || x.category === 'Platform'), 'm:apptype', 'Deliverable', 'App type', 15, 'Should the app run on Android, on iPhone, in a web browser, or on more than one of these?');
+    need(!has((x) => x.category === 'Responsibility' && /text|content|copy|writ|matter|टेक्स्ट|कंटेंट|लिख/i.test(x.quote)), 'm:text', 'Content', 'Who writes the text', 28, 'Who will write the text for each page?');
+    need(!has((x) => x.category === 'Responsibility' && /photo|image|picture|video|content|logo|फोटो|इमेज|तस्वीर|वीडियो|कंटेंट|लोगो/i.test(x.quote)), 'm:images', 'Content', 'Who provides images', 32, 'Who will provide the photos, logo and other images?');
     need(!cat('Date') && !vague('deadline'), 'date', 'Date', 'Deadline', 19, 'What date must this be finished?');
     need(!cat('Budget') && !vague('budget'), 'budget', 'Budget', 'Budget', 23, 'What is your budget?');
     need(!has((x) => /revision|round/i.test(x.quote)), 'm:revisions', 'Revisions', 'Revisions', 48, 'How many rounds of changes should be included?');
@@ -240,7 +399,13 @@
   /* Evidence Lock: a Confirmed claim must point at the exact words in its source. */
   function verify(claim, sources) {
     const s = claim.source === null ? undefined : sources[claim.source];
-    return typeof s === 'string' && !!claim.quote && claim.start >= 0 && s.slice(claim.start, claim.end) === claim.quote;
+    if (typeof s !== 'string' || !claim.quote || !Number.isInteger(claim.start) || !Number.isInteger(claim.end) || claim.start < 0 || claim.end <= claim.start || claim.end > s.length) return false;
+    if (s.slice(claim.start, claim.end) !== claim.quote) return false;
+    /* UTF-16 offsets must never land inside an emoji or other surrogate pair, or the highlight would show half a character. */
+    const hi = (c) => c >= 0xD800 && c <= 0xDBFF, lo = (c) => c >= 0xDC00 && c <= 0xDFFF;
+    if (lo(s.charCodeAt(claim.start)) && hi(s.charCodeAt(claim.start - 1))) return false;
+    if (hi(s.charCodeAt(claim.end - 1)) && lo(s.charCodeAt(claim.end))) return false;
+    return true;
   }
   function lock(claims, sources) {
     for (const c of claims) if (c.label === 'Confirmed' && c.origin === 'tool' && !verify(c, sources)) { c.label = 'Unclear'; c.question = c.question || 'Please confirm: ' + c.field; }
@@ -248,7 +413,7 @@
   }
 
   const SINGLE = ['date', 'budget', 'pagecount', 'approver'];
-  const norm = (v) => String(v).toLowerCase().replace(/\(.*?\)|[,\s]|(?:st|nd|rd|th)\b/g, '');
+  const norm = (v) => folded(String(v)).toLowerCase().replace(/\(.*?\)|[,\s]|(?:st|nd|rd|th)\b/g, '');
   /* Two different confirmed statements about the same thing are a conflict the user must resolve. */
   function conflicts(claims) {
     const groups = {};
@@ -275,7 +440,7 @@
   const number = (list) => { for (const c of list) if (!c.id) c.id = 'c' + Date.now().toString(36) + '-' + (++counter); return list; };
 
   function analyze(request) {
-    const text = String(request).slice(0, MAX);
+    const text = clip(request);
     const found = dedupe(extract(text, 0));
     const claims = number(conflicts(lock(found, [text])).concat(missing(found)));
     return { sources: [text], claims, sent: null };
@@ -290,7 +455,7 @@
 
   /* Reply Loop: numbered lines answer the numbered questions; other lines are read like a request. */
   function applyReply(state, reply) {
-    const text = String(reply).slice(0, MAX);
+    const text = clip(reply);
     const src = state.sources.length;
     const asked = state.sent || questions(state).map((c) => c.id);
     state.sources.push(text);
@@ -298,18 +463,19 @@
     const lineRx = /[^\n]+/g; let m; const answered = [];
     while ((m = lineRx.exec(text))) {
       /* The space after the number is optional. "1.5 lakh" is not answer 1, but "2.20 November" is answer 2. */
-      const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)|(?=\\d+(?![\\d.]|\\s*(?:lakhs?|k|crores?|%|rupees|dollars)\\b))))(.*\\S)\\s*$', 'i').exec(m[0]);
+      const digits = m[0].replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966));
+      const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)|(?=\\d+(?![\\d.]|\\s*(?:lakhs?|k|crores?|%|rupees|dollars)\\b))))(.*\\S)\\s*$', 'i').exec(digits);
       if (!n) continue;
       const target = state.claims.find((c) => c.id === asked[Number(n[2]) - 1]);
       if (!target || target.dropped) continue;
-      const start = m.index + n[1].length, quote = n[3], end = start + quote.length;
+      const start = m.index + n[1].length, end = start + n[3].length, quote = text.slice(start, end);
       answered.push([m.index, m.index + m[0].length]);
       const plain = (v) => v.toLowerCase().replace(/[.!]+$/, '').trim();
       const offered = target.readings.some((r) => plain(r) === plain(quote)) && target.topic !== 'deadline';
       const inner = offered ? [] : extract(quote, src);
-      const weak = HEDGE.test(quote) || /\?\s*$|\b(?:don'?t know|no idea|will (?:tell|confirm|let you know)|tbd|to be (?:decided|confirmed))\b/i.test(quote) || inner.some((c) => c.category === 'Vague wording' || c.key === 'looseDate');
+      const weak = hedgy(quote) || WEAK_HI.test(folded(quote)) || /\?\s*$|\b(?:don'?t know|no idea|will (?:tell|confirm|let you know)|tbd|to be (?:decided|confirmed))\b/i.test(quote) || inner.some((c) => c.category === 'Vague wording' || c.key === 'looseDate');
       const loose = inner.find((c) => c.key === 'looseDate');
-      if (loose && target.topic === 'deadline' && !HEDGE.test(quote)) { target.dropped = true; fresh.push(Object.assign(loose, { start: loose.start + start, end: loose.end + start })); continue; }
+      if (loose && target.topic === 'deadline' && !hedgy(quote)) { target.dropped = true; fresh.push(Object.assign(loose, { start: loose.start + start, end: loose.end + start })); continue; }
       if (weak) { target.note = 'Client replied "' + quote + '" but this is still open.'; continue; }
       /* A date, budget or page question is only settled by an answer of that kind. */
       const kind = target.topic === 'deadline' ? 'date' : target.topic === 'budget' ? 'budget' : target.key;
@@ -324,7 +490,7 @@
       fresh.push({ category: target.category === 'Vague wording' ? (target.topic === 'deadline' ? 'Date' : target.topic === 'budget' ? 'Budget' : 'Clarification') : target.category,
         key: target.category === 'Vague wording' ? (target.topic === 'deadline' ? 'date' : target.topic === 'budget' ? 'budget' : 'answer:' + target.key) : target.key,
         field: target.topic === 'deadline' ? 'Deadline' : target.topic === 'budget' ? 'Budget' : target.field, value: picked || (same.length === 1 && SINGLE.includes(target.key) ? same[0].value : quote),
-        label: 'Confirmed', source: src, start, end, quote, origin: 'tool', readings: [], priority: target.priority, question: '', answers: target.question, excluded: (same.length === 1 && !!same[0].excluded) || (['Feature', 'Deliverable'].includes(target.category) && /^no\b/i.test(quote)) });
+        label: 'Confirmed', source: src, start, end, quote, origin: 'tool', readings: [], priority: target.priority, question: '', answers: target.question, excluded: (same.length === 1 && !!same[0].excluded) || (['Feature', 'Deliverable'].includes(target.category) && NO_ANSWER.test(folded(quote))) });
       for (const c of inner) if (c.key !== target.key && c.category !== 'Vague wording' && !(target.category === 'Pages' && c.category === 'Pages')) fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start }));
     }
     for (const c of extract(text, src)) if (!answered.some(([a, b]) => c.start >= a && c.start < b)) fresh.push(c);
@@ -393,7 +559,8 @@
 
   /* Invention Detector: check someone else's brief against what the client actually wrote. */
   const COMMON = new Set('a an the and or of to for with in on at by from is are be will shall should must can we our you your their it its this that as project brief website site include includes including included feature features page pages deliverable deliverables client need needs needed require requires required requirement requirements want wanted add build create provide provides provided send sends budget date deadline scope not no out request reply'.split(' '));
-  const words = (t) => (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).map((w) => w.length > 3 ? w.replace(/s$/, '') : w);
+  /* \p{M} keeps Devanagari vowel signs inside the word; digits are folded so "५००००" is read as 50000. */
+  const words = (t) => (folded(t).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).map((w) => w.length > 3 ? w.replace(/s$/, '') : w);
   const RANK = { contradicts: 5, invented: 4, unsettled: 3, unchecked: 2, partly: 1, backed: 0 };
   function audit(state, draft) {
     const said = state.claims.filter((c) => c.source !== null && !c.dropped && c.category !== 'Vague wording');
@@ -426,7 +593,7 @@
           if (m) add('backed', name + ' matches.', m); else add('contradicts', name + (no ? ' is excluded here, but the client asked for it.' : ' is included here, but the client said no.'), ok[0]);
         } else add('backed', name + ' matches.', ok[0]);
       }
-      const nums = (line.match(/\d[\d,]*/g) || []).filter((n) => !known.has(n) && !words(source.replace(/,/g, '')).includes(n.replace(/,/g, '')));
+      const nums = (folded(line).match(/\d[\d,]*/g) || []).filter((n) => !known.has(n) && !words(source.replace(/,/g, '')).includes(n.replace(/,/g, '')));
       if (nums.length) findings.push({ verdict: 'invented', text: 'Number(s) the client never wrote: ' + nums.join(', '), evidence: '', source: null });
       const extra = [...new Set(words(line))].filter((w) => !known.has(w) && !COMMON.has(w) && !/^\d+$/.test(w));
       let verdict = findings.reduce((v, f) => RANK[f.verdict] > RANK[v] ? f.verdict : v, 'backed');
@@ -466,7 +633,7 @@
   /* Scope Change Guard: compare a later client message with what the brief already confirms. Nothing is changed. */
   const showClaim = (c) => c.excluded ? c.value : (c.value === c.field || c.category === 'Vague wording' ? c.field : c.field + ': ' + c.value);
   function compare(state, message) {
-    const text = String(message).slice(0, MAX);
+    const text = clip(message);
     const have = state.claims.filter((c) => !c.dropped && c.label === 'Confirmed');
     const seen = new Set(), items = [];
     for (const c of extract(text, state.sources.length)) {
@@ -500,6 +667,6 @@
     return lines.join('\n').trim();
   }
 
-  const api = { compare, changeNote, shareFragment, parseShare, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { clip, fold: folded, compare, changeNote, shareFragment, parseShare, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);
