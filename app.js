@@ -247,6 +247,13 @@
     box.hidden = false;
   };
 
+  /* Benchmark: scoring and report text come from bench.js, the same file tests/benchmark.js uses. */
+  $('benchrun').onclick = () => {
+    const out = $('benchout');
+    try { const res = window.BriefReadyBench.run(B); out.value = window.BriefReadyBench.format(res); out.hidden = false; $('benchcopy').hidden = false; $('benchsummary').textContent = window.BriefReadyBench.summary(res); }
+    catch (e) { out.hidden = true; $('benchsummary').textContent = 'Benchmark could not run: ' + e.message; }
+  };
+
   const saved = store((s) => JSON.parse(s.getItem(KEY)));
   if (saved && saved.state) {
     state = saved.state; Object.assign(edited, saved.edited); $('save').checked = true; $('request').value = state.sources[0];

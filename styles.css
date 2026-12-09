@@ -34,3 +34,5 @@ a.btn[aria-disabled=true],button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:480px){#sealexp{flex:1 1 100%;font-size:1rem}}
 
 .aitag{background:#eef3fb;border-radius:6px;padding:4px 8px;color:#1f4e8c}#aikey{width:100%;margin:4px 0 8px}#aibox .note{margin:8px 0}
+
+#benchout{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8rem;white-space:pre;overflow:auto;margin-top:8px}

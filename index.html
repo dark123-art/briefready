@@ -160,9 +160,18 @@
 
     <p class="fine">This is a draft made by rules. Read it before you send it: a matching quote proves the words exist, not that they were understood correctly.</p>
   </div>
+  <section class="card" aria-labelledby="h-bench">
+    <h2 id="h-bench">Benchmark: 50 hand-labelled requests</h2>
+    <p class="fine">Runs the rules engine (no AI, no network) on 50 requests in English, Romanized Hinglish and Devanagari Hindi that were labelled by hand, and shows how many points it found, missed or wrongly added. The same file (<code>bench.js</code>) runs in Node with <code>node tests/benchmark.js</code>, so both give the same numbers.</p>
+    <div class="row"><button id="benchrun" class="primary">Run benchmark</button><button id="benchcopy" data-copy="benchout" hidden>Copy report</button></div>
+    <p id="benchsummary" role="status" aria-live="polite"></p>
+    <label class="sr" for="benchout">Benchmark report</label>
+    <textarea id="benchout" rows="18" readonly hidden></textarea>
+  </section>
 </main>
 <footer>Team Duo · CodeAstra India 2026</footer>
 <script src="engine.js"></script>
+<script src="bench.js"></script>
 <script src="ai.js"></script>
 <script src="seal.js"></script>
 <script src="app.js"></script>
