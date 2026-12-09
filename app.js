@@ -1,7 +1,7 @@
 /* BriefReady interface. All user text is inserted with textContent, never as HTML. */
 (function () {
   'use strict';
-  const B = window.BriefReady, S = window.BriefSeal, $ = (id) => document.getElementById(id), KEY = 'briefready';
+  const B = window.BriefReady, S = window.BriefSeal, AI = window.BriefAI, $ = (id) => document.getElementById(id), KEY = 'briefready';
   let state = null, active = null;
   const edited = { brief: false, checklist: false, message: false };
   const builders = { brief: () => B.brief(state), checklist: () => B.checklist(state), message: () => B.message(state, $('allq').checked) };
@@ -45,6 +45,7 @@
     rm.onclick = () => { c.dropped = true; update(); };
     box.append(el('div', { className: 'head' }, el('span', { className: 'badge', textContent: icon + ' ' + c.label }), el('strong', { textContent: c.field }), el('small', { textContent: c.category })), el('div', { className: 'row' }, val, sel, rm));
     if (c.quote) { const q = el('button', { className: 'quote', textContent: (c.source ? 'Reply ' + c.source : 'Request') + ': "' + c.quote + '"' }); q.onclick = () => show(c.source, c.start, c.end); box.append(q); }
+    if (c.origin === 'ai') box.append(el('p', { className: 'fine aitag', textContent: '🤖 ' + (c.aiNote || 'AI-suggested. Read it yourself.') }));
     if (c.origin === 'user') box.append(el('p', { className: 'fine', textContent: 'Added or edited by you. Not confirmed by the client.' }));
     else if (c.byUser) box.append(el('p', { className: 'fine', textContent: 'Label changed by you.' }));
     if (c.why && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Why flagged: ' + c.why }));
@@ -73,7 +74,29 @@
     persist();
   }
   const clearSeal = () => { if (!$('sealmsg')) return; $('sealmsg').value = ''; $('sealack').checked = false; $('sealopen').hidden = true; $('sealopenlist').replaceChildren(); $('sealstatus').textContent = ''; $('sealout').value = ''; $('sealwrap').hidden = true; $('sealdrift').textContent = ''; $('sealdrift').hidden = true; $('sealcheck').value = ''; $('sealexp').value = ''; $('verdict').replaceChildren(); $('verdict').hidden = true; $('verdict').className = 'point'; };
-  const reset = () => { $('linkbox').hidden = true; $('linkbox').value = ''; if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; clearSeal(); for (const k in edited) edited[k] = false; active = null; };
+  /* AI Second Read. The key lives only in the password box; it is never put in state, storage, a file or a URL. */
+  let aiBlocked = [];
+  const renderAI = () => {
+    $('aiblockedcount').textContent = aiBlocked.length ? aiBlocked.length + ' AI suggestion(s) were blocked and are NOT in the brief.' : '';
+    $('aiblocked').replaceChildren(...aiBlocked.map((b) => el('article', { className: 'point audit-invented' }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: '✗ Blocked' }), el('strong', { textContent: b.field || b.category || 'Suggestion' })),
+      el('p', { textContent: b.reason }), b.value ? el('p', { className: 'fine', textContent: 'AI wrote: ' + b.value }) : '', b.quote ? el('p', { className: 'fine', textContent: 'AI quote: "' + b.quote + '"' }) : '')));
+  };
+  const clearAI = () => { aiBlocked = []; renderAI(); $('aistatus').textContent = ''; $('aikey').value = ''; $('aiok').checked = false; $('airun').disabled = true; };
+  const aiReady = () => { $('airun').disabled = !($('aiok').checked && $('aikey').value.trim() && state); };
+  $('aikey').oninput = aiReady; $('aiok').onchange = aiReady;
+  $('aiforget').onclick = () => { $('aikey').value = ''; aiReady(); $('aistatus').textContent = 'Key removed from this page.'; };
+  $('airun').onclick = async () => {
+    if (!state || !$('aiok').checked) return;
+    $('airun').disabled = true; $('aistatus').textContent = 'Sending the request text to api.groq.com...';
+    try {
+      const res = await AI.run({ state, key: $('aikey').value });
+      const n = AI.apply(state, res.accepted); aiBlocked = res.blocked; update(); renderAI();
+      $('aistatus').textContent = 'Done. ' + n + ' AI-suggested point(s) added (see step 2), ' + res.blocked.length + ' blocked, ' + res.skipped.length + ' already found by the rules.';
+    } catch (e) { $('aistatus').textContent = (e && e.name === 'AIError' ? e.message : 'Something went wrong. Nothing was used.'); }
+    aiReady();
+  };
+
+  const reset = () => { clearAI(); $('linkbox').hidden = true; $('linkbox').value = ''; if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; clearSeal(); for (const k in edited) edited[k] = false; active = null; };
 
   $('go').onclick = () => {
     const t = $('request').value.trim();

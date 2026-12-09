@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 217 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 259 tests): `node --test tests/*.test.js`
 
 ## Completed features
 - One pasted request, shown beside the review
@@ -32,10 +32,16 @@ Tests (Node 18 or later, 217 tests): `node --test tests/*.test.js`
 - Hindi, Romanized Hinglish and Devanagari requests (Round 3, rules engine only): deliverables, features, vague wording with plain-language reasons, negation after the item ("blog nahi chahiye", "mat daalo", "hata do", "bina ... ke"), hedging ("shayad", "soch rahe hain", "dekhna padega"), budgets ("20k tak", "15-20 hazaar", "1.5 lakh") and dates ("agle hafte", "Diwali se pehle", "kal tak"). Quotes and character positions come from the client's own characters in every script, so the Evidence Lock works the same way. Approval Seal accepts Hindi/Hinglish approvals ("theek hai shuru karo", "approved hai") and refuses holds ("ruko", "abhi nahi", "baad mein", "cancel")
 
 ## Technology
-Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. No external libraries, APIs, AI models or datasets run in the product.
+Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. `ai.js` (Round 3) holds the optional AI Second Read and the gate that checks everything the AI suggests. No external libraries or datasets run in the product. The rules (everything except `ai.js`) use no AI model. The Round 2 version on `main` has no AI code at all.
 
 ## Privacy and security
-Text is processed in the browser. A Content Security Policy blocks outgoing connections from scripts. User text is inserted as text, never as HTML. Input is capped at 5,000 characters.
+Text is processed in the browser by rules, and nothing is sent anywhere by default. User text and AI replies are inserted as text, never as HTML. Input is capped at 5,000 characters.
+
+**AI Second Read (Round 3, optional, off by default).** Nothing is sent unless you open the AI Second Read panel, paste your own Groq API key, tick the consent box and click Run. Then the original request text and your key go from your browser straight to `https://api.groq.com` (there is no BriefReady server). The key stays only in the password box in that tab's memory: it is not saved to the device, a file, a link or the "Save on this device" copy, and it is gone when the page is closed or reloaded. Do not use it with a request you may not share with a third party.
+
+The Content Security Policy of `index.html` is `connect-src https://api.groq.com` and nothing else, so scripts on that page can contact only that one outside origin. `client.html` (the client's answer form) keeps `connect-src 'none'` and loads none of the AI code.
+
+The AI can only suggest. The rules find each suggested quote in the client's text themselves (the AI never supplies positions), and a suggestion is blocked if the quote is not an exact copy on word edges, contains a number that is not in the quote, contradicts the client's own yes/no, looks like an instruction or secret, or is flagged by the Invention Detector. Blocked suggestions are listed under "AI Guesses Blocked by Invention Detector" and never enter the brief. Suggestions that pass are marked "AI-suggested" and are Confirmed only when the quote is verified and nothing is vague, hedged or reworded; otherwise they stay Unclear.
 
 ## Changes from the Round 1 plan
 The technology matches the plan: HTML, CSS and JavaScript with a rules engine in the browser.
@@ -63,6 +69,8 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - Free-text answers are quoted as given and should be read by the user
 - No accuracy figure is claimed: the tests were written alongside the rules
 - Approval Seal is an unkeyed checksum: anyone with the text can edit and re-seal it, so the seal number must be kept separately by the other party; it does not prove who sent the approval or when
+- AI Second Read has been tested only with a mocked `fetch` (offline unit tests). It has not been run against the live Groq API, so the model name (`llama-3.3-70b-versatile`) and Groq's browser (CORS) access must be checked once with a real key before relying on it
+- AI Second Read checks the first request only, not later replies. The gate keeps wrong suggestions out of the brief, but it cannot make the AI find everything
 - Approval Seal reads hold and withdrawal wording from a fixed word list, so an unusual way of withdrawing approval can be missed; read the client's message yourself before sealing
 
 ## Round 3: three major improvements

@@ -408,7 +408,7 @@
     return true;
   }
   function lock(claims, sources) {
-    for (const c of claims) if (c.label === 'Confirmed' && c.origin === 'tool' && !verify(c, sources)) { c.label = 'Unclear'; c.question = c.question || 'Please confirm: ' + c.field; }
+    for (const c of claims) if (c.label === 'Confirmed' && (c.origin === 'tool' || c.origin === 'ai') && !verify(c, sources)) { c.label = 'Unclear'; c.question = c.question || 'Please confirm: ' + c.field; }
     return claims;
   }
 
@@ -519,7 +519,7 @@
     return out;
   }
 
-  const from = (c) => c.origin === 'user' ? ' (added or edited by you)' : c.source === null ? ' (set by you)' : ' (' + (c.source === 0 ? 'request' : 'reply ' + c.source) + ': "' + c.quote + '")';
+  const from = (c) => c.origin === 'ai' ? ' (AI-suggested, quote found in the request: "' + c.quote + '")' : c.origin === 'user' ? ' (added or edited by you)' : c.source === null ? ' (set by you)' : ' (' + (c.source === 0 ? 'request' : 'reply ' + c.source) + ': "' + c.quote + '")';
   const SECTIONS = [['Deliverables', ['Deliverable']], ['Pages', ['Pages']], ['Features', ['Feature']], ['Platform', ['Platform']], ['Revisions', ['Revisions']], ['Hosting and domain', ['Hosting and domain']], ['Content and responsibilities', ['Responsibility', 'Content']], ['Design and clarifications', ['Design', 'Clarification']], ['Dates', ['Date']], ['Budget', ['Budget']], ['Definition of done', ['Definition of done']], ['Approval', ['Approval']]];
   function brief(state) {
     const live = state.claims.filter((c) => !c.dropped);
@@ -667,6 +667,14 @@
     return lines.join('\n').trim();
   }
 
-  const api = { clip, fold: folded, compare, changeNote, shareFragment, parseShare, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  /* Hooks for the optional AI Second Read gate (ai.js). The rules, not the AI, decide polarity and vagueness. */
+  function polarityAt(text, start, end) {
+    const s = sentences(text).find((x) => x.start <= start && start < x.end);
+    return s ? polarity(s.text, start - s.start, Math.min(end, s.end) - s.start) : 'plain';
+  }
+  function isVague(t) {
+    return Object.keys(VAGUE).some((p) => all(re(p), t).length > 0) || Object.keys(VAGUE_HI).some((p) => all(ure(p), t).length > 0);
+  }
+  const api = { polarityAt, isVague, clip, fold: folded, compare, changeNote, shareFragment, parseShare, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);
