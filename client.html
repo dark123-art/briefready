@@ -15,26 +15,50 @@
   <p>Your freelancer needs these answers before starting work. Answer what you can, and leave the rest blank.</p>
 </header>
 <main class="client">
+  <noscript><section class="card"><p>This page needs JavaScript to build your reply. Nothing is sent anywhere.</p></section></noscript>
   <section class="card" id="empty" hidden>
-    <h2>This link has no questions</h2>
+    <h2>This link has nothing to answer</h2>
     <p>Please ask your freelancer to send the link again.</p>
   </section>
   <div id="form">
-    <section class="card" aria-labelledby="h-qs">
+    <section class="card" id="qcard" aria-labelledby="h-qs">
       <h2 id="h-qs">Questions</h2>
+      <p id="progress" class="fine" role="status" aria-live="polite"></p>
       <div id="list"></div>
     </section>
+    <section class="card" id="briefcard" aria-labelledby="h-brief" hidden>
+      <h2 id="h-brief">The draft brief</h2>
+      <p class="fine">This is what your freelancer understood so far. Read it before you approve.</p>
+      <ul id="brieflist" class="brieflist"></ul>
+    </section>
+    <section class="card" id="approvecard" aria-labelledby="h-ap">
+      <h2 id="h-ap">Your decision on the draft <span class="fine">(optional)</span></h2>
+      <p class="fine">Only choose this if you have read the draft brief your freelancer sent you. You can skip it and just answer the questions.</p>
+      <fieldset class="choices">
+        <legend class="sr">Your decision on the draft brief</legend>
+        <label class="choice"><input type="radio" name="decision" value="yes"> <span>I approve this draft brief <span lang="hi">(मैं इस ड्राफ्ट को मंज़ूर करता/करती हूँ)</span></span></label>
+        <label class="choice"><input type="radio" name="decision" value="changes"> <span>I want changes first <span lang="hi">(पहले बदलाव चाहिए)</span></span></label>
+        <label class="choice"><input type="radio" name="decision" value="wait"> <span>Not ready yet <span lang="hi">(अभी तैयार नहीं)</span></span></label>
+        <label class="choice"><input type="radio" name="decision" value="" checked> <span>Skip, I am only answering the questions</span></label>
+      </fieldset>
+      <div id="apextra" hidden>
+        <label for="apname">Your name</label>
+        <input id="apname" maxlength="60" autocomplete="name" enterkeyhint="next">
+        <label for="apnote" id="apnotelabel">Note (optional)</label>
+        <textarea id="apnote" rows="3" maxlength="500" enterkeyhint="done" placeholder="For changes, say exactly what to change."></textarea>
+      </div>
+    </section>
     <section class="card" aria-labelledby="h-send">
-      <h2 id="h-send">Send your answers back</h2>
+      <h2 id="h-send">Send your reply back</h2>
       <label for="out">This is what will be sent</label>
       <textarea id="out" rows="6" readonly></textarea>
-      <div class="row">
-        <button id="copy" class="primary">Copy my answers</button>
+      <div class="row sendrow">
+        <button id="copy" class="primary">Copy my reply</button>
         <a id="wa" class="btn" href="#" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
         <a id="mail" class="btn" href="#">Send by email</a>
       </div>
       <p id="msg" role="status" class="fine"></p>
-      <p class="fine">Nothing is saved or sent from this page. Your answers reach your freelancer only when you send them yourself.</p>
+      <p class="fine">Nothing is saved or sent from this page. Your reply reaches your freelancer only when you send it yourself.</p>
     </section>
   </div>
 </main>

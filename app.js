@@ -112,6 +112,8 @@
     if (!t) { say('Paste the reply first.'); return; }
     const n = B.applyReply(state, t); $('reply').value = ''; edited.message = false; update();
     $('status').textContent += ' Reply applied: ' + n + ' new point(s). Check for conflicts at the top of the review.';
+    /* A clean approval in the reply is carried to step 8, unless a message is already waiting there. The Seal still checks it again. */
+    if (S && /approv/i.test(t) && S.checkApproval(t).ok && !$('sealmsg').value.trim()) { $('sealmsg').value = t; $('status').textContent += ' The reply also contains a clear approval; it is ready in step 8 (Approval Seal).'; }
     $('h-rev').scrollIntoView({ behavior: 'smooth' });
   };
   $('add').onclick = () => {
@@ -121,10 +123,11 @@
   };
   $('clientlink').onclick = async () => {
     const q = B.questions(state), pick = $('allq').checked ? q : q.slice(0, 5);
-    if (!pick.length) { say('There are no open questions to send.'); return; }
+    const digest = $('withbrief').checked ? B.briefDigest(state) : [];
+    if (!pick.length && !digest.length) { say('There are no open questions to send.'); return; }
     state.sent = pick.map((c) => c.id); persist();
     const url = new URL('client.html', location.href);
-    url.hash = B.shareFragment(pick.map((c) => c.question));
+    url.hash = B.shareFragment(pick.map((c) => c.question), digest);
     const box = $('linkbox'); box.value = url.href; box.hidden = false;
     try { await navigator.clipboard.writeText(box.value); say('Client link copied. Send it to the client; paste their reply in step 4.'); }
     catch (e) { box.select(); say(document.execCommand('copy') ? 'Client link copied. Send it to the client; paste their reply in step 4.' : 'Press Ctrl+C to copy the selected link.'); }
@@ -173,7 +176,7 @@
     const n = items.filter((i) => i.type !== 'same').length;
     $('scopescore').textContent = items.length ? n + ' point(s) differ from or add to the brief, ' + (items.length - n) + ' already there.' : 'No change found. Read the message yourself before you rely on that.';
     $('scopeout').replaceChildren(...items.map((i) => el('article', { className: 'point sc-' + i.type }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SC[i.type] }), el('strong', { textContent: i.field })),
-      el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: 'Client wrote: "' + i.quote + '"' }))));
+      el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: 'Client wrote: "' + i.quote + '"' }), ...(i.cost ? [el('p', { className: 'fine impact', textContent: 'Cost: ' + i.cost })] : []), ...(i.time ? [el('p', { className: 'fine impact', textContent: 'Timeline: ' + i.time })] : []))));
     $('note').value = B.changeNote(items); $('notewrap').hidden = false; $('adopt').hidden = !items.some((i) => i.type !== 'same');
   };
   $('adopt').onclick = () => {

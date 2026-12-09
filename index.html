@@ -77,9 +77,10 @@
       <label class="check"><input type="checkbox" id="allq"> Include all questions (default: top 5)</label>
       <label class="sr" for="message">Questions to send</label>
       <textarea id="message" rows="9"></textarea>
+      <label class="check"><input type="checkbox" id="withbrief"> Add a short summary of the draft brief, so the client can approve it on their phone</label>
       <div class="row"><button class="primary" data-copy="message">Copy questions</button><button id="clientlink">Copy client link</button></div>
       <input id="linkbox" readonly hidden aria-label="Client link">
-      <p class="fine">The client link opens these questions as a simple form on a phone. The questions are inside the link, so nothing is stored. The client sends their answers back as a message, and you paste it into step 4. The link uses the questions as generated, not your hand edits.</p>
+      <p class="fine">The client link opens these questions as a simple form on a phone. The questions are inside the link, so nothing is stored. The client sends their answers back as a message, and you paste it into step 4. The link uses the questions as generated, not your hand edits. If you add the summary, the client form also shows an optional "I approve this draft" choice; their yes, or their request for changes, comes back in the same message.</p>
     </section>
 
     <section class="card" aria-labelledby="h-rep">
@@ -123,6 +124,7 @@
       <div id="scopeout"></div>
       <div id="notewrap" hidden>
         <label for="note">Change note to send for approval (you can edit it)</label>
+        <p class="fine">Fill in the [bracketed] cost and timeline lines for each item before you send the note. They are prompts, not prices.</p>
         <textarea id="note" rows="10"></textarea>
         <div class="row"><button class="primary" data-copy="note">Copy change note</button><button id="adopt">Add these to the brief</button></div>
         <p class="fine">Use "Add these to the brief" only after the client has approved. Conflicts with earlier answers appear at the top of the review for you to resolve.</p>

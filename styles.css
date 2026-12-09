@@ -36,3 +36,12 @@ a.btn[aria-disabled=true],button:disabled{opacity:.5;cursor:not-allowed}
 .aitag{background:#eef3fb;border-radius:6px;padding:4px 8px;color:#1f4e8c}#aikey{width:100%;margin:4px 0 8px}#aibox .note{margin:8px 0}
 
 #benchout{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8rem;white-space:pre;overflow:auto;margin-top:8px}
+
+/* Client Answer Link v2: phone-first form. 44px tap targets, 16px inputs (no iOS zoom), nothing wider than the screen. */
+.client .card{overflow-wrap:anywhere}.client textarea,.client input:not([type=radio]){width:100%;font-size:16px;padding:10px}
+.client button,.client a.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;font-size:1rem}
+.choices{border:0;margin:8px 0;padding:0}.choice{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 10px;border:1px solid #d0d5dd;border-radius:6px;margin:6px 0;cursor:pointer}.choice input{width:22px;height:22px;flex:none;margin:1px 0 0}
+.brieflist{margin:6px 0;padding-left:20px}.brieflist li{margin:4px 0}
+.sendrow>*{flex:1 1 140px}
+.sc-added .fine.impact,.sc-changed .fine.impact,.sc-removed .fine.impact{color:var(--ink)}
+@media(max-width:480px){.client{padding-left:0;padding-right:0}.sendrow>*{flex:1 1 100%}}

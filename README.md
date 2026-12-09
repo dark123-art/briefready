@@ -10,7 +10,9 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 292 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 389 tests): `node --test tests/*.test.js`
+
+Optional browser check (needs Playwright and Chromium, not part of the test run): `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375 px and 1280 px, uses the phone form and the Scope Change Guard, and fails on console errors, horizontal overflow or any network request.
 
 Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index.html` and click "Run benchmark" at the bottom of the page. Both call the same file, `bench.js`, so they print identical numbers.
 
@@ -33,6 +35,9 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Optional save on this device (off by default), clear all, mobile layout
 - Benchmark runner (Round 3): 50 hand-labelled requests scored for precision, recall, F1, status errors and Evidence Lock, in Node or with one button in the page; see "Measured benchmark" below
 - Hindi, Romanized Hinglish and Devanagari requests (Round 3, rules engine only): deliverables, features, vague wording with plain-language reasons, negation after the item ("blog nahi chahiye", "mat daalo", "hata do", "bina ... ke"), hedging ("shayad", "soch rahe hain", "dekhna padega"), budgets ("20k tak", "15-20 hazaar", "1.5 lakh") and dates ("agle hafte", "Diwali se pehle", "kal tak"). Quotes and character positions come from the client's own characters in every script, so the Evidence Lock works the same way. Approval Seal accepts Hindi/Hinglish approvals ("theek hai shuru karo", "approved hai") and refuses holds ("ruko", "abhi nahi", "baad mein", "cancel")
+- Phase 2 rules fixes (Round 3): hosting and domain statements in English, Hinglish and Devanagari ("my own domain", "hosting and the domain", "Hosting aur domain aap dekh lena", "होस्टिंग और डोमेन आप देख लेना"; "no hosting" is a Confirmed exclusion); "dekh lena" after hosting is read as who handles it, not as vague wording; "aap dekh" no longer counts as a client responsibility; "logo bhi hum denge" / "लोगो भी हम देंगे" / "and send the logo" are client responsibilities, not a Logo deliverable; a negation or hedge now carries along a comma list ("not asking for SEO, hosting, or a mobile app"); follower and view counts in Hindi ("20 हज़ार फॉलोअर्स") are not budgets; compact ranges "10k-15k" and "8-12k" stay Unclear; Hinglish and Hindi revisions ("Do baar changes free", "दो बार बदलाव मुफ़्त") and named approvers ("Approval humare director Mehta ji denge", "अप्रूवल हमारे मैनेजर शर्मा जी देंगे"); every distinct vague word is flagged, not only the first of each pattern
+- Scope Change Guard v2: Hindi, Hinglish and Devanagari follow-up messages share keys with English ("blog hata do" removes the English "Blog"), values are compared as facts ("Do baar changes free" = "Two rounds of revisions", "पाँच पेज" = "5 pages", "15 मार्च 2027" = "15 March 2027", "50 hazaar" = "50k"; a date with and without a year is shown as a change), and every added, changed or removed item in the change note carries a Cost and a Timeline prompt in [brackets] for you to fill in. The prompts never contain an amount or date; the tool does not price work
+- Client Answer Link v2: the phone form has 44 px tap targets and 16 px inputs, a progress count, and an optional decision section ("I approve this draft brief" / "I want changes first" / "Not ready yet" / skip, with Hindi hints, a name and a note). If you tick "Add a short summary of the draft brief" when copying the link, up to 14 short Confirmed lines travel inside the link so the client can read what they approve. A yes comes back as one clean sentence the Approval Seal accepts; "changes" and "wait" are written so the Seal refuses them; change requests reach the Reply Loop as ordinary request text. A clean approval in an applied reply is carried to step 8, and the Seal still checks it again
 
 ## Technology
 Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. `ai.js` (Round 3) holds the optional AI Second Read and the gate that checks everything the AI suggests. `bench.js` (Round 3) holds the 50 labelled cases, the scorer and the report text for both Node and the browser; `tests/benchmark.js` is the command-line runner, `tests/overlap.js` checks that no benchmark request copies a unit-test input, and `tests/bench.test.js` tests all of it. No external libraries or datasets run in the product. The rules (everything except `ai.js`) use no AI model. The Round 2 version on `main` has no AI code at all.
@@ -76,29 +81,50 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - AI Second Read checks the first request only, not later replies. The gate keeps wrong suggestions out of the brief, but it cannot make the AI find everything
 - Approval Seal reads hold and withdrawal wording from a fixed word list, so an unusual way of withdrawing approval can be missed; read the client's message yourself before sealing
 
+- Phase 2 gains were measured on the same 50 cases in which the gaps were found, so they are in-sample: a fresh set of requests would very likely score lower than the "after" numbers. The new patterns are general word lists and rules, not one-off strings for single benchmark sentences, but only a new, independently labelled set could show that
+- Hosting statements are read from fixed phrases. A bare "hosting" is recorded as stated, without who pays; "who pays for hosting?" questions are Unclear only because of the question mark
+- The change note's Cost and Timeline lines are prompts in English; the client's own words stay in their language inside the quote. The note does not estimate price or time
+- Scope Change Guard v2 compares dates, budgets, page counts and revision counts as facts, but other single-valued points (approver, hosting wording) are still compared as text, so a reworded but identical statement can show as "changed"
+- Budget ceilings ("40k tak", "up to Rs 1.5 lakh") are still kept Unclear (7 status differences, all on the cautious side), and "dekhenge" in a sentence that already hedges an item is still flagged as vague wording (2 false positives)
+- The phone form's decision section cannot prove who clicked it; it produces text, and the Seal's own limits apply
+
 ## Round 3: three major improvements
 1. **Client Answer Link:** a link that opens the questions as a simple phone form; answers return as a reply the tool can cite.
 2. **Hindi and Hinglish requests:** detect features, vague terms, negation and dates in mixed-language messages, keeping exact quotes.
 3. **Scope Change Guard:** compare a later message with the agreed brief, mark added, removed and changed items, and draft a change note for approval.
 
 ## Measured benchmark (Round 3, rules engine only)
-Run with `node tests/benchmark.js` (or the page button). 50 requests (20 English, 16 Romanized Hinglish, 14 Devanagari Hindi) with 274 hand-written gold items. The cases cover vagueness, negation and hedging, budgets, dates, references and visions, conflicting statements, platforms, responsibilities, and many items that are not in the tool's fixed word lists. Nothing here uses the AI Second Read.
+Run with `node tests/benchmark.js` (or the page button). 50 requests (20 English, 16 Romanized Hinglish, 14 Devanagari Hindi) with 274 hand-written gold items. The cases cover vagueness, negation and hedging, budgets, dates, references and visions, conflicting statements, platforms, responsibilities, and many items that are not in the tool's fixed word lists. Nothing here uses the AI Second Read. `bench.js` (all 50 inputs and every gold label) was not edited in Phase 2.
+
+**Before and after Phase 2** (before = commit `79e8706`, after = this commit; both printed by the same unchanged benchmark):
 
 | | Gold | Found | Missed | False positives | Precision | Recall | F1 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **All 50 cases** | 274 | 206 | 68 | 13 | **94.1%** | **75.2%** | **83.6%** |
-| English (20) | 122 | 88 | 34 | 3 | 96.7% | 72.1% | 82.6% |
-| Romanized Hinglish (16) | 84 | 67 | 17 | 5 | 93.1% | 79.8% | 85.9% |
-| Devanagari Hindi (14) | 68 | 51 | 17 | 5 | 91.1% | 75.0% | 82.3% |
+| **All 50, before** | 274 | 206 | 68 | 13 | 94.1% | 75.2% | 83.6% |
+| **All 50, after** | 274 | 226 | 48 | 3 | **98.7%** | **82.5%** | **89.9%** |
+| English (20), before / after | 122 | 88 / 94 | 34 / 28 | 3 / 1 | 96.7% / 98.9% | 72.1% / 77.0% | 82.6% / 86.6% |
+| Romanized Hinglish (16), before / after | 84 | 67 / 74 | 17 / 10 | 5 / 1 | 93.1% / 98.7% | 79.8% / 88.1% | 85.9% / 93.1% |
+| Devanagari Hindi (14), before / after | 68 | 51 / 58 | 17 / 10 | 5 / 1 | 91.1% / 98.3% | 75.0% / 85.3% | 82.3% / 91.3% |
 
-- **Evidence Lock:** 146 of 146 tool-made Confirmed claims pass `verify` (100%); invented Confirmed claims: 0. This shows the quotes exist at the stated positions, not that every item is right.
-- **Status of the 206 items a human also found:** 198 (96.1%) have the same status as the human label. 0 were Confirmed where the human label is unclear or conflict. 1 had the wrong polarity ("We are not asking for SEO, hosting, or a mobile app at this stage": "mobile app" was read as wanted). 7 were Unclear where the human label is confirmed or excluded; five of those are budget ceilings ("40k tak", "up to Rs 1.5 lakh"), which the tool keeps open and the labeller treats as stated caps.
-- **Confirmed items with no matching gold item:** 9 of the 13 false positives were reported as Confirmed (a supplied "logo" read as a deliverable, "signup" read as a login, "20 हज़ार" followers read as a budget, "services page" counted on top of "Five pages", and "domain aap dekh" read as a client responsibility although "aap" means the freelancer).
-- **Weakest kinds:** Hosting and domain (0 of 5 found), Approval (1 of 3), Revisions (1 of 3), Reference (4 of 7), Vague (25 of 35), Platform (8 of 12; Devanagari platform names and "iPhone" are missed). Strongest: Date (26 of 28) and Budget (22 of 25).
-- **Typical misses:** features outside the fixed lists ("countdown timer", "class timetable", "certificate download"), deliverable words outside the lists ("microsite", "e-learning platform", a bare "app" or "store"), Hindi number words ("डेढ़ लाख"), ranges without a cue ("10k-15k"), and every sentence in which the client names who handles hosting, approval or revisions in Hinglish or Hindi. The full list of 68 misses, 13 false positives and 8 status differences is printed by the benchmark.
-- **Rules for labelling:** written at the top of `bench.js` before the engine was run. A human extracts every concrete point even when the tool has no pattern for it. No label was changed after seeing results (`LABEL_FIXES` is empty).
-- **Overlap with unit tests:** 0 benchmark requests duplicate a unit-test input (`tests/overlap.js` compares every quoted string in `tests/*.test.js`). The first check found two Hinglish sentences identical to unit-test inputs (HG01 and HG14); they were reworded, with the gold labels unchanged and the new wording not tried first. Effect on the numbers: the first run (before the rewording) was 206 found, 68 missed, 13 false positives, 7 status differences and 147 Confirmed claims; after it, the same counts except 8 status differences and 146 Confirmed claims, because the tool does not read "uski koi zaroorat nahi" as a denial of the blog.
-- **Limits of these numbers:** the labels were written by the AI assistant that also helped write the engine, not by independent people, so a second labeller would very likely disagree on some items (budget ceilings, deferred wording such as "dekhenge"). The requests are made up in the style of client messages, not collected from real clients. 50 requests is too few to give confidence intervals. The numbers apply to this set only; they are not a general accuracy figure and they say nothing about the optional AI Second Read.
+| Kind | Gold | Found before / after | Recall before / after | False positives before / after |
+| --- | --- | --- | --- | --- |
+| Hosting | 5 | 0 / 5 | 0.0% / 100.0% | 0 / 0 |
+| Responsibility | 10 | 7 / 10 | 70.0% / 100.0% | 2 / 0 |
+| Approval | 3 | 1 / 3 | 33.3% / 100.0% | 0 / 0 |
+| Revisions | 3 | 1 / 3 | 33.3% / 100.0% | 0 / 0 |
+| Vague | 35 | 25 / 32 | 71.4% / 91.4% | 4 / 2 |
+| Budget | 25 | 22 / 23 | 88.0% / 92.0% | 1 / 0 |
+| Scope (deliverables and features) | 136 | 104 / 104 | 76.5% / 76.5% | 5 / 0 |
+| Pages, Platform, Date, Reference | 57 | 46 / 46 | unchanged | 1 / 1 |
+
+- **Evidence Lock:** before 146 of 146, after 150 of 150 tool-made Confirmed claims pass `verify` (100%); invented Confirmed claims: 0 in both. This shows the quotes exist at the stated positions, not that every item is right.
+- **Status of the items a human also found:** before 198 of 206 (96.1%), after 219 of 226 (96.9%) have the same status as the human label. Confirmed where the human label is unclear or conflict (overconfident): 0 before, 0 after. Wrong polarity: 1 before ("mobile app" in EN14), 0 after. The remaining 7 are Unclear where the human label is confirmed or excluded, five of them budget ceilings ("40k tak", "up to Rs 1.5 lakh"), which the tool keeps open and the labeller treats as stated caps.
+- **A regression caught on the way:** the first version of the "10k-15k" fix returned it as a Confirmed budget (1 overconfident item). The range check was widened until the benchmark showed 0 again; this is why the final number says 0.
+- **Remaining false positives (3):** "services page" counted on top of "Five pages" (EN12), and "dekhenge" / "देखेंगे" flagged as vague wording in a sentence where the deferred feature is already marked not decided (HG09, HI09). Fixed since the baseline: a supplied "logo" read as a deliverable (3 cases), "signup" in "newsletter signup" read as a login (2), "20 हज़ार" followers read as a budget, and "domain aap dekh", "dekh lena", "डोमेन आप देख" and "देख लेना" in hosting sentences (4).
+- **Weakest kinds now:** Platform (8 of 12; Devanagari platform names and "iPhone" are missed), Reference (4 of 7), Scope (104 of 136; features outside the fixed lists such as "countdown timer", "class timetable", "certificate download", and words such as "microsite", "e-learning platform", a bare "app" or "store"). Typical misses also include Hindi number words ("डेढ़ लाख") and budget statements such as "thinking 25k but can stretch to 35k". The full list of 48 misses, 3 false positives and 7 status differences is printed by the benchmark.
+- **Rules for labelling:** written at the top of `bench.js` before the engine was first run. A human extracts every concrete point even when the tool has no pattern for it. No label was changed after seeing results (`LABEL_FIXES` is empty).
+- **Overlap with unit tests:** 0 benchmark requests duplicate a unit-test input (`tests/overlap.js` compares every quoted string in `tests/*.test.js`), also with the 97 tests added in Phase 2 (the check caught three of my first test inputs and they were reworded). The earlier Round 3 rewording of HG01 and HG14, with gold labels unchanged, is recorded in `bench.js`. One existing unit test used "Free hosting forever" as an example of a line the engine does not recognise; hosting is now recognised (the Invention Detector flags it as invented), so that test now uses an unrelated line and a new test covers the hosting verdict.
+- **Limits of these numbers:** the labels were written by the AI assistant that also helped write the engine, not by independent people, so a second labeller would very likely disagree on some items (budget ceilings, deferred wording such as "dekhenge"). The requests are made up in the style of client messages, not collected from real clients. 50 requests is too few to give confidence intervals. The Phase 2 fixes were chosen because this benchmark exposed the gaps, so the "after" numbers are in-sample (see Known limitations). They apply to this set only; they are not a general accuracy figure and they say nothing about the optional AI Second Read.
 
 ## AI assistance
 The code, tests and documentation were produced with help from Claude (Anthropic). The team is responsible for reviewing, testing and explaining them.
