@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 159 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 217 tests): `node --test tests/*.test.js`
 
 ## Completed features
 - One pasted request, shown beside the review
@@ -29,6 +29,7 @@ Tests (Node 18 or later, 159 tests): `node --test tests/*.test.js`
 - Approval Seal: freeze an approved brief with the client's approval quote, any still-open items, a date and a SHA-256 seal number so any later character change fails verification (does not prove who approved)
 - Invention Detector: paste any brief (chatbot or human) and see lines that add to, contradict or are not settled by the client's words
 - Optional save on this device (off by default), clear all, mobile layout
+- Hindi, Romanized Hinglish and Devanagari requests (Round 3, rules engine only): deliverables, features, vague wording with plain-language reasons, negation after the item ("blog nahi chahiye", "mat daalo", "hata do", "bina ... ke"), hedging ("shayad", "soch rahe hain", "dekhna padega"), budgets ("20k tak", "15-20 hazaar", "1.5 lakh") and dates ("agle hafte", "Diwali se pehle", "kal tak"). Quotes and character positions come from the client's own characters in every script, so the Evidence Lock works the same way. Approval Seal accepts Hindi/Hinglish approvals ("theek hai shuru karo", "approved hai") and refuses holds ("ruko", "abhi nahi", "baad mein", "cancel")
 
 ## Technology
 Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. No external libraries, APIs, AI models or datasets run in the product.
@@ -53,7 +54,9 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 ## Known limitations
 - Invention Detector compares recognised items, numbers and words; reworded points can be flagged or marked for manual reading, and it is not proof a line is right
 - Reference detection is pattern-based: a domain or phrase can be misread as a reference, and file names such as logo.ai may be mistaken for domains
-- English only, tuned for website requests
+- Tuned for website requests. English, Romanized Hinglish and Devanagari Hindi are supported by fixed word lists, so other words and number words such as Hindi "बीस" are not read as budgets
+- Questions and brief text are always written in English, even when the client wrote in Hindi or Hinglish
+- A pronoun denial such as "Blog chahiye. Nahi nahi, iski zaroorat nahi" only reaches back to an item in the same or the previous sentence
 - Only listed words and patterns are recognised; check "Sentences not used"
 - A matching quote proves the words exist, not that they were understood correctly
 - Reply answers rely on the client keeping the question numbers
