@@ -3,6 +3,7 @@
   'use strict';
   const B = window.BriefReady, S = window.BriefSeal, AI = window.BriefAI, $ = (id) => document.getElementById(id), KEY = 'briefready';
   let state = null, active = null;
+  const claimNodes = new Map();
   const edited = { brief: false, checklist: false, message: false };
   const builders = { brief: () => B.brief(state), checklist: () => B.checklist(state), message: () => B.message(state, $('allq').checked) };
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
@@ -11,16 +12,31 @@
   const persist = () => store((s) => $('save').checked && state ? s.setItem(KEY, JSON.stringify({ state, edited, text: { brief: $('brief').value, checklist: $('checklist').value, message: $('message').value } })) : s.removeItem(KEY));
 
   function show(source, start, end) { active = { source, start, end }; renderSources(); const m = document.querySelector('mark.on'); if (m) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  function jumpClaim(id) {
+    const target = claimNodes.get(id);
+    if (!target) return;
+    target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    target.classList.remove('flash');
+    void target.offsetWidth;
+    target.classList.add('flash');
+  }
 
-  /* Confirmed quotes stay highlighted; the selected quote is shown stronger. */
+  /* Live Evidence Heatmap: colour every verified span by Confirmed, Excluded, Unclear or Self-proposed. */
+  const KIND_RANK = { excl: 4, ok: 3, unclear: 2, self: 1 };
   function marked(text, i) {
-    const spans = state.claims.filter((c) => !c.dropped && c.label === 'Confirmed' && c.source === i && B.verify(c, state.sources)).map((c) => [c.start, c.end]);
+    const spans = B.sourceSpans(state, i);
     const on = active && active.source === i ? [active.start, active.end] : null;
-    const cuts = [...new Set([0, text.length, ...spans.flat(), ...(on || [])])].sort((x, y) => x - y);
+    const cuts = [...new Set([0, text.length, ...spans.flatMap((s) => [s.start, s.end]), ...(on || [])])].sort((x, y) => x - y);
     return cuts.slice(0, -1).map((from, k) => {
-      const to = cuts[k + 1], part = text.slice(from, to), inside = ([x, y]) => from >= x && to <= y;
-      if (on && inside(on)) return el('mark', { className: 'on', textContent: part });
-      return spans.some(inside) ? el('mark', { className: 'ok', textContent: part }) : part;
+      const to = cuts[k + 1], part = text.slice(from, to);
+      if (on && from >= on[0] && to <= on[1]) return el('mark', { className: 'on', textContent: part });
+      const hits = spans.filter((s) => from >= s.start && to <= s.end).sort((a, b) => KIND_RANK[b.kind] - KIND_RANK[a.kind]);
+      if (!hits.length) return part;
+      const top = hits[0];
+      const mark = el('mark', { className: 'hl-' + top.kind, tabIndex: 0, title: top.field + ' (' + top.label + ')', textContent: part });
+      mark.onclick = () => jumpClaim(top.id);
+      mark.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpClaim(top.id); } };
+      return mark;
     });
   }
 
@@ -33,6 +49,7 @@
   function card(c) {
     const icon = { Confirmed: '✓', Unclear: '?', Missing: '○' }[c.label];
     const box = el('article', { className: 'point ' + c.label.toLowerCase() });
+    if (c.id) claimNodes.set(c.id, box);
     const sel = el('select', { ariaLabel: 'Label for ' + c.field });
     for (const l of ['Confirmed', 'Unclear', 'Missing']) sel.append(el('option', { textContent: l, selected: l === c.label }));
     sel.onchange = () => {
@@ -46,7 +63,8 @@
     box.append(el('div', { className: 'head' }, el('span', { className: 'badge', textContent: icon + ' ' + c.label }), el('strong', { textContent: c.field }), el('small', { textContent: c.category })), el('div', { className: 'row' }, val, sel, rm));
     if (c.quote) { const q = el('button', { className: 'quote', textContent: (c.source ? 'Reply ' + c.source : 'Request') + ': "' + c.quote + '"' }); q.onclick = () => show(c.source, c.start, c.end); box.append(q); }
     if (c.origin === 'ai') box.append(el('p', { className: 'fine aitag', textContent: '🤖 ' + (c.aiNote || 'AI-suggested. Read it yourself.') }));
-    if (c.origin === 'user') box.append(el('p', { className: 'fine', textContent: 'Added or edited by you. Not confirmed by the client.' }));
+    if (c.origin === 'self') box.append(el('p', { className: 'fine selftag', textContent: 'Speaker Lock (' + (c.speaker || 'You') + '): Proposed by you — not confirmed in the client\'s own words.' }));
+    else if (c.origin === 'user') box.append(el('p', { className: 'fine', textContent: 'Added or edited by you. Not confirmed by the client.' }));
     else if (c.byUser) box.append(el('p', { className: 'fine', textContent: 'Label changed by you.' }));
     if (c.why && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Why flagged: ' + c.why }));
     if (c.readings.length && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Possible readings (none is assumed):' }), el('ul', { className: 'readings' }, ...c.readings.map((r) => el('li', { textContent: r }))));
@@ -55,6 +73,24 @@
     return box;
   }
 
+  function renderThreadBar() {
+    const bar = $('threadbar');
+    if (!bar) return;
+    const th = state && state.thread;
+    if (!th || !th.isThread) { bar.hidden = true; bar.replaceChildren(); return; }
+    bar.hidden = false;
+    const btns = th.speakers.map((sp) => {
+      const role = th.roles[sp] || 'client';
+      const b = el('button', { type: 'button', className: 'small rolechip ' + role, textContent: sp + ': ' + (role === 'self' ? 'You (Seller)' : 'Client') });
+      b.onclick = () => {
+        const nextRoles = Object.assign({}, th.roles, { [sp]: role === 'self' ? 'client' : 'self' });
+        const t = state.sources[0];
+        reset(); state = B.analyze(t, { roles: nextRoles }); render(); persist();
+      };
+      return b;
+    });
+    bar.replaceChildren(el('p', { className: 'fine', textContent: 'WhatsApp / chat thread detected. Speaker Lock stops your own messages from becoming client scope. Click a name to flip Client / You:' }), el('div', { className: 'row' }, ...btns));
+  }
   /* Safe to Quote? Five traps that cost money when a price is given too early. No amount or time is ever suggested. */
   function renderRisk() {
     const r = B.quoteRisk(state), box = $('quoterisk');
@@ -64,17 +100,27 @@
     kids.push(el('p', { className: 'fine', textContent: 'This checks five common traps only (change rounds, hosting, budget, deadline, references). It does not price the work.' }));
     box.replaceChildren(...kids);
   }
+  function renderSealChain() {
+    const chain = $('sealchain');
+    if (!chain) return;
+    const h = (state && state.sealHistory) || [];
+    if (h.length > 1) { chain.textContent = 'Seal chain: ' + h.map((x) => x.id).join(' → ') + ' (current)'; chain.hidden = false; }
+    else { chain.textContent = ''; chain.hidden = true; }
+  }
   function render() {
     $('results').hidden = !state;
     if (!state) return;
     renderSources();
     const live = state.claims.filter((c) => !c.dropped);
     const order = { Unclear: 1, Missing: 2, Confirmed: 0 };
+    renderThreadBar();
     renderRisk();
     $('counts').textContent = ['Confirmed', 'Unclear', 'Missing'].map((l) => live.filter((c) => c.label === l).length + ' ' + l.toLowerCase()).join(' · ');
+    claimNodes.clear();
     $('points').replaceChildren(...live.slice().sort((a, b) => (b.conflict ? 1 : 0) - (a.conflict ? 1 : 0) || order[a.label] - order[b.label] || a.priority - b.priority).map(card));
     for (const id of Object.keys(builders)) if (!edited[id]) $(id).value = builders[id]();
     if (state.lastSeal && state.lastSeal.text) { $('sealout').value = state.lastSeal.text; $('sealwrap').hidden = false; }
+    renderSealChain();
     showDrift();
   }
   function update() {
@@ -83,7 +129,7 @@
     say(kept.length ? 'Points updated. Your hand-edited ' + kept.join(' and ') + ' was kept; use "Rebuild from points" to refresh it.' : 'Updated.');
     persist();
   }
-  const clearSeal = () => { if (!$('sealmsg')) return; $('sealmsg').value = ''; $('sealack').checked = false; $('sealopen').hidden = true; $('sealopenlist').replaceChildren(); $('sealstatus').textContent = ''; $('sealout').value = ''; $('sealwrap').hidden = true; $('sealdrift').textContent = ''; $('sealdrift').hidden = true; $('sealcheck').value = ''; $('sealexp').value = ''; $('verdict').replaceChildren(); $('verdict').hidden = true; $('verdict').className = 'point'; };
+  const clearSeal = () => { if (!$('sealmsg')) return; $('sealmsg').value = ''; $('sealack').checked = false; $('sealopen').hidden = true; $('sealopenlist').replaceChildren(); $('sealstatus').textContent = ''; if ($('sealchain')) { $('sealchain').textContent = ''; $('sealchain').hidden = true; } $('sealout').value = ''; $('sealwrap').hidden = true; $('sealdrift').textContent = ''; $('sealdrift').hidden = true; $('sealcheck').value = ''; $('sealexp').value = ''; $('verdict').replaceChildren(); $('verdict').hidden = true; $('verdict').className = 'point'; };
   /* AI Second Read. The key lives only in the password box; it is never put in state, storage, a file or a URL. */
   let aiBlocked = [];
   const renderAI = () => {
@@ -106,7 +152,7 @@
     aiReady();
   };
 
-  const reset = () => { clearAI(); $('linkbox').hidden = true; $('linkbox').value = ''; if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; clearSeal(); for (const k in edited) edited[k] = false; active = null; };
+  const reset = () => { clearAI(); $('linkbox').hidden = true; $('linkbox').value = ''; if ($('threadbar')) { $('threadbar').hidden = true; $('threadbar').replaceChildren(); } if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; clearSeal(); for (const k in edited) edited[k] = false; active = null; };
 
   $('go').onclick = () => {
     const t = $('request').value.trim();
@@ -120,6 +166,8 @@
   const HINDI = 'हमें अपने कोचिंग सेंटर के लिए एक आकर्षक वेबसाइट चाहिए जिसमें संपर्क फॉर्म हो। सामग्री हम लोग देंगे। गैलरी नहीं चाहिए। बजट 25 हज़ार रुपये है। 20 जनवरी 2027 तक चाहिए। तीन बार बदलाव मुफ़्त। होस्टिंग और डोमेन आप संभाल लेना। अप्रूवल हमारे डायरेक्टर वर्मा जी देंगे।';
   $('exhi').onclick = () => loadExample(HINGLISH);
   $('exhn').onclick = () => loadExample(HINDI);
+  const WHATSAPP = '[10/12/2026, 9:14 PM] Ravi: Website chahiye bakery ke liye with online order form.\n[10/12/2026, 9:15 PM] Me: Should we include a blog and mobile app for Rs 60,000?\n[10/12/2026, 9:16 PM] Ravi: Blog nahi chahiye. Budget is Rs 40,000. 5 pages chahiye.';
+  $('exwa').onclick = () => loadExample(WHATSAPP);
   $('clear').onclick = () => { state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval', 'later']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
   $('save').onchange = () => { persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
   $('apply').onclick = () => {
@@ -275,9 +323,12 @@
     const res = S.build({ brief: $('brief').value, approval: $('sealmsg').value, open, date, supersedes: state.lastSeal ? state.lastSeal.id : '' });
     if (!res.ok) { $('sealstatus').textContent = res.reason; return; }
     state.lastSeal = { id: res.id, text: res.text, quote: res.quote, date };
+    state.sealHistory = (state.sealHistory || []).filter((x) => x.id !== res.id);
+    state.sealHistory.push({ id: res.id, date, supersedes: res.supersedes || '' });
     $('sealout').value = res.text;
     $('sealwrap').hidden = false;
     $('sealstatus').textContent = 'Sealed: ' + res.id + (/Replaces seal:/.test(res.text) ? ' (replaces the earlier seal)' : '') + '. Send this text (or the seal number) so any later change can be spotted.';
+    renderSealChain();
     showDrift();
     persist();
   };
@@ -298,6 +349,10 @@
       kids.push(el('p', { textContent: res.matched ? 'Matches the seal number you entered (' + res.id + '). No character in the sealed text changed after sealing.' : 'This text matches its own seal (' + res.id + '), but anyone can reseal an edited text. Also enter the seal number the client was sent to confirm they match.' }));
     } else if (res.status === 'altered') {
       kids.push(el('p', { textContent: 'This text was altered after sealing (text hashes to ' + res.actualId + ', seal says ' + res.id + ').' }));
+      if (Array.isArray(res.tamperLines) && res.tamperLines.length) {
+        kids.push(el('p', { className: 'fine', textContent: 'Tamper Spotlight (pinpointed without the original copy):' }),
+          el('ul', { className: 'readings tamperlist' }, ...res.tamperLines.map((t) => el('li', { textContent: (t.type === 'added' ? '+ Added' : t.type === 'removed' ? '− Removed' : '~ Modified') + ' in ' + t.section + ': ' + t.text }))));
+      }
     } else if (res.status === 'different') {
       kids.push(el('p', { textContent: 'This text is consistent on its own (' + res.id + '), but it is not the seal number you entered (' + res.expectedId + ').' }));
     } else {

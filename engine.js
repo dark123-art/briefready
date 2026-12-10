@@ -505,11 +505,82 @@
   let counter = 0;
   const number = (list) => { for (const c of list) if (!c.id) c.id = 'c' + Date.now().toString(36) + '-' + (++counter); return list; };
 
-  function analyze(request) {
+  /* Speaker-aware WhatsApp / chat thread parser: preserves exact UTF-16 offsets into original text. */
+  const NON_SPEAKER = /^(?:budget|cost|price|timeline|deadline|date|pages?|features?|deliverables?|scope|note|name|changes?|revisions?|hosting|domain|approval|approved|agreed cost|agreed timeline|replaces seal|seal|sha-256|project brief|original request|client reply(?:\s+\d+)?|status|summary|http|https)$/i;
+  const SELF_SPEAKER = /^(?:me|you|freelancer|self|developer|designer|agency|team|us|our team|my self|myself|main|hum|मैं|हम)$/i;
+  const TS_CHAT = /^(\[\d{1,4}[\/-]\d{1,2}[\/-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?\]\s+|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4},?\s+\d{1,2}:\d{2}(?:\s?[ap]\.?m\.?)?\s+-\s+)([^:\n]{1,40}):\s*/i;
+  const PLAIN_CHAT = /^([^\s:\n][^:\n]{0,30}):\s+(?=\S)/;
+  function parseThread(text) {
+    const raw = String(text == null ? '' : text);
+    const lines = raw.split('\n');
+    let offset = 0;
+    const rawTurns = [];
+    for (const rawLine of lines) {
+      const lineLen = rawLine.length;
+      const line = rawLine.replace(/\r$/, '');
+      const ts = TS_CHAT.exec(line);
+      const pl = !ts ? PLAIN_CHAT.exec(line) : null;
+      if (ts) {
+        const speaker = ts[2].trim(), bodyStart = offset + ts[0].length, lineEnd = offset + line.length;
+        rawTurns.push({ speaker, start: bodyStart, end: lineEnd, timestamped: true });
+      } else if (pl && !NON_SPEAKER.test(pl[1].trim()) && pl[1].trim().split(/\s+/).length <= 4) {
+        const speaker = pl[1].trim(), bodyStart = offset + pl[0].length, lineEnd = offset + line.length;
+        rawTurns.push({ speaker, start: bodyStart, end: lineEnd, timestamped: false });
+      } else if (rawTurns.length) {
+        const cur = rawTurns[rawTurns.length - 1];
+        if (!/^Messages and calls are end-to-end encrypted/i.test(line)) cur.end = offset + line.length;
+      }
+      offset += lineLen + 1;
+    }
+    const speakers = [...new Set(rawTurns.map((t) => t.speaker))];
+    const hasTs = rawTurns.filter((t) => t.timestamped).length >= 2;
+    const hasPlainChat = rawTurns.length >= 2 && speakers.length >= 2 && rawTurns.every((t) => t.speaker.length <= 28);
+    if (!hasTs && !hasPlainChat) return { isThread: false, speakers: [], turns: [] };
+    const turns = rawTurns.map((t) => ({ speaker: t.speaker, start: t.start, end: t.end, text: raw.slice(t.start, t.end) })).filter((t) => t.text.trim());
+    const turnSpeakers = [...new Set(turns.map((t) => t.speaker))];
+    return { isThread: turns.length >= 2 || hasTs, speakers: turnSpeakers, turns };
+  }
+  function defaultRoles(speakers) {
+    const roles = {};
+    for (const s of speakers) roles[s] = SELF_SPEAKER.test(s) ? 'self' : 'client';
+    return roles;
+  }
+
+  function analyze(request, opts) {
     const text = clip(request);
-    const found = dedupe(extract(text, 0));
+    const parsed = parseThread(text);
+    const roles = parsed.isThread ? Object.assign(defaultRoles(parsed.speakers), (opts && opts.roles) || {}) : null;
+    const hasSelfAndClient = parsed.isThread && Object.values(roles).includes('self') && Object.values(roles).includes('client');
+    if (!hasSelfAndClient) {
+      const found = dedupe(extract(text, 0));
+      const claims = number(conflicts(lock(found, [text])).concat(missing(found)));
+      const st = { sources: [text], claims, sent: null };
+      if (parsed.isThread) st.thread = { isThread: true, speakers: parsed.speakers, roles };
+      return st;
+    }
+    const extracted = [];
+    const ACK = /^(?:yes|yeah|yep|ok|okay|sure|haan|haa|han|theek hai|thik hai|chalega|sounds good|agreed|हाँ|ठीक है|जी)\b[.!]?$/i;
+    for (let idx = 0; idx < parsed.turns.length; idx++) {
+      const turn = parsed.turns[idx], role = roles[turn.speaker] || 'client';
+      const turnClaims = extract(turn.text, 0);
+      for (const c of turnClaims) {
+        c.start += turn.start; c.end += turn.start;
+        c.speaker = turn.speaker; c.speakerRole = role;
+        if (role === 'self') {
+          c.origin = 'self'; c.selfProposed = true; c.label = 'Unclear'; c.excluded = false;
+          c.priority = Math.min(c.priority || 30, 15);
+          c.question = 'You proposed "' + c.quote + '" — did the client confirm ' + c.field.toLowerCase() + '?';
+          const next = parsed.turns.slice(idx + 1).find((t) => (roles[t.speaker] || 'client') === 'client');
+          if (next && ACK.test(next.text.trim())) c.note = 'Client replied "' + next.text.trim() + '" right after, without naming ' + c.field.toLowerCase() + '. Double-check before locking scope.';
+        }
+        extracted.push(c);
+      }
+    }
+    /* Drop self-proposed prompts only when a later client turn extracted & confirmed the same point from client words. */
+    const filtered = extracted.filter((c) => !c.selfProposed || !extracted.some((o) => o.speakerRole === 'client' && o.label === 'Confirmed' && o.key === c.key && o.start > c.start));
+    const found = dedupe(filtered);
     const claims = number(conflicts(lock(found, [text])).concat(missing(found)));
-    return { sources: [text], claims, sent: null };
+    return { sources: [text], claims, sent: null, thread: { isThread: true, speakers: parsed.speakers, roles } };
   }
 
   function questions(state) {
@@ -912,6 +983,22 @@
     return lines.join('\n').trim();
   }
 
+  /* Source coverage spans for UI highlighting: non-dropped verified claims mapped to priority highlight kinds. */
+  function sourceSpans(state, sourceIdx) {
+    if (!state || !Array.isArray(state.claims) || !Array.isArray(state.sources)) return [];
+    const text = state.sources[sourceIdx];
+    if (typeof text !== 'string') return [];
+    const out = [];
+    for (const c of state.claims) {
+      if (c.dropped || c.source !== sourceIdx) continue;
+      if (typeof c.start !== 'number' || typeof c.end !== 'number' || c.start < 0 || c.end <= c.start || c.end > text.length) continue;
+      if (c.origin !== 'self' && !verify(c, state.sources)) continue;
+      const kind = c.origin === 'self' ? 'self' : c.label === 'Confirmed' ? (c.excluded ? 'excl' : 'ok') : 'unclear';
+      out.push({ start: c.start, end: c.end, kind, id: c.id, field: c.field, label: c.label });
+    }
+    return out;
+  }
+
   /* Hooks for the optional AI Second Read gate (ai.js). The rules, not the AI, decide polarity and vagueness. */
   function polarityAt(text, start, end) {
     const s = sentences(text).find((x) => x.start <= start && start < x.end);
@@ -920,6 +1007,6 @@
   function isVague(t) {
     return Object.keys(VAGUE).some((p) => all(re(p), t).length > 0) || Object.keys(VAGUE_HI).some((p) => all(ure(p), t).length > 0);
   }
-  const api = { polarityAt, isVague, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

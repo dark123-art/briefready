@@ -155,6 +155,58 @@
   };
   const idFromHash = (h) => { const u = h.slice(0, 16).toUpperCase(); return 'BR-' + u.slice(0, 4) + '-' + u.slice(4, 8) + '-' + u.slice(8, 12) + '-' + u.slice(12, 16); };
 
+  const SEC_NAME = { D: 'Sealed date', R: 'Replaces seal', B: 'Brief', Q: 'Approval sentence', F: 'Full approval message', O: 'Open items', C: 'Check instruction' };
+  function extractEntries(lines, stopAt) {
+    const out = []; let sec = 'B', inMeta = true;
+    for (let i = 1; i < stopAt; i++) {
+      const l = lines[i];
+      if (/^\s*SEAL-INDEX\s+/i.test(l) || !l.trim()) continue;
+      if (inMeta && /^Sealed on:/i.test(l)) { out.push({ code: 'D', section: SEC_NAME.D, text: l }); continue; }
+      if (inMeta && /^Replaces seal:/i.test(l)) { out.push({ code: 'R', section: SEC_NAME.R, text: l }); continue; }
+      inMeta = false;
+      if (/^APPROVAL SENTENCE \(from the message pasted by the sender\)$/i.test(l)) { sec = 'Q'; continue; }
+      if (/^FULL MESSAGE AS PASTED \(by the sender\)$/i.test(l)) { sec = 'F'; continue; }
+      if (/^STILL OPEN WHEN APPROVED$/i.test(l)) { sec = 'O'; continue; }
+      if (/^To check:/i.test(l)) { sec = 'C'; out.push({ code: 'C', section: SEC_NAME.C, text: l }); continue; }
+      out.push({ code: sec, section: SEC_NAME[sec], text: l });
+    }
+    return out;
+  }
+  const lineTag = (e) => sha256('L1|' + e.code + '|' + e.text).slice(0, 8);
+  function diffTamperLines(sealedPairs, curEntries) {
+    const m = sealedPairs.length, n = curEntries.length;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        if (sealedPairs[i].code === curEntries[j].code && sealedPairs[i].tag === lineTag(curEntries[j])) dp[i][j] = dp[i + 1][j + 1] + 1;
+        else dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+      }
+    }
+    const anchors = [];
+    let i = 0, j = 0;
+    while (i < m && j < n) {
+      if (sealedPairs[i].code === curEntries[j].code && sealedPairs[i].tag === lineTag(curEntries[j])) { anchors.push([i, j]); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+      else j++;
+    }
+    anchors.push([m, n]);
+    const out = [];
+    let pi = -1, pj = -1;
+    for (const [ai, aj] of anchors) {
+      const rem = sealedPairs.slice(pi + 1, ai), add = curEntries.slice(pj + 1, aj);
+      const paired = Math.min(rem.length, add.length);
+      for (let k = 0; k < paired; k++) out.push({ type: 'modified', section: add[k].section, text: add[k].text });
+      for (let k = paired; k < add.length; k++) out.push({ type: 'added', section: add[k].section, text: add[k].text });
+      if (rem.length > paired) {
+        const counts = new Map();
+        for (const r of rem.slice(paired)) { const sec = SEC_NAME[r.code] || 'Sealed text'; counts.set(sec, (counts.get(sec) || 0) + 1); }
+        for (const [sec, cnt] of counts) out.push({ type: 'removed', section: sec, count: cnt, text: cnt + ' sealed line(s) removed' });
+      }
+      pi = ai; pj = aj;
+    }
+    return out.slice(0, 20);
+  }
+
   function build({ brief, approval, open, date, supersedes } = {}) {
     const chk = checkApproval(approval);
     if (!chk.ok) return { ok: false, reason: chk.reason };
@@ -184,6 +236,8 @@
     if (openList.length) for (const item of openList) lines.push('- ' + item);
     else lines.push('- Nothing: every point was Confirmed.');
     lines.push('', 'To check: paste this entire sealed brief into BriefReady and compare the seal number with the one sent to your client.');
+    const entries = extractEntries(lines.join('\n').replace(/\r\n?/g, '\n').split('\n'), lines.join('\n').split('\n').length);
+    lines.push('SEAL-INDEX ' + entries.map((e) => e.code + ':' + lineTag(e)).join(' '));
 
     const body = canon(lines.join('\n'));
     const hash = sha256(body), id = idFromHash(hash);
@@ -222,7 +276,20 @@
     const body = canon(lines.slice(0, sealIdx).join('\n'));
     const actualHash = sha256(body), actualId = idFromHash(actualHash);
     if (actualHash !== claimedHash || actualId !== claimedId) {
-      return { status: 'altered', id: claimedId, actualId, claimedHash, hash: actualHash };
+      let idxLine = -1;
+      for (let i = sealIdx - 1; i >= 1; i--) if (/^\s*SEAL-INDEX\s+/i.test(lines[i])) { idxLine = i; break; }
+      let tamperLines = [];
+      if (idxLine > 0) {
+        const rawIdx = lines[idxLine].replace(/^\s*SEAL-INDEX\s+/i, '').trim();
+        const pairs = rawIdx ? rawIdx.split(/\s+/).map((tok) => { const m = /^([A-Z]):([0-9a-f]{8})$/.exec(tok); return m ? { code: m[1], tag: m[2] } : null; }) : [];
+        if (pairs.length && pairs.every(Boolean)) {
+          tamperLines = diffTamperLines(pairs, extractEntries(lines, sealIdx));
+          if (!tamperLines.length) tamperLines = [{ type: 'modified', section: 'Seal index', text: 'SEAL-INDEX verification line or seal metadata was altered.' }];
+        } else {
+          tamperLines = [{ type: 'modified', section: 'Seal index', text: 'SEAL-INDEX verification line was damaged.' }];
+        }
+      }
+      return { status: 'altered', id: claimedId, actualId, claimedHash, hash: actualHash, tamperLines };
     }
     const exp = String(expectedId || '').trim().toUpperCase();
     if (exp && claimedId !== exp) return { status: 'different', id: claimedId, expectedId: exp, hash: actualHash, matched: false };

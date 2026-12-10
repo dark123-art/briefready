@@ -24,6 +24,7 @@
       <button id="example">Try an example</button>
       <button id="exhi">Hinglish example</button>
       <button id="exhn">Hindi example</button>
+      <button id="exwa">WhatsApp chat example</button>
       <button id="clear">Clear all</button>
       <label class="check"><input type="checkbox" id="save"> Save on this device</label>
     </div>
@@ -36,12 +37,13 @@
       <section class="card source" aria-labelledby="h-src">
         <h2 id="h-src">Original wording</h2>
         <div id="sources"></div>
-        <p class="fine">Confirmed words are shaded green. Select a quote to light it up here.</p>
+        <p class="fine legend"><span class="lg-ok">Confirmed</span> · <span class="lg-excl">Not wanted</span> · <span class="lg-unclear">Unclear</span> · <span class="lg-self">Proposed by you</span>. Click any phrase to jump to its point.</p>
         <h3>Sentences not used</h3>
         <ul id="unused"></ul>
       </section>
       <section class="card" aria-labelledby="h-rev">
         <h2 id="h-rev">2. Review each point</h2>
+        <div id="threadbar" class="point threadbar" hidden></div>
         <div id="quoterisk" class="point risk" role="status" aria-live="polite"></div>
         <p id="counts"></p>
         <div id="points"></div>
@@ -156,6 +158,7 @@
       </div>
       <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button><button id="printbtn">Print / Save Client PDF</button></div>
       <p id="sealstatus" role="status" aria-live="polite" class="fine"></p>
+      <p id="sealchain" class="fine" hidden></p>
       <div id="sealwrap" hidden>
         <label for="sealout">Sealed brief (send this full text, or keep a copy)</label>
         <textarea id="sealout" rows="12" readonly></textarea>
