@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 449 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 451 tests): `node --test tests/*.test.js`
 
 Optional browser check (needs Playwright and Chromium, not part of the test run): `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375x812 and 1280x800, taps the answer pills, answers a `#chg=` scope change, loads the demos, builds the change approval link, seals and re-seals, renders the print view to an A4 PDF to count pages, and fails on console errors, horizontal overflow, tap targets under 44 px or any request that is not a local file.
 
@@ -94,7 +94,7 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - The phone form's decision section cannot prove who clicked it; it produces text, and the Seal's own limits apply
 
 - Safe to Quote? checks five traps only and is a checklist, not a price. "Like <Name>" is found by a capital-letter pattern (and "<Name> jaisa", "<नाम> जैसा"), so a reference written in lower case or in another way is missed, and any link in the brief switches the reference trap off (the question list still asks what to copy)
-- Conflict detection does not cover revisions: after a scope change is added, two different revision counts can both stay Confirmed (the print view then lists both). Comparing counts as facts there would also avoid false conflicts such as "Do baar" vs "two rounds"; this is not done yet
+- Conflict detection compares revision counts semantically (`countOf`), so differing revision counts flag one conflict to resolve before printing; other single-valued wording differences (such as approver phrasing) still compare as text
 - The change approval link carries the typed items, cost and timeline inside the link text (no server), so anyone holding the link can read them. A tap proves nothing about who tapped; the Seal's own limits apply. The client's reply returns only when they send it themselves
 - "Add these to the brief" must be clicked before sealing a change, or the chained seal will not contain it
 - The print view is as long as the brief: the demo briefs fit one A4 page, a long brief runs to more pages. The save-as-PDF step is the browser's print dialog

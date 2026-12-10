@@ -474,8 +474,12 @@
     return claims;
   }
 
-  const SINGLE = ['date', 'budget', 'pagecount', 'approver'];
+  const SINGLE = ['date', 'budget', 'pagecount', 'approver', 'm:revisions'];
   const norm = (v) => folded(String(v)).toLowerCase().replace(/\(.*?\)|[,\s]|(?:st|nd|rd|th)\b/g, '');
+  const conflictKey = (c) => {
+    if (c.key === 'm:revisions') { const n = countOf(c.value); if (n !== null) return 'n:' + n; }
+    return SINGLE.includes(c.key) ? norm(c.value) : String(!!c.excluded);
+  };
   /* Two different confirmed statements about the same thing are a conflict the user must resolve. */
   function conflicts(claims) {
     const groups = {};
@@ -486,7 +490,7 @@
       (groups[c.key] = groups[c.key] || []).push(c);
     }
     for (const list of Object.values(groups)) {
-      const distinct = new Set(list.map((c) => SINGLE.includes(c.key) ? norm(c.value) : String(!!c.excluded)));
+      const distinct = new Set(list.map(conflictKey));
       if (distinct.size < 2) continue;
       const q = 'You gave different answers about ' + list[0].field.toLowerCase() + ': ' + list.map((c) => '"' + c.quote + '"').join(' and ') + '. Which is correct?';
       for (const c of list) { c.label = 'Unclear'; c.conflict = list[0].key; c.question = q; c.priority = 2; }
@@ -747,7 +751,7 @@
       traps.push({ id: 'deadline', title: loose ? 'Deadline is not a calendar date' : 'No deadline date', detail: loose ? 'The client wrote "' + snippet(state, loose) + '", which is not a calendar date.' : 'No calendar date is given for delivery.', ask: 'What exact calendar date must this be live?' });
     }
     const hasLink = live.some((c) => /^ref:/.test(c.key));
-    const vague = live.find((c) => (c.category === 'Reference' && c.label === 'Unclear') || (c.category === 'Vague wording' && c.topic === 'vision'));
+    const vague = live.find((c) => (/^refunclear:/.test(c.key) && c.label === 'Unclear') || (!hasLink && /^refphrase:/.test(c.key) && c.label === 'Unclear') || (c.category === 'Vague wording' && c.topic === 'vision'));
     const like = hasLink ? null : state.sources.map((t) => LOOKALIKE.exec(t)).find(Boolean);
     if (vague || like) traps.push({ id: 'reference', title: 'Reference or vision is not spelled out', detail: 'The client wrote "' + (vague ? snippet(state, vague) : flat(like[0], 80)) + '" without saying exactly what to copy or build.', ask: 'Which parts of it do you want, and can you share a link?' });
     const n = traps.length;

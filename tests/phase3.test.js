@@ -335,3 +335,22 @@ test('demo texts: the Hinglish scope change finds added, changed and removed-or-
   const types = new Set(E.compare(st, later).map((i) => i.type));
   assert.ok(types.has('added') && types.has('changed'));
 });
+test('quoteRisk: lowercase reference phrases without a link and ambiguous current-site links trigger the reference trap', () => {
+  assert.ok(ids(run('Website similar to fooddelivery site.')).includes('reference'));
+  assert.ok(ids(run('Our current site is sweetcrust.in.')).includes('reference'));
+  assert.ok(!ids(run('Website like sweetcrust.in.')).includes('reference'));
+});
+test('revisions conflict: equal cross-script revision counts do not conflict; unequal counts conflict and resolve cleanly', () => {
+  const eq = run('Website for a clinic. 2 rounds of edits.');
+  E.applyReply(eq, 'Do baar edits free rahenge.');
+  assert.ok(!eq.claims.some((c) => c.conflict && c.key === 'm:revisions'));
+
+  const diff = run('Website for a clinic. 2 rounds of edits.');
+  E.applyReply(diff, 'Actually we need 5 rounds of revisions.');
+  const revConflicts = diff.claims.filter((c) => c.conflict === 'm:revisions');
+  assert.equal(revConflicts.length, 2);
+  E.resolve(diff, revConflicts[1].id);
+  const printed = E.printSections(diff).confirmed.filter((r) => r.field === 'Revisions');
+  assert.equal(printed.length, 1);
+  assert.match(printed[0].value, /5 rounds/);
+});
