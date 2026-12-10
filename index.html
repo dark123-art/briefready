@@ -22,6 +22,8 @@
     <div class="row">
       <button id="go" class="primary">Review request</button>
       <button id="example">Try an example</button>
+      <button id="exhi">Hinglish example</button>
+      <button id="exhn">Hindi example</button>
       <button id="clear">Clear all</button>
       <label class="check"><input type="checkbox" id="save"> Save on this device</label>
     </div>
@@ -40,6 +42,7 @@
       </section>
       <section class="card" aria-labelledby="h-rev">
         <h2 id="h-rev">2. Review each point</h2>
+        <div id="quoterisk" class="point risk" role="status" aria-live="polite"></div>
         <p id="counts"></p>
         <div id="points"></div>
         <details>
@@ -119,7 +122,7 @@
       <p class="fine">After the brief is agreed, paste any new message from the client. Each point is compared with the brief and marked added, changed, removed, not settled or already there. Nothing is changed until you choose to.</p>
       <label class="sr" for="later">Later message</label>
       <textarea id="later" rows="4" maxlength="5000" placeholder="Example: Also add a blog. Make it 8 pages. The budget is now Rs 60000."></textarea>
-      <div class="row"><button id="compare" class="primary">Compare with the brief</button><button id="sample2">Load a made-up sample</button></div>
+      <div class="row"><button id="compare" class="primary">Compare with the brief</button><button id="sample2">Load a made-up sample</button><button id="sample3">Load Hinglish scope change</button></div>
       <p id="scopescore" role="status"></p>
       <div id="scopeout"></div>
       <div id="notewrap" hidden>
@@ -127,6 +130,16 @@
         <p class="fine">Fill in the [bracketed] cost and timeline lines for each item before you send the note. They are prompts, not prices.</p>
         <textarea id="note" rows="10"></textarea>
         <div class="row"><button class="primary" data-copy="note">Copy change note</button><button id="adopt">Add these to the brief</button></div>
+        <h3>Ask the client to approve the scope change</h3>
+        <p class="fine">Optional. Type the cost and timeline you will charge for the added, changed or removed items. They go into the link as you typed them; the tool does not price anything.</p>
+        <div class="row">
+          <label class="sr" for="chgcost">Cost of the changes</label><input id="chgcost" maxlength="60" placeholder="Cost, e.g. +Rs 12,000">
+          <label class="sr" for="chgtime">Timeline of the changes</label><input id="chgtime" maxlength="60" placeholder="Timeline, e.g. +5 days">
+          <button id="chglink">Copy change approval link</button>
+        </div>
+        <label class="sr" for="chglinkbox">Change approval link</label>
+        <input id="chglinkbox" readonly hidden>
+        <p class="fine">The client opens the link on their phone and taps approve or keep the original. Paste their reply in step 8 after you click "Add these to the brief"; sealing again records "Replaces seal:" with the earlier seal number.</p>
         <p class="fine">Use "Add these to the brief" only after the client has approved. Conflicts with earlier answers appear at the top of the review for you to resolve.</p>
       </div>
     </section>
@@ -141,7 +154,7 @@
         <ul id="sealopenlist" class="readings"></ul>
         <label class="check"><input type="checkbox" id="sealack"> I know these points are still open and want them written into the seal</label>
       </div>
-      <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button></div>
+      <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button><button id="printbtn">Print / Save Client PDF</button></div>
       <p id="sealstatus" role="status" aria-live="polite" class="fine"></p>
       <div id="sealwrap" hidden>
         <label for="sealout">Sealed brief (send this full text, or keep a copy)</label>
@@ -172,6 +185,7 @@
   </section>
 </main>
 <footer>Team Duo · CodeAstra India 2026</footer>
+<div id="printview" aria-hidden="true"></div>
 <script src="engine.js"></script>
 <script src="bench.js"></script>
 <script src="ai.js"></script>

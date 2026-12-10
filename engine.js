@@ -189,7 +189,7 @@
      The gap rule stops a later "nahi" from reaching back across a verb that already said "yes" ("website chahiye jo slow nahi ho"). */
   const STOP = 'chahiye|chahie|chaiye|hai|hain|ho|hona|hoga|hogi|aur|ya|और|या|है|हैं|चाहिए|चाहिये|होना|होगा';
   const W1 = '[^\\s,;.!?]+';
-  const NEG_TERM = '(?:nahi|nahin|nhi|नहीं?|mat|मत|hata(?:o|iye|iyega|na|ana)?|hatao|हटा[\\p{L}\\p{M}]*|हटाओ|nikal[a-z]*|निकाल[\\p{L}\\p{M}]*|bina|बिना|(?:skip|drop|remove|delete|exclude)\\s+(?:kar|kijiye|karo)[a-z]*|chhod(?:o|\\s?do|\\s?den|\\s?dena)|rehne\\s+do|rahne\\s+do)';
+  const NEG_TERM = '(?:nahi|nahin|nhi|नहीं?|mat|मत|hata(?:o|iye|iyega|na|ana)?|hatao|हटा[\\p{L}\\p{M}]*|हटाओ|nikaa?l[a-z]*|निकाल[\\p{L}\\p{M}]*|band(?:h)?\\s+kar[a-z]*|बंद\\s+कर[\\p{L}\\p{M}]*|bina|बिना|(?:skip|drop|remove|delete|exclude)\\s+(?:kar|kijiye|karo)[a-z]*|chhod(?:o|\\s?do|\\s?den|\\s?dena)|rehne\\s+do|rahne\\s+do)';
   const NEG_AFTER_HI = ure('^(?:\\s+(?:aur|ya|और|या)(?:\\s+' + W1 + '){1,3}|(?:\\s+(?!(?:' + STOP + ')(?![\\p{L}\\p{M}\\p{N}_]))' + W1 + '){0,3})\\s+' + NEG_TERM, 'iu');
   const NEG_BEFORE_HI = ure('(?:bina|बिना)\\s+(?:(?!(?:ke|ki|ka|के|की|का)(?![\\p{L}\\p{M}\\p{N}_]))[^\\s,;.!?]+\\s+){0,2}$', 'iu');
   const HEDGE_HI = ure('shayad|shaayad|shayd|sayad|ho\\s+sakta(?:\\s+hai)?|ho\\s+sakti(?:\\s+hai)?|soch\\s*(?:rah|rh)[\\p{L}]*|soch(?:te|ta|ti)\\s+(?:hain?|hoon|hun|hu)|soch(?:na|ne)\\s+(?:padega|hoga)|dekhna\\s+(?:padega|hoga)|agar\\s+(?:budget|bajat|paise|paisa|samay|time|ho\\s+sake|ho\\s+jaye|ho\\s+jaaye|ho\\s+paye|possible|sambhav)|(?:ho|mil|aa|chal|ban|lag)\\s+(?:jaye|jaaye|jae|sake|paye|jayega)\\s+(?:to|toh)|baad\\s+(?:mein|me|main)|abhi\\s+(?:nahi|nahin|nhi|decide|tay|tai)|filhaal|filhal|(?:decide|tay|tai|pakka|final|confirm)\\s+nahi|pata\\s+nahi|nahi\\s+pata|शायद|हो\\s+सकता\\s+है|हो\\s+सकती\\s+है|सोच\\s+रह[\\p{L}\\p{M}]*|देखना\\s+पड़ेगा|देखना\\s+होगा|अगर\\s+(?:बजट|पैसे|समय|हो\\s+सके|संभव)|बाद\\s+में|पता\\s+नहीं|तय\\s+नहीं|पक्का\\s+नहीं|अभी\\s+नहीं|फिलहाल', 'iu');
@@ -199,11 +199,11 @@
   /* "iski zaroorat nahi" points back at the item named just before it, so the negation is found after the fact (see extract). */
   const NEG_PHRASE = '(?:(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\\s+(?:nahi|nahin|nhi|नहीं?)|(?:nahi|nahin|nhi|नहीं?)\\s+(?:chahiye|chahie|chaiye|banana|banwana|karna|rakhna|daalna|चाहिए|चाहिये)|(?:mat|मत)\\s+(?:daalo|dalo|rakho|rakhna|banao|banana|lagao|karo|डालो|रखो|बनाओ)|hata\\s?(?:do|dena|dijiye|o)|hatao|nikal\\s?(?:do|dena)|हटा\\s?(?:दो|दें|दीजिए)|हटाओ|निकाल\\s?(?:दो|दें))';
   const ANAPH_NEG = '(?:(?:iski|iske|isko|ise|isse|inki|inko|unki|uski|इसकी|इसके|इसको|इसे|इनकी|इनको|उसकी)|(?:ye|yeh|wo|woh|यह|ये|वो|वह)(?:\\s+sab)?)\\s+' + NEG_PHRASE;
-  const RESP_HI = '(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो|डोमेन|होस्टिंग)\\s+(?:bhi\\s+|भी\\s+)?(?:sab\\s+|sara\\s+|saara\\s+|सब\\s+)?(?:hum|ham|main|mai|mein|aap|tum|client|हम|मैं|मै|आप|तुम)\\s+(?:khud\\s+|hi\\s+|खुद\\s+)?(?:de(?!kh)|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे(?!ख)|भेज|लिख)[\\p{L}\\p{M}]*|(?:hum|ham|main|mai|aap|हम|मैं|आप)\\s+(?:khud\\s+|hi\\s+)?(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|कंटेंट|टेक्स्ट|लोगो|वीडियो)\\s+(?:de|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे|भेज|लिख)[\\p{L}\\p{M}]*';
+  const RESP_HI = '(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो|डोमेन|होस्टिंग)\\s+(?:bhi\\s+|भी\\s+)?(?:sab\\s+|sara\\s+|saara\\s+|सब\\s+)?(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|mein|aap|tum|client|हम|मैं|मै|आप|तुम)\\s+(?:khud\\s+|hi\\s+|खुद\\s+)?(?:de(?!kh)|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे(?!ख)|भेज|लिख)[\\p{L}\\p{M}]*|(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|aap|हम|मैं|आप)\\s+(?:khud\\s+|hi\\s+)?(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|कंटेंट|टेक्स्ट|लोगो|वीडियो)\\s+(?:de|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे|भेज|लिख)[\\p{L}\\p{M}]*';
 
   /* Hosting and domain: "my own domain", "hosting and the domain", "Hosting aur domain aap dekh lena", "होस्टिंग और डोमेन आप देख लेना".
      The trailing "you handle it" phrase is part of the hit, so "dekh lena" is read as WHO handles it, never as vague wording. */
-  const HOST_HANDLER = '(?:\\s+(?:aap|tum|aap\\s+log|you|आप|तुम)\\s+(?:dekh\\s+lena|dekh\\s+lo|dekh\\s+lijiye|dekh\\s+lijiyega|sambhal\\s+lena|sambhaal\\s+lena|handle\\s+kar\\s+lena|handle\\s+karna|देख\\s+लेना|देख\\s+लो|देख\\s+लीजिए|संभाल\\s+लेना|हैंडल\\s+कर\\s+लेना))?';
+  const HOST_HANDLER = '(?:\\s+(?:hum\\s+log|ham\\s+log|hum|ham|हम\\s+लोग|हम)\\s+(?:denge|dengi|karenge|dekh\\s+lenge|sambhal\\s+lenge|sambhaal\\s+lenge|handle\\s+karenge|arrange\\s+karenge|देंगे|करेंगे|देख\\s+लेंगे|संभाल\\s+लेंगे)|\\s+(?:aap|tum|aap\\s+log|you|आप|तुम)\\s+(?:dekh\\s+lena|dekh\\s+lo|dekh\\s+lijiye|dekh\\s+lijiyega|sambhal\\s+lena|sambhaal\\s+lena|handle\\s+kar\\s+lena|handle\\s+karna|देख\\s+लेना|देख\\s+लो|देख\\s+लीजिए|संभाल\\s+लेना|हैंडल\\s+कर\\s+लेना))?';
   const AND_W = '(?:and|aur|&|plus|ya|or|va|और|व|एवं|या)';
   const HOSTING = '(?:(?:my|our|your|the\\s+client[\'’]?s)\\s+own\\s+domain(?:\\s+name)?|custom\\s+domain|domain\\s+name|(?:web\\s?)?hosting\\s+' + AND_W + '\\s+(?:the\\s+)?domain(?:\\s+name)?|domain(?:\\s+name)?\\s+' + AND_W + '\\s+(?:the\\s+)?(?:web\\s?)?hosting|(?:web\\s?)?hosting|होस्टिंग\\s*' + AND_W + '\\s*डोमेन|डोमेन\\s*' + AND_W + '\\s*होस्टिंग|होस्टिंग|डोमेन\\s*नेम|अपना\\s+(?:खुद\\s+का\\s+)?डोमेन|apna\\s+(?:khud\\s+ka\\s+)?domain)' + HOST_HANDLER;
   /* "Do baar changes free", "दो बार बदलाव मुफ़्त": a count of rounds in Hinglish or Hindi. */
@@ -668,6 +668,103 @@
     return out;
   }
 
+  /* "(a) clean and minimal, (b) bold and colourful, (c) both?" -> [{key:'a', text:'clean and minimal'}, ...]. Only a clean a, b, c... run counts. */
+  function parseChoices(question) {
+    const q = String(question == null ? '' : question);
+    const marks = [...q.matchAll(/\(([a-z])\)\s+/g)];
+    if (marks.length < 2 || marks.length > 6) return [];
+    const out = [];
+    for (let i = 0; i < marks.length; i++) {
+      if (marks[i][1] !== String.fromCharCode(97 + i)) return [];
+      const end = i + 1 < marks.length ? marks[i + 1].index : q.length;
+      const text = q.slice(marks[i].index + marks[i][0].length, end).replace(/[\s,;]+$/, '').replace(/[?.!]+$/, '').trim();
+      if (!text || text.length > 140) return [];
+      out.push({ key: marks[i][1], text });
+    }
+    return out;
+  }
+  /* Change Approval Link: the added, changed and removed items of a Scope Change Guard comparison, plus the cost and timeline the
+     freelancer typed, travel in `#chg=` and are capped and validated like `q=` and `b=`. Nothing is stored or sent anywhere. */
+  const CHG_ITEMS = 12, CHG_TEXT = 160, CHG_IMPACT = 60, CHG_TYPES = ['added', 'changed', 'removed'];
+  function changeSummary(items) {
+    return (items || []).filter((i) => CHG_TYPES.includes(i.type)).map((i) => ({
+      type: i.type,
+      text: flat(i.type === 'changed' ? i.field + ': ' + i.was + ' -> ' + i.now : i.type === 'removed' ? i.field + ' is now out of scope' : i.now, CHG_TEXT)
+    })).filter((i) => i.text).slice(0, CHG_ITEMS);
+  }
+  function changeFragment(items, impact) {
+    const list = changeSummary(items).map((i) => [i.type, i.text]);
+    return 'chg=' + encodeURIComponent(JSON.stringify({ i: list, c: flat(impact && impact.cost, CHG_IMPACT), t: flat(impact && impact.time, CHG_IMPACT) }));
+  }
+  function parseChange(fragment) {
+    try {
+      const m = /(?:^|[#&])chg=([^&]*)/.exec(String(fragment));
+      if (!m) return null;
+      const o = JSON.parse(decodeURIComponent(m[1]));
+      if (!o || typeof o !== 'object' || !Array.isArray(o.i)) return null;
+      const items = [];
+      for (const r of o.i) {
+        if (!Array.isArray(r) || r.length !== 2 || !CHG_TYPES.includes(r[0]) || typeof r[1] !== 'string' || !r[1].trim()) return null;
+        items.push({ type: r[0], text: flat(r[1], CHG_TEXT) });
+      }
+      if (!items.length) return null;
+      return { items: items.slice(0, CHG_ITEMS), cost: typeof o.c === 'string' ? flat(o.c, CHG_IMPACT) : '', time: typeof o.t === 'string' ? flat(o.t, CHG_IMPACT) : '' };
+    } catch (e) { return null; }
+  }
+  /* "yes" is a clean approval the Approval Seal accepts; "no" says "not approved", which the Seal refuses. */
+  function formatChangeApproval(a) {
+    const d = a && a.decision, name = flat(a && a.name, NAME_MAX), note = flat(a && a.note, NOTE_MAX);
+    const tail = [name ? 'Name: ' + name : '', note ? 'Note: ' + note : ''].filter(Boolean);
+    if (d === 'yes') {
+      const agreed = [a.cost ? 'Agreed cost: ' + flat(a.cost, CHG_IMPACT) + '.' : '', a.time ? 'Agreed timeline: ' + flat(a.time, CHG_IMPACT) + '.' : ''].filter(Boolean);
+      return ['CHANGE APPROVAL: Approved.', 'I approve these scope changes.', ...agreed, ...tail].join('\n');
+    }
+    if (d === 'no') return ['CHANGE APPROVAL: Not approved. Please keep the original brief and do not add these changes.', ...tail].join('\n');
+    return '';
+  }
+
+  /* Safe to Quote? Five common traps to check BEFORE a price is given. It never estimates a cost or a timeline. */
+  const LOOKALIKE = /\b(?:like|similar to|same as)\s+(?:the\s+)?[A-Z][\p{L}\p{N}]+|\b[A-Z][\w]+\s+(?:jaisa|jaise|jaisi)\b|[\p{L}\p{M}]+\s+(?:जैसा|जैसी|जैसे)(?![\p{L}\p{M}])/u;
+  function snippet(state, c) {
+    const src = state.sources[c.source];
+    if (typeof src !== 'string' || typeof c.start !== 'number') return flat(c.quote, 120);
+    let a = c.start, b = c.end;
+    while (a > 0 && !/[.!?\n।]/.test(src[a - 1])) a--;
+    while (b < src.length && !/[.!?\n।]/.test(src[b])) b++;
+    return flat(src.slice(a, b), 120);
+  }
+  function quoteRisk(state) {
+    const live = state.claims.filter((c) => !c.dropped), traps = [];
+    const settled = (k) => live.some((c) => c.key === k && c.label === 'Confirmed' && !c.conflict);
+    if (!settled('m:revisions')) traps.push({ id: 'revisions', title: 'No limit on rounds of changes', detail: 'Nothing says how many rounds of changes are included, so changes could go on without end.', ask: 'How many rounds of changes should be included?' });
+    if (!settled('m:hosting')) traps.push({ id: 'hosting', title: 'Nobody owns hosting and the domain', detail: 'It is not settled who arranges and pays for hosting and the domain.', ask: 'Do you already have a domain and hosting, and who will pay for them?' });
+    const bud = live.filter((c) => c.category === 'Budget' && c.label !== 'Missing');
+    if (!bud.length) traps.push({ id: 'budget', title: 'No budget stated', detail: 'The client has not said how much they can spend, so any price you give is a guess.', ask: 'What is the firm budget?' });
+    else if (bud.some((c) => c.conflict)) traps.push({ id: 'budget', title: 'Two different budgets', detail: 'The client gave budgets that disagree. Resolve the conflict at the top of the review first.', ask: 'Which budget is correct?' });
+    else if (!bud.some((c) => c.label === 'Confirmed')) traps.push({ id: 'budget', title: 'Budget is a ceiling or a range, not a firm figure', detail: 'The client wrote "' + snippet(state, bud[0]) + '". A ceiling or a range is not an agreed amount.', ask: 'What is the firm budget?' });
+    if (!live.some((c) => c.key === 'date' && c.label === 'Confirmed' && !c.conflict)) {
+      const loose = live.find((c) => c.key === 'looseDate' || (c.category === 'Vague wording' && c.topic === 'deadline'));
+      traps.push({ id: 'deadline', title: loose ? 'Deadline is not a calendar date' : 'No deadline date', detail: loose ? 'The client wrote "' + snippet(state, loose) + '", which is not a calendar date.' : 'No calendar date is given for delivery.', ask: 'What exact calendar date must this be live?' });
+    }
+    const hasLink = live.some((c) => /^ref:/.test(c.key));
+    const vague = live.find((c) => (c.category === 'Reference' && c.label === 'Unclear') || (c.category === 'Vague wording' && c.topic === 'vision'));
+    const like = hasLink ? null : state.sources.map((t) => LOOKALIKE.exec(t)).find(Boolean);
+    if (vague || like) traps.push({ id: 'reference', title: 'Reference or vision is not spelled out', detail: 'The client wrote "' + (vague ? snippet(state, vague) : flat(like[0], 80)) + '" without saying exactly what to copy or build.', ask: 'Which parts of it do you want, and can you share a link?' });
+    const n = traps.length;
+    return { ready: !n, count: n, traps, headline: n ? 'Wait before quoting: ' + n + ' budget trap' + (n === 1 ? '' : 's') : 'Ready to quote: none of the 5 traps checked is open' };
+  }
+
+  /* What the one-page client print shows, as plain data (the page turns it into DOM nodes with textContent). */
+  function printSections(state) {
+    const live = state.claims.filter((c) => !c.dropped && c.category !== 'Vague wording');
+    const seen = new Set(), line = (c) => ({ field: c.field, value: c.excluded ? c.value.replace(/^Not wanted:\s*/i, '') : c.value, quote: c.origin === 'user' ? '' : flat(c.quote, 200), byUser: c.origin === 'user' });
+    const uniq = (arr) => arr.filter((x) => { const k = x.field + '|' + x.value; if (seen.has(k)) return false; seen.add(k); return true; });
+    const confirmed = uniq(live.filter((c) => c.label === 'Confirmed' && !c.excluded && !c.conflict).map(line));
+    const out = uniq(live.filter((c) => c.label === 'Confirmed' && c.excluded).map(line));
+    const open = [...new Set(state.claims.filter((c) => !c.dropped && (c.label !== 'Confirmed' || c.conflict)).map((c) => (c.conflict ? 'Conflict, not resolved: ' : '') + c.field + (c.question ? ' - ' + flat(c.question, 140) : '')))];
+    return { confirmed, excluded: out, open };
+  }
+
   /* Client Answer Link v2: the questions (and, if the sender chooses, a short summary of the draft brief) travel inside the link text;
      nothing is stored or sent anywhere. The answers and the client's approval come back as plain numbered text. */
   const SHARE_MAX = 20, SHARE_Q = 400, SHARE_A = 500, SHARE_B = 14, SHARE_BL = 140, NAME_MAX = 60, NOTE_MAX = 500;
@@ -819,6 +916,6 @@
   function isVague(t) {
     return Object.keys(VAGUE).some((p) => all(re(p), t).length > 0) || Object.keys(VAGUE_HI).some((p) => all(ure(p), t).length > 0);
   }
-  const api = { polarityAt, isVague, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { polarityAt, isVague, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

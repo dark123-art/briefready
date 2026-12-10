@@ -45,3 +45,21 @@ a.btn[aria-disabled=true],button:disabled{opacity:.5;cursor:not-allowed}
 .sendrow>*{flex:1 1 140px}
 .sc-added .fine.impact,.sc-changed .fine.impact,.sc-removed .fine.impact{color:var(--ink)}
 @media(max-width:480px){.client{padding-left:0;padding-right:0}.sendrow>*{flex:1 1 100%}}
+
+/* Phase 3: tappable answer pills, change approval, risk banner, print view */
+.pills{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+button.choice{width:100%;text-align:left;background:#fff;font:inherit;color:inherit;justify-content:flex-start}
+.choice[aria-pressed=true]{border-color:#1f4e8c;background:#e8f0fb;font-weight:600}
+.impactline{font-weight:600;margin:8px 0}
+.risk{margin:8px 0}.risk-wait{border-left:6px solid #b45309;background:#fff7ed}.risk-ready{border-left:6px solid #15803d;background:#f0fdf4}
+.risk ul{margin:6px 0;padding-left:20px}.risk li{margin:6px 0}
+#printview{display:none}
+@media print{
+  @page{margin:12mm}
+  body>*:not(#printview){display:none!important}
+  #printview{display:block!important;color:#000;background:#fff;font-size:10.5pt;line-height:1.35}
+  #printview h1{font-size:16pt;margin:0 0 4pt}#printview h2{font-size:11.5pt;margin:9pt 0 3pt;border-bottom:1px solid #000}
+  #printview ul{margin:2pt 0;padding-left:15pt}#printview li{margin:2pt 0;break-inside:avoid}
+  #printview .q{font-size:9pt;color:#333}#printview .seal{border:1.5px solid #000;padding:6pt;margin-top:8pt;break-inside:avoid}
+  #printview .fine{font-size:8.5pt;color:#333}
+}

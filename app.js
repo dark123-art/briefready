@@ -55,12 +55,22 @@
     return box;
   }
 
+  /* Safe to Quote? Five traps that cost money when a price is given too early. No amount or time is ever suggested. */
+  function renderRisk() {
+    const r = B.quoteRisk(state), box = $('quoterisk');
+    box.className = 'point risk ' + (r.ready ? 'risk-ready' : 'risk-wait');
+    const kids = [el('p', {}, el('strong', { textContent: r.headline }))];
+    if (r.traps.length) kids.push(el('ul', {}, ...r.traps.map((t) => el('li', {}, el('strong', { textContent: t.title + '. ' }), t.detail, el('br'), el('span', { className: 'fine', textContent: 'Ask: ' + t.ask })))));
+    kids.push(el('p', { className: 'fine', textContent: 'This checks five common traps only (change rounds, hosting, budget, deadline, references). It does not price the work.' }));
+    box.replaceChildren(...kids);
+  }
   function render() {
     $('results').hidden = !state;
     if (!state) return;
     renderSources();
     const live = state.claims.filter((c) => !c.dropped);
     const order = { Unclear: 1, Missing: 2, Confirmed: 0 };
+    renderRisk();
     $('counts').textContent = ['Confirmed', 'Unclear', 'Missing'].map((l) => live.filter((c) => c.label === l).length + ' ' + l.toLowerCase()).join(' · ');
     $('points').replaceChildren(...live.slice().sort((a, b) => (b.conflict ? 1 : 0) - (a.conflict ? 1 : 0) || order[a.label] - order[b.label] || a.priority - b.priority).map(card));
     for (const id of Object.keys(builders)) if (!edited[id]) $(id).value = builders[id]();
@@ -104,7 +114,12 @@
     reset(); $('linkbox').hidden = true; $('linkbox').value = ''; state = B.analyze(t); render(); say('Review ready.'); persist();
     $('results').scrollIntoView({ behavior: 'smooth' });
   };
-  $('example').onclick = () => { $('request').value = "We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP."; $('go').click(); };
+  const loadExample = (t) => { $('request').value = t; $('go').click(); };
+  $('example').onclick = () => loadExample("We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP.");
+  const HINGLISH = 'Humein apni dukaan ke liye ek simple website chahiye jisme online order form ho. Photos aur logo hum denge. Blog nahi chahiye. Budget 35 hazaar tak hai. Diwali se pehle chahiye. Teen baar changes free rahenge. Hosting aur domain tum sambhal lena. Approval humare manager Rao ji denge.';
+  const HINDI = 'हमें अपने कोचिंग सेंटर के लिए एक आकर्षक वेबसाइट चाहिए जिसमें संपर्क फॉर्म हो। सामग्री हम लोग देंगे। गैलरी नहीं चाहिए। बजट 25 हज़ार रुपये है। 20 जनवरी 2027 तक चाहिए। तीन बार बदलाव मुफ़्त। होस्टिंग और डोमेन आप संभाल लेना। अप्रूवल हमारे डायरेक्टर वर्मा जी देंगे।';
+  $('exhi').onclick = () => loadExample(HINGLISH);
+  $('exhn').onclick = () => loadExample(HINDI);
   $('clear').onclick = () => { state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval', 'later']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
   $('save').onchange = () => { persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
   $('apply').onclick = () => {
@@ -167,28 +182,71 @@
   }
   /* Scope Change Guard */
   const SC = { added: '+ Added', changed: '~ Changed', removed: '− Removed from scope', open: '? Not settled', same: '✓ Already in the brief' };
-  let scopeText = '';
+  let scopeText = '', scopeItems = [];
   const clearScope = () => { $('scopeout').replaceChildren(); $('scopescore').textContent = ''; $('notewrap').hidden = true; $('note').value = ''; };
   $('compare').onclick = () => {
     const t = $('later').value.trim(); clearScope();
     if (!t) { $('scopescore').textContent = 'Paste the client\'s later message first.'; return; }
-    const items = B.compare(state, t); scopeText = t;
+    const items = B.compare(state, t); scopeText = t; scopeItems = items; $('chglinkbox').hidden = true;
     const n = items.filter((i) => i.type !== 'same').length;
     $('scopescore').textContent = items.length ? n + ' point(s) differ from or add to the brief, ' + (items.length - n) + ' already there.' : 'No change found. Read the message yourself before you rely on that.';
     $('scopeout').replaceChildren(...items.map((i) => el('article', { className: 'point sc-' + i.type }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SC[i.type] }), el('strong', { textContent: i.field })),
       el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: 'Client wrote: "' + i.quote + '"' }), ...(i.cost ? [el('p', { className: 'fine impact', textContent: 'Cost: ' + i.cost })] : []), ...(i.time ? [el('p', { className: 'fine impact', textContent: 'Timeline: ' + i.time })] : []))));
     $('note').value = B.changeNote(items); $('notewrap').hidden = false; $('adopt').hidden = !items.some((i) => i.type !== 'same');
   };
+  $('chglink').onclick = async () => {
+    if (!B.changeSummary(scopeItems).length) { $('scopescore').textContent = 'There is no added, changed or removed item to send.'; return; }
+    const url = new URL('client.html', location.href);
+    url.hash = B.changeFragment(scopeItems, { cost: $('chgcost').value, time: $('chgtime').value });
+    const box = $('chglinkbox'); box.value = url.href; box.hidden = false;
+    const msg = ($('chgcost').value.trim() || $('chgtime').value.trim() ? '' : ' It has no cost or timeline yet: the client will be told to ask.');
+    try { await navigator.clipboard.writeText(box.value); $('scopescore').textContent = 'Change approval link copied. Send it to the client.' + msg; }
+    catch (e) { box.select(); $('scopescore').textContent = (document.execCommand('copy') ? 'Change approval link copied. Send it to the client.' : 'Press Ctrl+C to copy the selected link.') + msg; }
+  };
   $('adopt').onclick = () => {
     const n = B.applyReply(state, scopeText); $('later').value = ''; edited.message = false; update();
     say('Added to the brief: ' + n + ' new point(s). Check for conflicts at the top of the review.'); $('h-rev').scrollIntoView({ behavior: 'smooth' });
   };
+  $('sample3').onclick = () => { if (!state) loadExample(HINGLISH); $('later').value = 'Gallery bhi chahiye aur ek WhatsApp button daal dena. Blog bhi chahiye. Budget ab 45 hazaar kar do. Paanch baar changes free rahenge. Ab 8 pages rakhna.'; $('compare').click(); };
   $('sample2').onclick = () => { $('later').value = 'Also add a blog. We do not need the order form any more. Make it 8 pages. Maybe a photo gallery later. Please use a modern website.'; $('compare').click(); };
   $('later').oninput = clearScope;
   $('audit').onclick = runAudit;
   $('other').oninput = clearAudit;
   $('sample').onclick = () => { $('other').value = 'Bakery website with order form\nIncludes a blog for weekly recipes\nOnline payment through Razorpay\n5 pages\nDelivery within 2 weeks\nBudget: ₹40,000\nClient will send photos'; runAudit(); };
   $('report').onclick = async () => { try { await navigator.clipboard.writeText(reportText); say('Report copied.'); $('report').textContent = 'Copied ✓'; } catch (e) { $('other').value = reportText; $('other').select(); } setTimeout(() => { $('report').textContent = 'Copy report'; }, 1500); };
+
+  /* Print / Save Client PDF: a one-page view built from DOM nodes with textContent only, shown by the print stylesheet. */
+  function buildPrint() {
+    const P = B.printSections(state), pv = $('printview');
+    const list = (rows, f) => el('ul', {}, ...rows.map(f));
+    const none = (t) => el('p', { className: 'fine', textContent: t });
+    const same = (r) => r.value.toLowerCase() === r.field.toLowerCase();
+    const row = (r, mark) => el('li', {}, ...(same(r) ? [el('strong', { textContent: mark + r.value })] : [el('strong', { textContent: mark + r.field + ': ' }), r.value]), ...(r.quote ? [el('div', { className: 'q', textContent: 'Client wrote: "' + r.quote + '"' })] : r.byUser ? [el('div', { className: 'q', textContent: 'Added by the freelancer' })] : []));
+    const kids = [
+      el('h1', { textContent: 'Project brief' }),
+      el('p', { className: 'fine', textContent: 'Prepared with BriefReady. Every confirmed point below shows the client\'s own words.' }),
+      el('h2', { textContent: 'Confirmed scope and deliverables' }), P.confirmed.length ? list(P.confirmed, (r) => row(r, '')) : none('Nothing is confirmed yet.'),
+      el('h2', { textContent: 'Explicitly out of scope' }), P.excluded.length ? list(P.excluded, (r) => row(r, 'Not included: ')) : none('Nothing was ruled out.'),
+      el('h2', { textContent: 'Open items and assumptions' }), P.open.length ? list(P.open, (t) => el('li', { textContent: t })) : none('Nothing is open.'),
+      el('h2', { textContent: 'Approval' })
+    ];
+    const L = state.lastSeal;
+    if (L && L.id) {
+      const match = L.text ? S.drift(L.text, $('brief').value) : [];
+      kids.push(el('div', { className: 'seal' },
+        el('p', {}, el('strong', { textContent: 'SEAL ' + L.id })),
+        el('p', { textContent: L.quote ? 'Approval sentence: "' + L.quote + '"' : 'Approval sentence: see the sealed brief.' }),
+        el('p', { textContent: 'Sealed on ' + (L.date || 'an unrecorded date') + ' (date from the sender\'s computer clock, not proven).' }),
+        ...(match.length ? [el('p', { textContent: 'Note: the brief was changed after this seal. Seal again after the client approves the change.' })] : []),
+        el('p', { className: 'fine', textContent: 'The seal number shows the sealed text has not changed since it was sealed. It does not prove who approved it.' })));
+    } else kids.push(none('Not sealed yet. No approval has been recorded.'));
+    pv.replaceChildren(...kids);
+  }
+  $('printbtn').onclick = () => {
+    if (!state) { $('sealstatus').textContent = 'Review a request first.'; return; }
+    buildPrint();
+    window.print();
+  };
 
   /* Approval Seal */
   const SEAL_LABELS = { intact: '✓ Seal intact', altered: '✗ Altered after sealing', different: '! Not the seal you entered', malformed: '○ Not a readable seal' };
@@ -216,10 +274,10 @@
     const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
     const res = S.build({ brief: $('brief').value, approval: $('sealmsg').value, open, date, supersedes: state.lastSeal ? state.lastSeal.id : '' });
     if (!res.ok) { $('sealstatus').textContent = res.reason; return; }
-    state.lastSeal = { id: res.id, text: res.text };
+    state.lastSeal = { id: res.id, text: res.text, quote: res.quote, date };
     $('sealout').value = res.text;
     $('sealwrap').hidden = false;
-    $('sealstatus').textContent = 'Sealed: ' + res.id + '. Send this text (or the seal number) so any later change can be spotted.';
+    $('sealstatus').textContent = 'Sealed: ' + res.id + (/Replaces seal:/.test(res.text) ? ' (replaces the earlier seal)' : '') + '. Send this text (or the seal number) so any later change can be spotted.';
     showDrift();
     persist();
   };

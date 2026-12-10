@@ -1,6 +1,7 @@
 /* Optional browser check (needs Playwright + Chromium; not part of `node --test`). Usage: node tests/render-check.js [screenshotDir]
-   Opens client.html (with a questions + draft-summary link) and index.html at 375 px and 1280 px, uses the new features, and fails on
-   console errors, horizontal overflow, or any request that is not file://, data: or about:. */
+   At 375x812 and 1280x800 it opens client.html (questions with tappable (a)/(b)/(c) pills, a draft summary and a #chg= scope change) and
+   index.html (risk banner, demo buttons, change approval link, print view, chained seal). It fails on console errors, horizontal overflow,
+   tap targets under 44px, or any request that is not file://, data: or about:. */
 'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
@@ -9,54 +10,130 @@ const E = require('../engine.js');
 const root = path.join(__dirname, '..');
 const shots = process.argv[2];
 if (shots) fs.mkdirSync(shots, { recursive: true });
+const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '');
 
 (async () => {
   const browser = await chromium.launch();
-  const problems = [], external = [];
-  const st = E.analyze('We need a website for a florist with a shop and a blog. No gallery please. Budget is Rs 30,000.');
-  const qs = E.questions(st).slice(0, 4).map((c) => c.question);
-  const link = 'file://' + path.join(root, 'client.html') + '#' + E.shareFragment(qs, E.briefDigest(st));
-  const report = [];
+  const problems = [], external = [], report = [];
+  const st = E.analyze('We need a modern website for a florist with a shop and a blog. No gallery please. Budget is Rs 30,000.');
+  const all = E.questions(E.analyze('We want a modern, fast and simple website for a florist. Clear vision. Budget Rs 30,000.')).map((c) => c.question);
+  const qs = [...all.filter((q) => E.parseChoices(q).length).slice(0, 3), ...all.filter((q) => !E.parseChoices(q).length).slice(0, 2)];
+  const base = E.analyze('We need a website for a clinic with a booking form and a blog. 5 pages. Budget is Rs 40,000.');
+  const items = E.compare(base, 'Blog hata do. Gallery bhi add karo. Ab 8 pages chahiye.');
+  const clientLink = url('client.html', E.shareFragment(qs, E.briefDigest(st)) + '&' + E.changeFragment(items, { cost: '+Rs 12,000', time: '+5 days' }));
+  const chgOnly = url('client.html', E.changeFragment(items, {}));
+
   for (const [name, vp] of [['375px', { width: 375, height: 812 }], ['desktop', { width: 1280, height: 800 }]]) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+    await ctx.addInitScript(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     const page = await ctx.newPage();
+    const ok = (cond, msg) => { if (!cond) problems.push(name + ': ' + msg); };
     page.on('console', (m) => { if (m.type() === 'error') problems.push(name + ' console: ' + m.text()); });
     page.on('pageerror', (e) => problems.push(name + ' pageerror: ' + e.message));
     page.on('request', (r) => { if (!/^(file|data|about|blob):/.test(r.url())) external.push(name + ' ' + r.url()); });
-    const overflow = async (label) => { const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); report.push(name + ' ' + label + ': horizontal overflow ' + o + 'px'); if (o > 0) problems.push(name + ' ' + label + ' overflows by ' + o + 'px'); };
+    const overflow = async (label) => { const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); report.push(name + ' ' + label + ': horizontal overflow ' + o + 'px'); ok(o <= 0, label + ' overflows by ' + o + 'px'); };
+    const taps = async (label) => {
+      const small = await page.evaluate(() => [...document.querySelectorAll('.client button, .client a.btn, .client .choice')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.id || e.textContent.slice(0, 20)));
+      report.push(name + ' ' + label + ': ' + small.length + ' tap targets under 44px'); ok(!small.length, label + ' small tap targets: ' + small.join(', '));
+    };
 
-    await page.goto(link);
-    await overflow('client form');
-    const n = await page.locator('#list textarea').count();
-    await page.locator('#a0').fill('Home, Shop, Contact');
-    await page.locator('input[name="decision"][value="yes"]').check();
-    await page.locator('#apname').fill('Anita Rao');
-    const out = await page.locator('#out').inputValue();
-    report.push(name + ' client: ' + n + ' questions, ' + (await page.locator('#brieflist li').count()) + ' summary lines, progress "' + (await page.locator('#progress').textContent()) + '"');
-    if (!/APPROVAL: I approve this draft brief\./.test(out) || !/^1\. Home, Shop, Contact/.test(out)) problems.push(name + ' client reply text wrong: ' + out);
-    const small = await page.evaluate(() => [...document.querySelectorAll('.client button, .client a.btn, .client .choice')].filter((e) => e.getBoundingClientRect().height < 43.5).length);
-    report.push(name + ' client: ' + small + ' tap targets under 44px'); if (small) problems.push(name + ' has ' + small + ' small tap targets');
+    /* ---- client.html: pills + draft summary + #chg= ---- */
+    await page.goto(clientLink);
+    await overflow('client form'); await taps('client form');
+    const pillCount = await page.locator('#list .pills button.choice').count();
+    report.push(name + ' client: ' + pillCount + ' answer pills over ' + (await page.locator('#list textarea').count()) + ' questions');
+    ok(pillCount >= 3, 'expected (a)/(b)/(c) pills, found ' + pillCount);
+    const first = page.locator('#list .pills button.choice').first();
+    const label = (await first.textContent()).replace(/^\([a-z]\)\s*/, '');
+    ok((await first.getAttribute('aria-pressed')) === 'false', 'pill starts unpressed');
+    await first.click();
+    const askBox = first.locator('xpath=ancestor::div[contains(@class,"ask")]').locator('textarea');
+    ok((await first.getAttribute('aria-pressed')) === 'true', 'pill is pressed after a tap');
+    ok((await askBox.inputValue()) === label, 'tap fills the box with the option words');
+    await askBox.fill(label + ' and more'); ok((await first.getAttribute('aria-pressed')) === 'false', 'typing releases the pill');
+    await first.click(); await first.click(); ok((await askBox.inputValue()) === '', 'a second tap clears the answer');
+    await first.click();
+    const chgItems = await page.locator('#chglist li').count();
+    const impact = await page.locator('#chgimpact').textContent();
+    report.push(name + ' client: change card ' + (await page.locator('#chgcard').isVisible()) + ', ' + chgItems + ' items, impact "' + impact + '"');
+    ok(chgItems === 3 && /\+Rs 12,000/.test(impact) && /\+5 days/.test(impact), 'change card content');
+    await page.locator('#chgyes').click();
+    let out = await page.locator('#out').inputValue();
+    ok(/CHANGE APPROVAL: Approved\./.test(out) && /Agreed cost: \+Rs 12,000\./.test(out) && out.includes(label), 'approved reply text: ' + out);
+    ok((await page.locator('#chgyes').getAttribute('aria-pressed')) === 'true' && (await page.locator('#chgno').getAttribute('aria-pressed')) === 'false', 'approve pill state');
+    await page.locator('#chgno').click();
+    out = await page.locator('#out').inputValue();
+    ok(/CHANGE APPROVAL: Not approved\./.test(out) && !/Approved\.\n/.test(out), 'keep-original reply text: ' + out);
+    await taps('client form after taps');
     if (shots) await page.screenshot({ path: path.join(shots, 'client-' + name + '.png'), fullPage: true });
-    await page.goto('about:blank'); /* a hash-only change would not reload the page */
-    await page.goto('file://' + path.join(root, 'client.html') + '#' + E.shareFragment(qs));
-    report.push(name + ' client without summary: brief card hidden=' + (await page.locator('#briefcard').isHidden()));
-    await page.goto('file://' + path.join(root, 'client.html'));
-    report.push(name + ' client with no link: empty message visible=' + (await page.locator('#empty').isVisible()));
+    await page.goto('about:blank'); await page.goto(chgOnly);
+    ok(await page.locator('#qcard').isHidden() && await page.locator('#approvecard').isHidden() && await page.locator('#chgcard').isVisible(), 'a change-only link shows just the change card');
+    ok(/has not written a cost or timeline/.test(await page.locator('#chgimpact').textContent()), 'missing cost warns the client');
+    await overflow('client change-only'); await taps('client change-only');
+    await page.goto('about:blank'); await page.goto(url('client.html', 'chg=%7Bbroken'));
+    ok(await page.locator('#empty').isVisible(), 'a damaged chg link shows the empty message');
 
-    await page.goto('file://' + path.join(root, 'index.html'));
+    /* ---- index.html ---- */
+    await page.goto(url('index.html'));
+    await page.locator('#exhi').click();
+    const riskHi = await page.locator('#quoterisk').textContent();
+    report.push(name + ' index: Hinglish demo risk -> ' + riskHi.slice(0, 60));
+    ok(/Wait before quoting: 2 budget traps/.test(riskHi) && /ceiling or a range/.test(riskHi) && /Diwali se pehle/.test(riskHi), 'risk banner for the Hinglish demo');
+    await page.locator('#exhn').click();
+    ok(/Ready to quote/.test(await page.locator('#quoterisk').textContent()), 'Hindi demo is ready to quote');
+    await page.locator('#exhi').click(); await overflow('index');
     await page.locator('#example').click();
-    await overflow('index');
-    await page.locator('#sample2').click();
+    ok(/Wait before quoting/.test(await page.locator('#quoterisk').textContent()), 'english example has traps');
+    await page.locator('#exhi').click();
+
+    await page.locator('#sample3').click();
     const cards = await page.locator('#scopeout .point').count();
-    const impact = await page.locator('#scopeout .impact').count();
-    const note = await page.locator('#note').inputValue();
-    report.push(name + ' scope guard: ' + cards + ' cards, ' + impact + ' cost/timeline prompts, note has Cost lines: ' + /^ {4}Cost: /m.test(note));
-    if (!cards || !impact || !/^ {4}Timeline: /m.test(note)) problems.push(name + ' scope guard shows no cost/timeline prompts');
-    await page.locator('#later').fill('ब्लॉग हटा दो। गैलरी भी चाहिए। Budget 50 hazaar kar do।'); await page.locator('#compare').click();
-    report.push(name + ' scope guard (Hindi/Hinglish): ' + (await page.locator('#scopeout .point').count()) + ' cards');
-    await page.locator('#withbrief').check(); await page.locator('#clientlink').click();
-    const href = await page.locator('#linkbox').inputValue();
-    report.push(name + ' client link built, has summary: ' + /[#&]b=/.test(href));
+    report.push(name + ' index: Hinglish scope change -> ' + cards + ' cards');
+    ok(cards >= 4, 'Hinglish scope change cards');
+    await page.locator('#chgcost').fill('+Rs 9,000'); await page.locator('#chgtime').fill('+4 days');
+    await page.locator('#chglink').click();
+    const link = await page.locator('#chglinkbox').inputValue();
+    ok(/client\.html#chg=/.test(link), 'change link built'); ok(/%2B4%20days|\+4/.test(decodeURIComponent(link)), 'timeline in link');
+    const lp = await ctx.newPage(); lp.on('request', (r) => { if (!/^(file|data|about|blob):/.test(r.url())) external.push(name + ' ' + r.url()); });
+    lp.on('console', (m) => { if (m.type() === 'error') problems.push(name + ' linked page console: ' + m.text()); });
+    await lp.goto(link); await lp.locator('#chgyes').click();
+    const approval = await lp.locator('#out').inputValue(); await lp.close();
+    ok(/CHANGE APPROVAL: Approved\./.test(approval) && /Agreed cost: \+Rs 9,000\./.test(approval), 'approval from the generated link');
+
+    /* first seal, then chained seal after the approved change */
+    await page.locator('#sealsample').click(); await page.locator('#seal').click();
+    if (await page.locator('#sealopen').isVisible()) { await page.locator('#sealack').check(); await page.locator('#seal').click(); }
+    const seal1 = (await page.locator('#sealstatus').textContent());
+    const id1 = (/BR-[A-F0-9-]+/.exec(seal1) || [''])[0];
+    ok(!!id1, 'first seal made: ' + seal1);
+    await page.locator('#adopt').click();
+    await page.locator('#sealmsg').fill(approval);
+    await page.locator('#seal').click();
+    if (await page.locator('#sealopen').isVisible() && !(await page.locator('#sealack').isChecked())) { await page.locator('#sealack').check(); await page.locator('#seal').click(); }
+    const sealed2 = await page.locator('#sealout').inputValue();
+    report.push(name + ' index: chained seal ' + (/\nSEAL (BR-[A-F0-9-]+)/.exec(sealed2) || [])[1] + ' replaces ' + (/Replaces seal: (BR-[A-F0-9-]+)/.exec(sealed2) || [])[1] + ' (first seal ' + id1 + ')');
+    ok((/\nSEAL (BR-[A-F0-9-]+)/.exec(sealed2) || [])[1] !== id1, 'the new seal must have a different number');
+    ok(sealed2.includes('Replaces seal: ' + id1), 'second seal must replace ' + id1);
+    ok(sealed2.includes('"CHANGE APPROVAL: Approved."'), 'approval sentence stored in the seal');
+    await page.locator('#sealmsg').fill(await (async () => { const c = await ctx.newPage(); await c.goto(link); await c.locator('#chgno').click(); const t = await c.locator('#out').inputValue(); await c.close(); return t; })());
+    await page.locator('#seal').click();
+    ok(/refuses or cancels approval/.test(await page.locator('#sealstatus').textContent()), 'the keep-original reply must be refused by the Seal');
+
+    /* print view */
+    await page.locator('#printbtn').click();
+    ok((await page.evaluate(() => window.__printed)) === 1, 'window.print was called once');
+    const pv = await page.locator('#printview').textContent();
+    ok(/Confirmed scope and deliverables/.test(pv) && /Explicitly out of scope/.test(pv) && /Open items and assumptions/.test(pv) && /SEAL BR-/.test(pv) && /does not prove who approved it/.test(pv), 'print view sections');
+    ok(/Client wrote: "/.test(pv), 'print view carries client quotes');
+    ok(await page.locator('#printview').isHidden(), 'print view is hidden on screen');
+    await page.emulateMedia({ media: 'print' });
+    ok(await page.locator('#printview').isVisible() && await page.locator('main').isHidden() && await page.locator('#benchrun').isHidden() && await page.locator('#airun').isHidden(), 'in print only the print view shows (workbench, benchmark and AI are hidden)');
+    const pdf = await page.pdf({ format: 'A4', printBackground: true });
+    const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+    report.push(name + ' index: print view -> ' + pages + ' A4 page(s)'); ok(pages === 1, 'print view should fit one A4 page, got ' + pages);
+    if (shots) await page.screenshot({ path: path.join(shots, 'print-' + name + '.png'), fullPage: true });
+    await page.emulateMedia({ media: 'screen' });
+    await overflow('index after flow');
     if (shots) await page.screenshot({ path: path.join(shots, 'index-' + name + '.png'), fullPage: true });
     await ctx.close();
   }

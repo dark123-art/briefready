@@ -31,6 +31,18 @@
       <p class="fine">This is what your freelancer understood so far. Read it before you approve.</p>
       <ul id="brieflist" class="brieflist"></ul>
     </section>
+    <section class="card" id="chgcard" aria-labelledby="h-chg" hidden>
+      <h2 id="h-chg">Scope change to approve</h2>
+      <p class="fine">Your freelancer says your latest message changes the agreed brief. Check each item, and the cost and time, before you decide.</p>
+      <ul id="chglist" class="brieflist"></ul>
+      <p id="chgimpact" class="impactline"></p>
+      <div class="pills" role="group" aria-label="Your decision on the scope changes">
+        <button type="button" class="choice" id="chgyes" aria-pressed="false">Approve these scope changes</button>
+        <button type="button" class="choice" id="chgno" aria-pressed="false">Keep original brief (do not add changes)</button>
+      </div>
+      <label for="chgname">Your name</label>
+      <input id="chgname" maxlength="60" autocomplete="name" enterkeyhint="done">
+    </section>
     <section class="card" id="approvecard" aria-labelledby="h-ap">
       <h2 id="h-ap">Your decision on the draft <span class="fine">(optional)</span></h2>
       <p class="fine">Only choose this if you have read the draft brief your freelancer sent you. You can skip it and just answer the questions.</p>
