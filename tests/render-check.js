@@ -225,6 +225,25 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     await overflow('index after flow');
     if (shots) await page.screenshot({ path: path.join(shots, 'index-' + name + '.png'), fullPage: true });
 
+    /* Portable case file: export from step 8 (no Groq key inside), import into a cleared page, a bad file leaves the work alone */
+    await page.goto(url('index.html'));
+    await page.locator('#request').fill('We need a site for a ceramics class. 4 pages. Budget is Rs 18,000.');
+    await page.locator('#go').click();
+    await page.evaluate(() => { document.getElementById('aikey').value = 'gsk_' + 'Zx91'.repeat(10); });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#exportcase').click()]);
+    ok(dl.suggestedFilename() === 'briefready-case.json', 'download is named briefready-case.json: ' + dl.suggestedFilename());
+    const caseJson = fs.readFileSync(await dl.path(), 'utf8');
+    ok(JSON.parse(caseJson).version === 1 && !/gsk_/.test(caseJson), 'case file has a version and no Groq key');
+    await page.locator('#clear').click();
+    await page.locator('#importfile').setInputFiles({ name: 'case.json', mimeType: 'application/json', buffer: Buffer.from(caseJson) });
+    await page.waitForFunction(() => /^Case file opened/.test(document.getElementById('status').textContent));
+    ok(/ceramics class/.test(await page.locator('#request').inputValue()) && await page.locator('#results').isVisible(), 'import restores the review');
+    await page.locator('#importfile').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":1}') });
+    await page.waitForFunction(() => /could not be opened/.test(document.getElementById('status').textContent));
+    ok(/ceramics class/.test(await page.locator('#request').inputValue()) && await page.locator('#results').isVisible(), 'a bad file leaves the review alone');
+    await overflow('index after case import');
+    report.push(name + ' index: case file export and import checked');
+
     /* Saved copy on this device: a good one comes back, a damaged one is cleared without an error */
     await page.locator('#request').fill('We need a website for a florist. Budget is Rs 30,000.');
     await page.locator('#go').click(); await page.locator('#save').check();

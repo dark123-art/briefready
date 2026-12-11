@@ -601,4 +601,58 @@
       showDrift();
     } catch (e) { startFresh('The copy saved on this device could not be opened, so it was cleared. Paste a request to start again.'); }
   })();
+
+  /* Portable case file: Step 8 exports the review as JSON, Step 1 imports one. Both go through restorable(), the same check as the saved
+     copy on this device. Nothing is uploaded: the file is made and read in this page only. The Groq key in #aikey is never part of it. */
+  const CASE_VERSION = 1, CASE_MAX_BYTES = 2000000, CASE_FILE = 'briefready-case.json';
+  const BAD_CASE = 'That file could not be opened. It is not a BriefReady case file, or it is damaged or from a newer version. Your current work was not changed.';
+  const caseTexts = () => ({ brief: $('brief').value, checklist: $('checklist').value, message: $('message').value });
+  function portable(c) {
+    if (!isObj(c) || c.version !== CASE_VERSION || !restorable(c)) return false;
+    const st = c.state;
+    if (st.claims.length > 5000 || st.sources.length > 200) return false;
+    if (st.history !== undefined && !(Array.isArray(st.history) && st.history.length <= 2000 && st.history.every((h) => isObj(h) && typeof h.kind === 'string'))) return false;
+    if (st.sent !== undefined && st.sent !== null && !Array.isArray(st.sent)) return false;
+    return true;
+  }
+  $('exportcase').onclick = () => {
+    if (!state) { say('Review a request first, then export the case file.'); return; }
+    let json;
+    try { json = JSON.stringify({ version: CASE_VERSION, exportedAt: new Date().toISOString(), state, edited, text: caseTexts() }, null, 2); }
+    catch (e) { say('The case file could not be made. Nothing was downloaded.'); return; }
+    const key = $('aikey').value.trim();
+    if (key && json.includes(key)) { say('Your Groq key appears inside the case text, so nothing was exported. Remove it from the text first.'); return; }
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = el('a', { href: url, download: CASE_FILE }); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    say('Case file downloaded (' + CASE_FILE + '). It holds the request, the review, hand edits, seals and timeline. It never holds your Groq key.');
+  };
+  $('importcase').onclick = () => $('importfile').click();
+  $('importfile').onchange = async () => {
+    const input = $('importfile'), file = input.files && input.files[0];
+    if (!file) return;
+    let saved = null;
+    try {
+      if (file.size > CASE_MAX_BYTES) throw new Error('too big');
+      saved = JSON.parse(await file.text());
+    } catch (e) { saved = null; }
+    try { input.value = ''; } catch (e) { /* some browsers refuse; harmless */ }
+    if (!portable(saved)) { say(BAD_CASE); return; }
+    const prev = { state, edited: Object.assign({}, edited), demo: demoSession, request: $('request').value, later: $('later').value, reply: $('reply').value, texts: caseTexts(), save: $('save').checked };
+    try {
+      if (tour.on) tourStop('', true);
+      demoSession = false; reset();
+      state = saved.state; for (const k of Object.keys(edited)) edited[k] = saved.edited[k] === true;
+      for (const c of state.claims) c.id = c.id || 'c' + Math.random();
+      $('request').value = state.sources[0]; $('reply').value = ''; $('later').value = '';
+      render(); for (const k in edited) if (edited[k]) $(k).value = saved.text[k];
+      showDrift(); persist();
+      say('Case file opened: ' + state.claims.filter((c) => !c.dropped).length + ' point(s), ' + (state.lastSeal ? 'sealed as ' + state.lastSeal.id : 'not sealed yet') + '.');
+    } catch (e) {
+      reset(); state = prev.state; demoSession = prev.demo; for (const k in edited) edited[k] = prev.edited[k];
+      $('request').value = prev.request; $('later').value = prev.later; $('reply').value = prev.reply; $('save').checked = prev.save;
+      try { render(); for (const k in edited) $(k).value = prev.texts[k]; } catch (e2) { /* keep going: the old state is back in memory */ }
+      say(BAD_CASE);
+    }
+  };
 })();

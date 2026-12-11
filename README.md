@@ -19,7 +19,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 687 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 726 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -31,7 +31,7 @@ node tests/render-check.js ./shots
 
 Start with "Try an example" at the top of the page: a full review appears in about 10 seconds, with no login. If you have only a `.bundle` file, run `git clone briefready.bundle briefready` first.
 
-Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, dispute 38, bench 33, thread_scope 25, clientlink_limit 18, phase6 18, phase4 11, tour 6.
+Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, clientlink_limit 18, phase6 18, phase4 11, tour 6.
 
 `tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
 
@@ -79,6 +79,7 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Decluttered steps 1 and 2 (Round 3 polish): "Start here — no login or account needed." sits above step 1; "Try an example" stays beside Review request and the Hinglish, Hindi and WhatsApp demos sit under "Or load a sample:". In step 2 the Safe to Quote? list, the Dispute Stress-Test rows and the Scope Evolution Timeline are collapsed `<details>` with one-line summaries ("Wait before quoting: N trap(s)" or "Ready to quote"; "Dispute Stress-Test: Protected on X / 6 disputes — click to expand"; "Scope Evolution Timeline (N steps)"), so the Confirmed / Unclear / Missing points start right under them. The timeline moved from its own card to the bottom of step 2. AI Second Read is labelled "experimental, untested against live Groq API"
 - Thread-Aware Speaker Lock for later messages: a WhatsApp / chat follow-up pasted in step 4 (Reply Loop) or step 7 (Scope Change Guard) is read turn by turn with the same roles as step 1 (`Me:`, `You:`, `Freelancer:` default to you; click a name to flip). Anything only in your own lines stays `origin: 'self'`, `Unclear` in step 4, and shows as "Proposed by you in chat, not confirmed by the client" (type open) in step 7, so it never reaches the Change Note's Added / Changed list or the Change Approval Link. Plain messages and numbered replies are read as before (`threadExtract` in `engine.js`, `tests/thread_scope.test.js`)
 - Link Length Check in steps 3 and 7: after Copy client link or Copy change approval link, the link's exact length is measured. Over 1,800 characters (long Hindi/Hinglish hints plus the brief summary, or many change items) a non-blocking warning with the character count appears in the status line, explaining that WhatsApp or SMS may wrap or break it and what to untick; the link is still made and copied. `shareFragment()` now collapses whitespace, drops blank questions with their hint slot, sends repeated summary lines once and omits `h=` when no hint exists. `#q=`, `#b=`, `#h=` and `#chg=` links made earlier parse the same (`linkWarning` in `engine.js`, `tests/clientlink_limit.test.js`)
+- Portable Case File: **Export case file** (Step 8, beside Print / Save Client PDF) downloads `briefready-case.json` with `{ version: 1, exportedAt, state, edited, text }`: the request, claims, replies, hand edits, seal chain and timeline. It is built in the page and handed over as a Blob URL (revoked after the click), with no network request, and it never contains the Groq key from `#aikey` (if the key was pasted into the case text itself, the export is refused). **Import case file** (Step 1, beside Clear all) checks the file with the same `restorable()` test as the saved copy on this device plus a version, size and history check, then restores it and stops a running tour. A damaged, truncated, oversized or newer-version file shows a plain message in the status line and leaves the current work untouched (`app.js`, `tests/portability.test.js`)
 - 60-second Guided Tour (`#tourbtn` in the header): 6 interactive steps replayed live on the WhatsApp demo (Live Evidence Heatmap + Speaker Lock, expanding Safe to Quote? + Dispute Stress-Test, Reply Loop budget conflict, resolving conflict + Approval Seal + Dispute flip to Shielded, Tamper Spotlight on altered text, and Scope Change Guard + one-page Print PDF). Reads live DOM results with `textContent` only, never overwrites `localStorage` (`demoSession`), asks before replacing active work, and can be exited or restarted at any step
 
 ## Technology
@@ -156,7 +157,8 @@ Round 2 (the Round 1 plan, built: Reply Loop, vagueness flags, Invention Detecto
 | | **Phase 4:** Live Evidence Heatmap, WhatsApp Speaker Lock, Seal Tamper Spotlight and seal chain | `engine.js` (`parseThread`, `sourceSpans`), `seal.js` |
 | | **Phase 5:** Adversarial Dispute Stress-Test (6 disputes), Indian spoken-number and fraction budgets, Hinglish/Hindi client hints and the Scope Evolution Timeline | `engine.js` (`disputeSim`, `timeline`, `hintLang`) |
 | | **Round 3 polish (`774399a`):** saved-copy crash fix, "Language not recognised" notice, decluttered steps 1 and 2, this README | `app.js`, `engine.js`, `index.html`, `styles.css`, `tests/round3_polish.test.js` |
-| | **60-second Guided Tour (this commit):** 6-step live interactive tour replaying the WhatsApp demo through heatmap, Safe to Quote?, Dispute Stress-Test, conflict resolution, Approval Seal, Tamper Spotlight and Scope Change Guard + PDF | `index.html`, `styles.css`, `app.js`, `tests/tour.test.js` |
+| | **60-second Guided Tour (`e3ea399`):** 6-step live interactive tour replaying the WhatsApp demo through heatmap, Safe to Quote?, Dispute Stress-Test, conflict resolution, Approval Seal, Tamper Spotlight and Scope Change Guard + PDF | `index.html`, `styles.css`, `app.js`, `tests/tour.test.js` |
+| | **Hardening & portability (`b215985`, `1483b06`, this commit):** thread-aware Speaker Lock in Reply Loop & Scope Change Guard, >1,800-char WhatsApp link-length guard & compact fragment encoding, and offline Portable Case Export/Import (`briefready-case.json`) | `engine.js`, `app.js`, `index.html`, `tests/thread_scope.test.js`, `tests/clientlink_limit.test.js`, `tests/portability.test.js` |
 
 ### Why other languages are declared unsupported instead of guessed
 BriefReady's promise is "no quote, no claim": every Confirmed point must be an exact quote from the client's words, found by rules the team can read and test. For Tamil, Telugu, Arabic, Chinese, Spanish and so on the team has no word lists, no hand-labelled test requests and no native-speaker review, so any point the tool produced would be a guess it could not measure. Translating first would be worse: the quote would then be the translation's words, not the client's, and the Evidence Lock would be checking text the client never wrote. So the tool says "Language not recognised" and leaves the review empty of invented points. The optional AI Second Read is offered as the way to try, but it is experimental and has not been run against the live Groq API; its suggestions still pass through the same quote gate.
@@ -174,7 +176,7 @@ Taken from `git log` on `claude-phase3` (33 commits: 24 under the author name "S
 | 2026-12-09 | `f095d22`, `7a6d498`, `49b758f` | Round 3 Phase 1: Hindi, Hinglish and Devanagari engine; opt-in AI Second Read |
 | 2026-12-10 | `79e8706`, `3a43ced`, `f20149b`, `41222d8`, `516f68e` | 50-case benchmark; Phase 2 fixes, Scope Change Guard v2, Client Answer Link v2; Phase 3; Phase 4 |
 | 2026-12-11 | `ac34e3c` to `5b47fea` | Phase 5: Dispute Stress-Test, spoken-number budgets, hints and Timeline, integration test, README and one wording fix |
-| 2026-12-12 | `774399a` and this commit | Round 3 polish (`774399a`) + 60-second Guided Tour (`tests/tour.test.js`) |
+| 2026-12-12 | `774399a`, `e3ea399`, `b215985`, `1483b06` and this commit | Round 3 polish, 60-second Guided Tour, Thread-Aware Speaker Lock on follow-ups, Link Length Guard, and Portable Case Export/Import |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 

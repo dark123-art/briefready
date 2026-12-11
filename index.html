@@ -29,6 +29,7 @@
       <button id="go" class="primary">Review request</button>
       <button id="example">Try an example</button>
       <button id="clear">Clear all</button>
+      <button id="importcase" type="button">Import case file</button><input type="file" id="importfile" accept=".json,application/json" hidden aria-label="Case file to import">
       <label class="check"><input type="checkbox" id="save"> Save on this device</label>
     </div>
     <div class="row samples" role="group" aria-labelledby="samplelabel">
@@ -190,7 +191,7 @@
         <ul id="sealopenlist" class="readings"></ul>
         <label class="check"><input type="checkbox" id="sealack"> I know these points are still open and want them written into the seal</label>
       </div>
-      <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button><button id="printbtn">Print / Save Client PDF</button></div>
+      <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button><button id="printbtn">Print / Save Client PDF</button><button id="exportcase" type="button">Export case file</button></div>
       <p id="sealstatus" role="status" aria-live="polite" class="fine"></p>
       <p id="sealchain" class="fine" hidden></p>
       <div id="sealwrap" hidden>
