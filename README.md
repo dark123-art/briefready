@@ -10,9 +10,11 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 550 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 568 tests): `node --test tests/*.test.js`
 
-Optional browser check (needs Playwright and Chromium, not part of the test run): `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375x812 and 1280x800, taps the answer pills, answers a `#chg=` scope change, loads the demos, builds the change approval link, seals and re-seals, renders the print view to an A4 PDF to count pages, and fails on console errors, horizontal overflow, tap targets under 44 px or any request that is not a local file.
+Tests per file: engine 112, phase2 97, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, dispute 38, bench 33, phase6 18, phase4 11.
+
+Optional browser check (needs Playwright and Chromium, not part of the test run): `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375x812 and 1280x800, taps the answer pills, answers a `#chg=` scope change, loads the demos, builds the change approval link, seals and re-seals, turns client hints on and opens the hinted link, checks the timeline after an adopted change and a resolved conflict, renders the print view to an A4 PDF to count pages, and fails on console errors, horizontal overflow, tap targets under 44 px or any request that is not a local file.
 
 Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index.html` and click "Run benchmark" at the bottom of the page. Both call the same file, `bench.js`, so they print identical numbers.
 
@@ -49,6 +51,9 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Adversarial Dispute Stress-Test Simulator (`disputeSim` in step 2): tests the reviewed brief against 6 real client disputes (extra edits, hosting fee, budget ceiling, urgent launch, self-proposed items, post-approval changes), shows `Protected on X / 6 disputes` (`Shielded` vs `Exposed` with exact quote jumps), and marks post-approval `Exposed` if the brief drifted from the seal
 - Indian Spoken-Number & Fraction Budget Engine (`engine.js`): parses spoken Hinglish and Devanagari number words (1–20, round tens, 25, 75, `sau`) and colloquial fractions (`dedh`/`डेढ़`, `dhai`/`ढाई`, `sawa`/`सवा`, `saadhe`, `paune`) before `hazaar`/`lakh`/`crore` with exact UTF-16 offsets, keeping ceilings/ranges (`tak`, `do teen lakh`) `Unclear` and matching `sawa do lakh` to `Rs 2,25,000` in Scope Change Guard, conflicts and Invention Detector
 
+- Hinglish/Hindi client hints (step 3, off by default): a short translation under each English question on `client.html`. The tool suggests the box when the request or a reply contains Devanagari or Romanized Hinglish, and picks Hindi script for Devanagari, otherwise Hinglish. The English question strings, the (a)/(b)/(c) answer pills, "Copy questions" and the Reply Loop are unchanged; hints travel in a separate `h=` part of the link, and with the box off the link is the same as before
+- Scope Evolution Timeline (`timeline(state)`): the original request or chat, each client reply, adopted scope changes, conflict choices, your own edits, AI Second Read additions and each seal, oldest first. Each step lists the points confirmed, excluded (or flipped), conflicted, resolved, removed or reopened, with a button that highlights the client's words; each later seal lists only what differs from the one before
+
 ## Technology
 Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. `ai.js` (Round 3) holds the optional AI Second Read and the gate that checks everything the AI suggests. `bench.js` (Round 3) holds the 50 labelled cases, the scorer and the report text for both Node and the browser; `tests/benchmark.js` is the command-line runner, `tests/overlap.js` checks that no benchmark request copies a unit-test input, and `tests/bench.test.js` tests all of it. No external libraries or datasets run in the product. The rules (everything except `ai.js`) use no AI model. The Round 2 version on `main` has no AI code at all.
 
@@ -79,7 +84,9 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - Invention Detector compares recognised items, numbers and words; reworded points can be flagged or marked for manual reading, and it is not proof a line is right
 - Reference detection is pattern-based: a domain or phrase can be misread as a reference, and file names such as logo.ai may be mistaken for domains
 - Tuned for website requests. English, Romanized Hinglish and Devanagari Hindi are supported by fixed word lists, so other words and number words such as Hindi "बीस" are not read as budgets
-- Questions and brief text are always written in English, even when the client wrote in Hindi or Hinglish
+- Brief text and questions are written in English. The optional client hints are fixed translations of the tool's own question templates, written with AI help and not checked by a professional translator or a native-speaker panel. A question that matches no template gets no hint. The rest of the client form, the answer pills and "Copy questions" stay English, and the client's quoted words stay as they typed them
+- Hindi hints make the client link much longer (each Devanagari character takes 9 characters in a link), so with "all questions" on it can run to many thousands of characters; some apps may shorten or break very long links
+- The timeline records steps as they happen. A review saved by an earlier version shows "Earlier steps" with no detail, and flipping a chat speaker's role restarts the review and its timeline. A client reversal appears as Conflicted until you choose which statement stands. A seal step is built from the review points, so if you edited the brief text by hand the sealed text can differ (the step says so)
 - A pronoun denial such as "Blog chahiye. Nahi nahi, iski zaroorat nahi" only reaches back to an item in the same or the previous sentence
 - Only listed words and patterns are recognised; check "Sentences not used"
 - A matching quote proves the words exist, not that they were understood correctly

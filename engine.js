@@ -634,6 +634,11 @@
   }
 
   function analyze(request, opts) {
+    const st = review(request, opts);
+    record(st, 'request', new Map(), { source: 0 });
+    return st;
+  }
+  function review(request, opts) {
     const text = clip(request);
     const parsed = parseThread(text);
     const roles = parsed.isThread ? Object.assign(defaultRoles(parsed.speakers), (opts && opts.roles) || {}) : null;
@@ -678,7 +683,8 @@
   }
 
   /* Reply Loop: numbered lines answer the numbered questions; other lines are read like a request. */
-  function applyReply(state, reply) {
+  function applyReply(state, reply, opts) {
+    const before = snapshot(state);
     const text = clip(reply);
     const src = state.sources.length;
     const asked = state.sent || questions(state).map((c) => c.id);
@@ -726,6 +732,7 @@
     lock(state.claims, state.sources);
     conflicts(state.claims);
     state.sent = null;
+    record(state, opts && opts.kind === 'change' ? 'change' : 'reply', before, { source: src });
     return added.length;
   }
 
@@ -733,8 +740,10 @@
   function resolve(state, id) {
     const win = state.claims.find((c) => c.id === id);
     if (!win || !win.conflict) return;
+    const before = snapshot(state);
     for (const c of state.claims) if (c.conflict === win.conflict && c !== win) c.dropped = true;
     delete win.conflict; win.label = 'Confirmed'; win.question = ''; win.resolved = true;
+    record(state, 'resolve', before);
   }
 
   function unused(state) {
@@ -1049,12 +1058,14 @@
 
   /* Client Answer Link v2: the questions (and, if the sender chooses, a short summary of the draft brief) travel inside the link text;
      nothing is stored or sent anywhere. The answers and the client's approval come back as plain numbered text. */
-  const SHARE_MAX = 20, SHARE_Q = 400, SHARE_A = 500, SHARE_B = 14, SHARE_BL = 140, NAME_MAX = 60, NOTE_MAX = 500;
+  const SHARE_MAX = 20, SHARE_Q = 400, SHARE_A = 500, SHARE_B = 14, SHARE_BL = 140, SHARE_H = 260, NAME_MAX = 60, NOTE_MAX = 500;
   const flat = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
-  function shareFragment(list, brief) {
+  function shareFragment(list, brief, hints) {
     let f = 'q=' + encodeURIComponent(JSON.stringify(list.slice(0, SHARE_MAX).map((x) => String(x).slice(0, SHARE_Q))));
     const b = Array.isArray(brief) ? brief.map((x) => flat(x, SHARE_BL)).filter(Boolean).slice(0, SHARE_B) : [];
     if (b.length) f += '&b=' + encodeURIComponent(JSON.stringify(b));
+    const h = Array.isArray(hints) ? list.slice(0, SHARE_MAX).map((_, i) => flat(hints[i], SHARE_H)) : [];
+    if (h.some(Boolean)) f += '&h=' + encodeURIComponent(JSON.stringify(h));
     return f;
   }
   function parseList(fragment, key, max, len) {
@@ -1068,6 +1079,16 @@
   }
   const parseShare = (fragment) => parseList(fragment, 'q', SHARE_MAX, SHARE_Q);
   const parseShareBrief = (fragment) => parseList(fragment, 'b', SHARE_B, SHARE_BL);
+  /* One hint per question, in order; '' means no hint. A list of the wrong length is ignored, so a hint never sits under the wrong question. */
+  function parseShareHints(fragment) {
+    try {
+      const m = /(?:^|[#&])h=([^&]*)/.exec(String(fragment));
+      if (!m) return [];
+      const a = JSON.parse(decodeURIComponent(m[1]));
+      if (!Array.isArray(a) || a.length !== parseShare(fragment).length || a.some((x) => typeof x !== 'string')) return [];
+      return a.map((x) => flat(x, SHARE_H));
+    } catch (e) { return []; }
+  }
   /* One short line per confirmed point, in brief order, for the client to read before approving. */
   function briefDigest(state) {
     const out = [];
@@ -1214,6 +1235,228 @@
   function isVague(t) {
     return Object.keys(VAGUE).some((p) => all(re(p), t).length > 0) || Object.keys(VAGUE_HI).some((p) => all(ure(p), t).length > 0);
   }
-  const api = { disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  /* ---- Language-aware client hints ----
+     A short Hinglish or Hindi line shown beside each English question on the client's form. The English question is never changed.
+     Hints are fixed translations of this file's own question templates; a question that matches no template gets no hint. */
+  const DEVA = /[ऄ-हक़-ॡ]/;
+  const HINGLISH_STRONG = /\b(?:chahiye|chahie|chaiye|humein|hamein|mujhe|banwana|banwani|zaroorat|zarurat|hazaar|nahi|nahin)\b/i;
+  const HINGLISH_WEAK = ['hai', 'hain', 'aur', 'bhi', 'mein', 'liye', 'karna', 'karo', 'hoga', 'hogi', 'wala', 'wali', 'apna', 'apni', 'aap', 'hum', 'hamara', 'humare', 'tak', 'lekin', 'kya', 'sakta', 'dena', 'denge', 'pehle', 'jaldi'];
+  /* Which hint script suits what the client wrote: 'hindi' (Devanagari), 'hinglish' (Romanized) or '' (no suggestion). */
+  function hintLang(state) {
+    const text = ((state && state.sources) || []).join('\n');
+    if (DEVA.test(text)) return 'hindi';
+    if (HINGLISH_STRONG.test(text)) return 'hinglish';
+    const found = new Set((text.toLowerCase().match(/[a-z]+/g) || []).filter((w) => HINGLISH_WEAK.includes(w)));
+    return found.size >= 2 ? 'hinglish' : '';
+  }
+  /* [Hinglish, Hindi] */
+  const HINT_READINGS = {
+    'clean and minimal': ['saaf aur sada', 'साफ़ और सादा'],
+    'bold and colourful': ['gehre rang, rangeen', 'गहरे रंग, रंगीन'],
+    'similar to a website you can share': ['aapki bheji kisi website jaisa', 'आपकी भेजी किसी वेबसाइट जैसा'],
+    'very few pages': ['bahut kam pages', 'बहुत कम पेज'],
+    'a plain visual design': ['sada design', 'सादा डिज़ाइन'],
+    'easy for you to update yourself': ['aap khud aasani se update kar sakein', 'आप खुद आसानी से अपडेट कर सकें'],
+    'formal and corporate': ['formal, office jaisa', 'औपचारिक, ऑफ़िस जैसा'],
+    'polished but friendly': ['saleeke wala par apnapan', 'सलीकेदार पर अपनापन वाला'],
+    'similar to a competitor you can name': ['kisi competitor jaisa (naam batayein)', 'किसी प्रतिस्पर्धी जैसा (नाम बताएं)'],
+    'lots of empty space': ['kaafi khali jagah', 'काफ़ी खाली जगह'],
+    'few colours': ['kam rang', 'कम रंग'],
+    'black and white': ['kaala aur safed', 'काला और सफ़ेद'],
+    'few elements on each page': ['har page par kam cheezein', 'हर पेज पर कम चीज़ें'],
+    'elegant and quiet': ['shaant aur sundar', 'शांत और सुंदर'],
+    'bright and playful': ['chamakdar aur mazedaar', 'चमकीला और मज़ेदार'],
+    'dark and elegant': ['gehra aur shaandaar', 'गहरा और शानदार'],
+    'light and spacious': ['halka aur khula-khula', 'हल्का और खुला-खुला'],
+    'similar to a brand you can name': ['kisi brand jaisa (naam batayein)', 'किसी ब्रांड जैसा (नाम बताएं)'],
+    'works well on phones': ['phone par achha chale', 'फ़ोन पर अच्छा चले'],
+    'visitors finish the main task in a few clicks': ['kuch hi clicks mein mukhya kaam ho jaye', 'कुछ ही क्लिक में मुख्य काम हो जाए'],
+    'you can update it yourself': ['aap khud update kar sakein', 'आप खुद अपडेट कर सकें'],
+    'pages load quickly': ['pages jaldi khulein', 'पेज जल्दी खुलें'],
+    'delivered soon': ['kaam jaldi mile', 'काम जल्दी मिले'],
+    'both': ['dono', 'दोनों'],
+    'within one week': ['ek hafte ke andar', 'एक हफ़्ते के अंदर'],
+    'within one month': ['ek mahine ke andar', 'एक महीने के अंदर'],
+    'tied to an event on a date you can give': ['kisi event se juda (tareekh batayein)', 'किसी आयोजन से जुड़ा (तारीख बताएं)'],
+    'a fixed maximum amount': ['ek tay adhiktam rakam', 'एक तय अधिकतम रकम'],
+    'the lowest-cost version first, extras later': ['pehle sabse sasta version, baaki baad mein', 'पहले सबसे सस्ता रूप, बाकी बाद में'],
+    'open to quotes in a range you can give': ['ek range batayein, usmein quote lenge', 'एक सीमा बताएं, उसमें कोटेशन लेंगे'],
+    'the list is complete': ['list poori hai', 'सूची पूरी है'],
+    'there are more items you will name': ['aur cheezein hain, aap batayenge', 'और चीज़ें हैं, आप बताएंगे'],
+    'only the essential pages': ['sirf zaroori pages', 'सिर्फ़ ज़रूरी पेज'],
+    'a plain design': ['sada design', 'सादा डिज़ाइन'],
+    'no extra functions for now': ['abhi koi extra feature nahi', 'अभी कोई अतिरिक्त सुविधा नहीं'],
+    'pages load faster than today': ['pages aaj se tez khulein', 'पेज आज से तेज़ खुलें'],
+    'the work is delivered sooner': ['kaam pehle mil jaye', 'काम पहले मिल जाए'],
+    'visitors finish a task in fewer steps': ['kam steps mein kaam ho', 'कम चरणों में काम हो'],
+    'consistent colours and fonts': ['har jagah ek jaise rang aur font', 'हर जगह एक जैसे रंग और फ़ॉन्ट'],
+    'smoother layout on phones': ['phone par behtar layout', 'फ़ोन पर बेहतर लेआउट'],
+    'similar look': ['dikhne mein waisa', 'दिखने में वैसा'],
+    'similar functions': ['kaam waise hi', 'काम वैसे ही'],
+    'both, for a website you can name': ['dono (website ka naam batayein)', 'दोनों (वेबसाइट का नाम बताएं)'],
+    'reliable with no errors': ['bharosemand, bina galti ke', 'भरोसेमंद, बिना गलती के'],
+    'a more convincing design': ['zyada asardaar design', 'ज़्यादा असरदार डिज़ाइन'],
+    'bringing in more enquiries': ['zyada enquiries aayein', 'ज़्यादा पूछताछ आए'],
+    'animations': ['animation', 'एनिमेशन'],
+    'forms or tools visitors use': ['form ya tool jo log istemal karein', 'फ़ॉर्म या टूल जो लोग इस्तेमाल करें'],
+    'accounts or live content': ['user account ya live content', 'यूज़र अकाउंट या लाइव कंटेंट'],
+    'an exact number you can give': ['sahi ginti batayein', 'सही गिनती बताएं'],
+    'a rough range': ['andaazan range', 'अनुमानित सीमा'],
+    'describe the layout and style in a few sentences': ['layout aur style kuch lines mein likhein', 'लेआउट और स्टाइल कुछ पंक्तियों में लिखें'],
+    'share 1-2 example websites you like': ['pasand ki 1-2 websites bhejein', 'पसंद की 1-2 वेबसाइट भेजें'],
+    'include it in this project': ['is project mein shamil karein', 'इस प्रोजेक्ट में शामिल करें'],
+    'leave it out for now': ['abhi chhod dein', 'अभी छोड़ दें'],
+    'decide later, on a date you can give': ['baad mein tay karein (tareekh batayein)', 'बाद में तय करें (तारीख बताएं)'],
+    'a plain version that simply works': ['sada version jo bas theek chale', 'सादा रूप जो बस ठीक चले'],
+    'a good-looking version without extras': ['dikhne mein achha, bina extra ke', 'दिखने में अच्छा, बिना अतिरिक्त चीज़ों के']
+  };
+  /* Every reading the rules can offer; the tests use it to check that each one has a translation. */
+  const vagueReadings = () => [...new Set(Object.values(VAGUE).concat(Object.values(VAGUE_HI)).flatMap((v) => v[2]))];
+  const HINT_FIXED = {
+    'What exactly should we build (for example a website, an app or a logo)?': ['Humein kya banana hai (website, app ya logo)?', 'हमें क्या बनाना है (वेबसाइट, ऐप या लोगो)?'],
+    'Which pages do you need, and how many?': ['Kaun-kaun se pages chahiye, aur kitne?', 'कौन-कौन से पेज चाहिए, और कितने?'],
+    'What must visitors be able to do on it?': ['Aane wale log ismein kya-kya kar sakein?', 'आने वाले लोग इसमें क्या-क्या कर सकें?'],
+    'Should customers pay online, or only send a request?': ['Customer online payment karein, ya sirf request bhejein?', 'ग्राहक ऑनलाइन भुगतान करें, या सिर्फ़ अनुरोध भेजें?'],
+    'Should the app run on Android, on iPhone, in a web browser, or on more than one of these?': ['App kahan chale: Android, iPhone, browser, ya ek se zyada?', 'ऐप कहाँ चले: एंड्रॉइड, आईफ़ोन, ब्राउज़र, या एक से ज़्यादा?'],
+    'Who will write the text for each page?': ['Har page ka text kaun likhega?', 'हर पेज का टेक्स्ट कौन लिखेगा?'],
+    'Who will provide the photos, logo and other images?': ['Photos, logo aur baaki images kaun dega?', 'फ़ोटो, लोगो और बाकी तस्वीरें कौन देगा?'],
+    'What date must this be finished?': ['Kaam kis tareekh tak poora hona chahiye?', 'काम किस तारीख तक पूरा होना चाहिए?'],
+    'What is your budget?': ['Aapka budget kitna hai?', 'आपका बजट कितना है?'],
+    'How many rounds of changes should be included?': ['Kitni baar badlav shamil hon?', 'कितनी बार बदलाव शामिल हों?'],
+    'Do you already have a domain and hosting, and who will pay for them?': ['Domain aur hosting pehle se hai? Uska paisa kaun dega?', 'डोमेन और होस्टिंग पहले से है? उसका पैसा कौन देगा?'],
+    'How will we both know the work is finished?': ['Kaam poora hua, yeh hum dono kaise maanenge?', 'काम पूरा हुआ, यह हम दोनों कैसे मानेंगे?'],
+    'Who gives final approval?': ['Aakhri approval kaun dega?', 'आखिरी मंज़ूरी कौन देगा?'],
+    'What visual style do you want? An example link would help.': ['Design kaisa chahiye? Koi example link bhejein.', 'डिज़ाइन कैसा चाहिए? कोई उदाहरण लिंक भेजें।'],
+    'What should we follow from that reference (layout, colours, features, or tone)?': ['Us example se kya lena hai: layout, rang, features ya andaaz?', 'उस उदाहरण से क्या लेना है: लेआउट, रंग, सुविधाएँ या अंदाज़?'],
+    'Is this your current site or a reference?': ['Yeh aapki abhi wali site hai ya sirf example?', 'यह आपकी मौजूदा साइट है या सिर्फ़ उदाहरण?']
+  };
+  const FIELD_HINT = { 'budget': ['budget', 'बजट'], 'date': ['tareekh', 'तारीख'], 'deadline': ['deadline', 'समय-सीमा'], 'number of pages': ['pages ki ginti', 'पेजों की गिनती'], 'approver': ['approval dene wale', 'मंज़ूरी देने वाले'], 'revisions': ['badlav ki ginti', 'बदलाव की गिनती'] };
+  /* Templates that carry a word of the client's own, or a name. Each entry: [pattern on the English question, (match, lang index) => hint]. */
+  const HINT_PATTERNS = [
+    [/^What exact calendar date do you mean by "(.+)"\?$/, (m, i) => ['"' + m[1] + '" se kaunsi pakki tareekh?', '"' + m[1] + '" से कौन-सी पक्की तारीख?'][i]],
+    [/^You wrote "(.+)"\. What exact calendar date must this be live\?$/, (m, i) => ['Aapne "' + m[1] + '" likha. Kis pakki tareekh tak live karna hai?', 'आपने "' + m[1] + '" लिखा। किस पक्की तारीख तक लाइव करना है?'][i]],
+    [/^Should (.+) be part of this project\? You wrote /, (m, i) => ['Kya "' + m[1] + '" is project mein chahiye?', 'क्या "' + m[1] + '" इस प्रोजेक्ट में चाहिए?'][i]],
+    [/^How many pages exactly\? You wrote /, (m, i) => ['Theek-theek kitne pages?', 'ठीक-ठीक कितने पेज?'][i]],
+    [/^Is "(.+)" a firm date\? You wrote /, (m, i) => ['Kya "' + m[1] + '" pakki tareekh hai?', 'क्या "' + m[1] + '" पक्की तारीख है?'][i]],
+    [/^What is the firm budget\? You wrote /, (m, i) => ['Pakka budget kitna hai?', 'पक्का बजट कितना है?'][i]],
+    [/^Please confirm who is responsible here: /, (m, i) => ['Yeh kaam kiski zimmedari hai, confirm karein.', 'यह काम किसकी ज़िम्मेदारी है, पुष्टि करें।'][i]],
+    [/^Who gives final approval\? You wrote /, (m, i) => ['Aakhri approval kaun dega?', 'आखिरी मंज़ूरी कौन देगा?'][i]],
+    [/^Please confirm who arranges and pays for the hosting and domain: /, (m, i) => ['Hosting aur domain kaun lega aur paisa kaun dega?', 'होस्टिंग और डोमेन कौन लेगा और पैसा कौन देगा?'][i]],
+    [/^For "(.+)", can you share the exact link /, (m, i) => ['"' + m[1] + '" ka link bhejein aur batayein kya lena hai: layout, rang, features ya andaaz.', '"' + m[1] + '" का लिंक भेजें और बताएं क्या लेना है: लेआउट, रंग, सुविधाएँ या अंदाज़।'][i]],
+    [/^You proposed "(.+)" — did the client confirm /, (m, i) => ['Humne "' + m[1] + '" suggest kiya tha. Kya aap ise pakka karte hain?', 'हमने "' + m[1] + '" सुझाया था। क्या आप इसे पक्का करते हैं?'][i]],
+    [/^You gave different answers about (.+?): "[\s\S]*Which is correct\?$/, (m, i) => { const f = FIELD_HINT[m[1]] ? FIELD_HINT[m[1]][i] : '"' + m[1] + '"'; return [f + ' ke baare mein do alag jawab mile hain. Kaunsa sahi hai?', f + ' के बारे में दो अलग जवाब मिले हैं। कौन-सा सही है?'][i]; }],
+    [/^Please confirm[:.] /, (m, i) => ['Kripya ise confirm karein.', 'कृपया इसकी पुष्टि करें।'][i]]
+  ];
+  /* The (a), (b), (c) of a vague-word question, translated under the same letters, so "b" means the same in both lines. */
+  function choiceHint(question, i) {
+    const m = /^(?:When you say "(.+?)", do you mean: |You mentioned "(.+?)" — could you share what you picture: )/.exec(question);
+    if (!m) return null;
+    const word = m[1] || m[2];
+    const opts = parseChoices(question);
+    const list = opts.length && opts.every((o) => HINT_READINGS[o.text]) ? ' ' + opts.map((o) => '(' + o.key + ') ' + HINT_READINGS[o.text][i]).join(', ') : '';
+    return ['"' + word + '" se aapka kya matlab hai?', '"' + word + '" से आपका क्या मतलब है?'][i] + list;
+  }
+  /* claim: a question claim (or the question string). lang: 'hindi' or 'hinglish'. Returns '' when there is no translation. */
+  function questionHint(claim, lang) {
+    const q = String((claim && claim.question !== undefined ? claim.question : claim) || ''), i = lang === 'hindi' ? 1 : 0;
+    if (Object.prototype.hasOwnProperty.call(HINT_FIXED, q)) return HINT_FIXED[q][i];
+    const choice = choiceHint(q, i);
+    if (choice) return choice;
+    for (const [rx, make] of HINT_PATTERNS) { const m = rx.exec(q); if (m) return make(m, i); }
+    return '';
+  }
+
+  /* ---- Scope Evolution Timeline ----
+     Replies and conflict choices change claims in place, so each step is recorded when it happens: take snapshot(state) before a
+     change and call record(state, kind, before) after it. state.history is plain data and is saved with the review. */
+  const statusOf = (c) => c.dropped || c.label === 'Missing' ? 'gone' : c.conflict ? 'conflict' : c.label === 'Confirmed' ? (c.excluded ? 'excluded' : 'confirmed') : 'open';
+  function snapshot(state) {
+    return new Map(state.claims.map((c) => [c, { s: statusOf(c), key: c.key, value: c.value, excluded: !!c.excluded, conflict: c.conflict || '' }]));
+  }
+  const where = (c) => c.source === null || c.source === undefined || c.origin === 'user' ? 'added or edited by you' : c.source === 0 ? 'request' : 'reply ' + c.source;
+  /* A history item keeps the quote position only for the client's own words, so a user's edit never looks like a quote. */
+  const entry = (type, c, extra) => Object.assign({ type, field: c.field, text: c.excluded && !/^Not wanted/.test(c.value) ? 'Not wanted: ' + c.field + ' (' + c.value + ')' : showClaim(c), by: c.origin === 'user' || c.source === null ? 'you' : '' },
+    c.origin !== 'user' && c.source !== null && c.quote ? { source: c.source, start: c.start, end: c.end, quote: c.quote } : { source: null, start: -1, end: -1, quote: '' }, extra || {});
+  function changesSince(state, before) {
+    const items = [], now = state.claims, old = [...before.values()];
+    for (const c of now) {
+      const s = statusOf(c), b = before.get(c), was = b ? b.s : 'gone';
+      if (s === 'confirmed' || s === 'excluded') {
+        if (was === s && b.value === c.value) continue;
+        const flipped = old.some((o) => o.key === c.key && o.excluded !== !!c.excluded && (o.s === 'confirmed' || o.s === 'excluded' || o.s === 'conflict'));
+        items.push(entry(s, c, { flipped }));
+      } else if (was === 'confirmed' || was === 'excluded') {
+        if (s === 'open') items.push(entry('reopened', c));
+        else if (s === 'gone') items.push(entry('removed', c));
+      }
+    }
+    const keys = new Set(now.filter((c) => statusOf(c) === 'conflict').map((c) => c.conflict));
+    for (const k of keys) {
+      const group = now.filter((c) => statusOf(c) === 'conflict' && c.conflict === k);
+      if (group.every((c) => before.has(c) && before.get(c).s === 'conflict')) continue;
+      const newest = group.reduce((a, b) => (b.source || 0) >= (a.source || 0) ? b : a);
+      items.push(entry('conflict', newest, { text: group.map((c) => (c.category === 'Feature' || c.category === 'Deliverable' ? (c.excluded ? 'not wanted ' : 'wanted ') : '') + '"' + (c.quote || c.value) + '" (' + where(c) + ')').join(' vs ') }));
+    }
+    for (const k of new Set(old.filter((o) => o.s === 'conflict').map((o) => o.conflict))) {
+      if (keys.has(k)) continue;
+      const kept = now.find((c) => c.key === k && (statusOf(c) === 'confirmed' || statusOf(c) === 'excluded'));
+      const any = kept || now.find((c) => c.key === k);
+      if (any) items.push(entry('resolved', any, kept ? { text: 'Kept: ' + showClaim(kept) } : { text: 'No statement was kept', source: null, start: -1, end: -1, quote: '' }));
+    }
+    return items;
+  }
+  const openCount = (state) => state.claims.filter((c) => !c.dropped && (c.label !== 'Confirmed' || c.conflict)).length;
+  /* kind: 'request' | 'reply' | 'change' (adopted scope change) | 'resolve' | 'edit' (yours) | 'ai'. */
+  function record(state, kind, before, extra) {
+    const items = changesSince(state, before);
+    const history = state.history || (state.history = []);
+    if (!items.length && (kind === 'edit' || kind === 'resolve' || kind === 'ai')) return;
+    const last = history[history.length - 1];
+    if (kind === 'edit' && last && last.kind === 'edit') { last.items.push(...items); last.open = openCount(state); return; }
+    history.push(Object.assign({ kind, items, open: openCount(state) }, extra || {}));
+  }
+  /* A seal step lists what differs from the previous seal. handEdited: the sealed text was typed over, so it may differ from the points. */
+  function recordSeal(state, seal) {
+    const history = (state.history || (state.history = [])).filter((h) => !(h.kind === 'seal' && h.id === seal.id));
+    const frozen = state.claims.filter((c) => statusOf(c) === 'confirmed' || statusOf(c) === 'excluded').map((c) => entry(statusOf(c), c, { key: c.key }));
+    /* Points that are in conflict or reopened at this seal were not removed, so the timeline must not call them that. */
+    const unsettled = {};
+    for (const c of state.claims) if (statusOf(c) === 'conflict' || statusOf(c) === 'open') unsettled[c.key] = statusOf(c) === 'conflict' ? 'conflict' : unsettled[c.key] || 'reopened';
+    history.push({ unsettled, kind: 'seal', id: seal.id, date: seal.date || '', supersedes: seal.supersedes || '', handEdited: !!seal.handEdited, frozen, items: [], open: openCount(state) });
+    state.history = history;
+  }
+  /* Display data, oldest first. Nothing here changes the state. */
+  function timeline(state) {
+    if (!state || !Array.isArray(state.claims)) return [];
+    const history = state.history || [], out = [];
+    if (!history.length || history[0].kind !== 'request') out.push({ kind: 'unrecorded', title: 'Earlier steps', note: 'This review was saved before the timeline existed, so its earlier steps were not recorded.', items: [], open: null });
+    let seals = 0, previous = null;
+    for (const h of history) {
+      const step = { kind: h.kind, title: '', note: '', items: h.items, open: h.open };
+      if (h.kind === 'request') step.title = state.thread && state.thread.isThread ? 'Original chat' : 'Original request';
+      else if (h.kind === 'reply') step.title = 'Client reply ' + h.source;
+      else if (h.kind === 'change') step.title = 'Scope change adopted (client reply ' + h.source + ')';
+      else if (h.kind === 'resolve') step.title = 'Conflict resolved by you';
+      else if (h.kind === 'edit') { step.title = 'Your edits'; step.note = 'Made by you, not said by the client.'; }
+      else if (h.kind === 'ai') step.title = 'AI Second Read';
+      else if (h.kind === 'seal') {
+        seals++;
+        step.title = 'Seal #' + seals + ': ' + h.id;
+        const id = (x) => x.type + '|' + x.field + '|' + x.text;
+        const had = new Set((previous || []).map(id)), has = new Set(h.frozen.map(id));
+        step.items = previous ? h.frozen.filter((x) => !had.has(id(x))).concat(previous.filter((x) => !has.has(id(x))).map((x) => {
+          const now = (h.unsettled || {})[x.key];
+          return Object.assign({}, x, now ? { type: now, text: x.text + ' (settled at the last seal, ' + (now === 'conflict' ? 'in conflict' : 'open') + ' at this one)' } : { type: 'removed' });
+        })) : h.frozen;
+        step.note = [previous ? 'Changes since Seal #' + (seals - 1) + '.' : 'Points settled at the first seal.', h.date ? 'Dated ' + h.date + '.' : '', h.supersedes ? 'Replaces ' + h.supersedes + '.' : '',
+          h.handEdited ? 'The brief text had been edited by hand, so read the sealed text: it may differ from this list.' : ''].filter(Boolean).join(' ');
+        previous = h.frozen;
+      }
+      out.push(step);
+    }
+    return out;
+  }
+
+  const api = { hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

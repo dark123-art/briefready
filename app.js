@@ -8,6 +8,8 @@
   const builders = { brief: () => B.brief(state), checklist: () => B.checklist(state), message: () => B.message(state, $('allq').checked) };
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
   const say = (t) => { $('status').textContent = t; };
+  /* A change made by hand (or by the AI pass) is written into the timeline as its own step. */
+  const logged = (kind, fn) => { const before = B.snapshot(state); const out = fn(); B.record(state, kind, before); return out; };
   const store = (fn) => { try { return fn(window.localStorage); } catch (e) { return null; } };
   const persist = () => store((s) => $('save').checked && state ? s.setItem(KEY, JSON.stringify({ state, edited, text: { brief: $('brief').value, checklist: $('checklist').value, message: $('message').value } })) : s.removeItem(KEY));
 
@@ -54,12 +56,12 @@
     for (const l of ['Confirmed', 'Unclear', 'Missing']) sel.append(el('option', { textContent: l, selected: l === c.label }));
     sel.onchange = () => {
       if (sel.value === 'Confirmed' && !B.verify(c, state.sources) && c.origin !== 'user') { say('Evidence Lock: "' + c.field + '" has no quote, so it cannot be Confirmed. Edit its text to add it as your own point.'); sel.value = c.label; return; }
-      c.label = sel.value; c.byUser = true; if (c.label !== 'Confirmed' && !c.question) c.question = 'Please confirm: ' + c.value; update();
+      logged('edit', () => { c.label = sel.value; c.byUser = true; if (c.label !== 'Confirmed' && !c.question) c.question = 'Please confirm: ' + c.value; }); update();
     };
     const val = el('input', { value: c.value, ariaLabel: 'Text for ' + c.field, maxLength: 300 });
-    val.onchange = () => { const v = val.value.trim(); if (!v) { val.value = c.value; return; } c.value = v; c.origin = 'user'; update(); };
+    val.onchange = () => { const v = val.value.trim(); if (!v) { val.value = c.value; return; } logged('edit', () => { c.value = v; c.origin = 'user'; }); update(); };
     const rm = el('button', { className: 'small', textContent: 'Remove', ariaLabel: 'Remove ' + c.field });
-    rm.onclick = () => { c.dropped = true; update(); };
+    rm.onclick = () => { logged('edit', () => { c.dropped = true; }); update(); };
     box.append(el('div', { className: 'head' }, el('span', { className: 'badge', textContent: icon + ' ' + c.label }), el('strong', { textContent: c.field }), el('small', { textContent: c.category })), el('div', { className: 'row' }, val, sel, rm));
     if (c.quote) { const q = el('button', { className: 'quote', textContent: (c.source ? 'Reply ' + c.source : 'Request') + ': "' + c.quote + '"' }); q.onclick = () => show(c.source, c.start, c.end); box.append(q); }
     if (c.origin === 'ai') box.append(el('p', { className: 'fine aitag', textContent: '🤖 ' + (c.aiNote || 'AI-suggested. Read it yourself.') }));
@@ -85,7 +87,8 @@
       b.onclick = () => {
         const nextRoles = Object.assign({}, th.roles, { [sp]: role === 'self' ? 'client' : 'self' });
         const t = state.sources[0];
-        reset(); state = B.analyze(t, { roles: nextRoles }); render(); persist();
+        const hints = state.hints;
+        reset(); state = B.analyze(t, { roles: nextRoles }); state.hints = hints; render(); persist();
       };
       return b;
     });
@@ -142,6 +145,44 @@
     if (h.length > 1) { chain.textContent = 'Seal chain: ' + h.map((x) => x.id).join(' → ') + ' (current)'; chain.hidden = false; }
     else { chain.textContent = ''; chain.hidden = true; }
   }
+  /* Hinglish/Hindi client hints (step 3). Off until you tick it; the English questions never change. */
+  const asked = () => { const q = B.questions(state); return $('allq').checked ? q : q.slice(0, 5); };
+  const hintsFor = (list) => { const lang = B.hintLang(state) || 'hinglish'; return list.map((c) => B.questionHint(c, lang)); };
+  function renderHints() {
+    const lang = B.hintLang(state), on = !!state.hints;
+    $('hints').checked = on;
+    $('hintsuggest').textContent = lang && !on ? 'Suggested: the client wrote in ' + (lang === 'hindi' ? 'Hindi' : 'Hinglish') + '. Tick the box above to add ' + (lang === 'hindi' ? 'Hindi' : 'Hinglish') + ' hints to the client link.' : '';
+    $('hintsuggest').hidden = !$('hintsuggest').textContent;
+    const pick = on ? asked() : [], texts = hintsFor(pick);
+    $('hintpreview').replaceChildren(...pick.map((c, i) => el('li', {}, c.question, el('span', { className: 'qhint', textContent: texts[i] || '(no hint for this question; it is sent in English only)' }))));
+    $('hintwrap').hidden = !pick.length;
+  }
+
+  /* Scope Evolution Timeline: engine data, inserted with textContent only. */
+  const TL = { confirmed: ['✓ Confirmed', 'tl-ok'], excluded: ['✗ Excluded', 'tl-no'], conflict: ['! Conflicted', 'tl-warn'], resolved: ['✓ Resolved', 'tl-ok'], removed: ['− Removed', 'tl-no'], reopened: ['? Reopened', 'tl-warn'] };
+  function timelineItem(x) {
+    const badge = x.flipped && x.type === 'excluded' ? '✗ Flipped to excluded' : x.flipped && x.type === 'confirmed' ? '✓ Flipped to included' : TL[x.type][0];
+    const li = el('li', { className: TL[x.type][1] }, el('span', { className: 'badge', textContent: badge }), ' ',
+      el('span', { textContent: (x.type === 'conflict' && !x.text.startsWith(x.field) ? x.field + ': ' : '') + x.text + (x.by === 'you' ? ' (added or edited by you)' : '') }));
+    const src = x.source === null ? undefined : state.sources[x.source];
+    if (typeof src === 'string' && x.quote && src.slice(x.start, x.end) === x.quote) {
+      const q = el('button', { type: 'button', className: 'quote', textContent: (x.source ? 'Reply ' + x.source : 'Request') + ': "' + x.quote + '"' });
+      q.onclick = () => { show(x.source, x.start, x.end); $('h-src').scrollIntoView({ behavior: 'smooth' }); };
+      li.append(q);
+    }
+    return li;
+  }
+  function renderTimeline() {
+    $('timeline').replaceChildren(...B.timeline(state).map((s) => {
+      const li = el('li', { className: 'tl-step tl-' + s.kind }, el('h3', { textContent: s.title }));
+      if (s.note) li.append(el('p', { className: 'fine', textContent: s.note }));
+      if (s.items.length) li.append(el('ul', {}, ...s.items.map(timelineItem)));
+      else if (s.kind !== 'unrecorded') li.append(el('p', { className: 'fine', textContent: s.kind === 'seal' ? 'No settled point differs.' : 'No point was confirmed, excluded, conflicted or resolved here.' }));
+      if (s.open !== null && s.open !== undefined) li.append(el('p', { className: 'fine', textContent: s.open + ' point(s) open ' + (s.kind === 'seal' ? 'when sealed.' : 'after this step.') }));
+      return li;
+    }));
+  }
+
   function render() {
     $('results').hidden = !state;
     if (!state) return;
@@ -156,6 +197,8 @@
     for (const id of Object.keys(builders)) if (!edited[id]) $(id).value = builders[id]();
     if (state.lastSeal && state.lastSeal.text) { $('sealout').value = state.lastSeal.text; $('sealwrap').hidden = false; }
     renderSealChain();
+    renderHints();
+    renderTimeline();
     showDrift();
   }
   function update() {
@@ -181,13 +224,13 @@
     $('airun').disabled = true; $('aistatus').textContent = 'Sending the request text to api.groq.com...';
     try {
       const res = await AI.run({ state, key: $('aikey').value });
-      const n = AI.apply(state, res.accepted); aiBlocked = res.blocked; update(); renderAI();
+      const n = logged('ai', () => AI.apply(state, res.accepted)); aiBlocked = res.blocked; update(); renderAI();
       $('aistatus').textContent = 'Done. ' + n + ' AI-suggested point(s) added (see step 2), ' + res.blocked.length + ' blocked, ' + res.skipped.length + ' already found by the rules.';
     } catch (e) { $('aistatus').textContent = (e && e.name === 'AIError' ? e.message : 'Something went wrong. Nothing was used.'); }
     aiReady();
   };
 
-  const reset = () => { clearAI(); $('linkbox').hidden = true; $('linkbox').value = ''; if ($('threadbar')) { $('threadbar').hidden = true; $('threadbar').replaceChildren(); } if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; clearSeal(); for (const k in edited) edited[k] = false; active = null; };
+  const reset = () => { clearAI(); $('timeline').replaceChildren(); $('hintpreview').replaceChildren(); $('hintwrap').hidden = true; $('hintsuggest').hidden = true; $('hints').checked = false; $('linkbox').hidden = true; $('linkbox').value = ''; if ($('threadbar')) { $('threadbar').hidden = true; $('threadbar').replaceChildren(); } if ($('findings')) { $('findings').replaceChildren(); $('score').textContent = ''; $('report').hidden = true; $('other').value = ''; } clearScope(); $('later').value = ''; clearSeal(); for (const k in edited) edited[k] = false; active = null; };
 
   $('go').onclick = () => {
     const t = $('request').value.trim();
@@ -216,7 +259,7 @@
   };
   $('add').onclick = () => {
     const v = $('newval').value.trim(); if (!v) return;
-    state.claims.push({ id: 'u' + Date.now(), category: $('newcat').value, key: 'user:' + Date.now(), field: $('newcat').value, value: v, label: 'Confirmed', origin: 'user', source: null, start: -1, end: -1, quote: '', readings: [], priority: 50, question: '' });
+    logged('edit', () => state.claims.push({ id: 'u' + Date.now(), category: $('newcat').value, key: 'user:' + Date.now(), field: $('newcat').value, value: v, label: 'Confirmed', origin: 'user', source: null, start: -1, end: -1, quote: '', readings: [], priority: 50, question: '' }));
     $('newval').value = ''; update();
   };
   $('clientlink').onclick = async () => {
@@ -225,13 +268,14 @@
     if (!pick.length && !digest.length) { say('There are no open questions to send.'); return; }
     state.sent = pick.map((c) => c.id); persist();
     const url = new URL('client.html', location.href);
-    url.hash = B.shareFragment(pick.map((c) => c.question), digest);
+    url.hash = B.shareFragment(pick.map((c) => c.question), digest, state.hints ? hintsFor(pick) : null);
     const box = $('linkbox'); box.value = url.href; box.hidden = false;
     try { await navigator.clipboard.writeText(box.value); say('Client link copied. Send it to the client; paste their reply in step 4.'); }
     catch (e) { box.select(); say(document.execCommand('copy') ? 'Client link copied. Send it to the client; paste their reply in step 4.' : 'Press Ctrl+C to copy the selected link.'); }
     const b = $('clientlink'); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy client link'; }, 1500);
   };
   $('allq').onchange = () => { edited.message = false; render(); };
+  $('hints').onchange = () => { if (!state) return; state.hints = $('hints').checked; $('linkbox').hidden = true; $('linkbox').value = ''; renderHints(); persist(); say(state.hints ? 'Hints on. Copy the client link again to include them.' : 'Hints off. Copy the client link again for English only.'); };
   for (const id of Object.keys(builders)) $(id).oninput = () => { edited[id] = true; if (id === 'brief') showDrift(); persist(); };
   for (const b of document.querySelectorAll('[data-reset]')) b.onclick = () => { edited[b.dataset.reset] = false; render(); persist(); };
   for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
@@ -287,7 +331,7 @@
     catch (e) { box.select(); $('scopescore').textContent = (document.execCommand('copy') ? 'Change approval link copied. Send it to the client.' : 'Press Ctrl+C to copy the selected link.') + msg; }
   };
   $('adopt').onclick = () => {
-    const n = B.applyReply(state, scopeText); $('later').value = ''; edited.message = false; update();
+    const n = B.applyReply(state, scopeText, { kind: 'change' }); $('later').value = ''; edited.message = false; update();
     say('Added to the brief: ' + n + ' new point(s). Check for conflicts at the top of the review.'); $('h-rev').scrollIntoView({ behavior: 'smooth' });
   };
   $('sample3').onclick = () => { if (!state) loadExample(HINGLISH); $('later').value = 'Gallery bhi chahiye aur ek WhatsApp button daal dena. Blog bhi chahiye. Budget ab 45 hazaar kar do. Paanch baar changes free rahenge. Ab 8 pages rakhna.'; $('compare').click(); };
@@ -361,6 +405,8 @@
     state.lastSeal = { id: res.id, text: res.text, quote: res.quote, date };
     state.sealHistory = (state.sealHistory || []).filter((x) => x.id !== res.id);
     state.sealHistory.push({ id: res.id, date, supersedes: res.supersedes || '' });
+    B.recordSeal(state, { id: res.id, date, supersedes: res.supersedes || '', handEdited: edited.brief });
+    renderTimeline();
     $('sealout').value = res.text;
     $('sealwrap').hidden = false;
     $('sealstatus').textContent = 'Sealed: ' + res.id + (/Replaces seal:/.test(res.text) ? ' (replaces the earlier seal)' : '') + '. Send this text (or the seal number) so any later change can be spotted.';

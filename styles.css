@@ -75,3 +75,15 @@ button.choice{width:100%;text-align:left;background:#fff;font:inherit;color:inhe
 .dok .badge{background:var(--okbg);color:var(--ok)}.dbad .badge{background:var(--missbg);color:var(--miss)}
 .dreason{margin:6px 0 0;font-size:.9rem}.drow .row{margin-top:6px}
 button.dgo{max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--accent)}
+
+/* Client hints and Scope Evolution Timeline: a single column that wraps on a 375px phone */
+.qhint{display:block;color:var(--mute);font-size:.9rem;margin-top:2px;overflow-wrap:anywhere}
+#hintpreview li{margin:6px 0}
+.timeline{list-style:none;margin:8px 0 0;padding:0}
+.tl-step{position:relative;border-left:3px solid var(--line);padding:0 0 14px 14px;min-width:0;overflow-wrap:anywhere}
+.tl-step::before{content:"";position:absolute;left:-8px;top:5px;width:13px;height:13px;border-radius:50%;background:var(--accent)}
+.tl-step.tl-seal::before{background:var(--ok)}.tl-step:last-child{padding-bottom:0}
+.tl-step h3{margin:0 0 4px;font-size:1rem;color:var(--ink)}
+.tl-step ul{list-style:none;margin:4px 0;padding:0}.tl-step li li{margin:6px 0}
+.tl-step button.quote{display:block;max-width:100%;font-size:.85rem}
+.tl-ok .badge{background:var(--okbg);color:var(--ok)}.tl-no .badge{background:var(--missbg);color:var(--miss)}.tl-warn .badge{background:var(--warnbg);color:var(--warn)}

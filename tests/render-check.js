@@ -98,6 +98,37 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     ok(/Wait before quoting/.test(await page.locator('#quoterisk').textContent()), 'english example has traps');
     await page.locator('#exhi').click();
 
+    /* Client hints: suggested for Hinglish and Hindi, off until ticked, and carried to client.html without touching the pills */
+    for (const [demo, word, script] of [['#exhi', 'Hinglish', 'hi-Latn'], ['#exhn', 'Hindi', 'hi'], ['#example', '', '']]) {
+      await page.locator(demo).click();
+      const tip = await page.locator('#hintsuggest').textContent();
+      ok(!(await page.locator('#hints').isChecked()) && (word ? tip.includes(word) : tip === ''), demo + ' hint suggestion: ' + tip);
+    }
+    await page.locator('#request').fill('Hamare gym ke liye modern website chahiye. फीस पेज भी रखना।');
+    await page.locator('#go').click();
+    await page.locator('#allq').check();
+    await page.locator('#clientlink').click();
+    ok(!/&h=/.test(await page.locator('#linkbox').inputValue()), 'no hints in the link while the box is off');
+    await page.locator('#hints').check();
+    ok(await page.locator('#linkbox').isHidden() && await page.locator('#hintpreview li').count() > 3, 'ticking drops the stale link and shows a preview');
+    await overflow('index with hint preview');
+    await page.locator('#clientlink').click();
+    const hinted = await page.locator('#linkbox').inputValue();
+    const hp = await ctx.newPage(); hp.on('request', (r) => { if (!/^(file|data|about|blob):/.test(r.url())) external.push(name + ' ' + r.url()); });
+    hp.on('console', (m) => { if (m.type() === 'error') problems.push(name + ' hinted client console: ' + m.text()); });
+    hp.on('pageerror', (e) => problems.push(name + ' hinted client pageerror: ' + e.message));
+    await hp.goto(hinted);
+    const nq = await hp.locator('#list .ask').count(), nh = await hp.locator('#list .qhint[lang="hi"]').count();
+    report.push(name + ' client: ' + nh + ' Hindi hints under ' + nq + ' questions, ' + (await hp.locator('#list .pills button').count()) + ' pills');
+    ok(nq > 3 && nh === nq && await hp.locator('#list .pills button').count() >= 3, 'every question has a hint and pills still work');
+    ok((await hp.locator('#list .pills button').allTextContents()).every((t) => !/[\u0900-\u097F]/.test(t)), 'pill text stays English');
+    const ho = await hp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    report.push(name + ' hinted client form: horizontal overflow ' + ho + 'px'); ok(ho <= 0, 'hinted client form overflows by ' + ho);
+    if (shots) await hp.screenshot({ path: path.join(shots, 'client-hints-' + name + '.png'), fullPage: true });
+    await hp.close();
+    await page.locator('#allq').uncheck();
+    await page.locator('#exhi').click();
+
     await page.locator('#sample3').click();
     const cards = await page.locator('#scopeout .point').count();
     report.push(name + ' index: Hinglish scope change -> ' + cards + ' cards');
@@ -132,6 +163,20 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     await page.locator('#sealmsg').fill(await (async () => { const c = await ctx.newPage(); await c.goto(link); await c.locator('#chgno').click(); const t = await c.locator('#out').inputValue(); await c.close(); return t; })());
     await page.locator('#seal').click();
     ok(/refuses or cancels approval/.test(await page.locator('#sealstatus').textContent()), 'the keep-original reply must be refused by the Seal');
+
+    /* Scope Evolution Timeline after: request, adopted change, seals */
+    const titles = await page.locator('#timeline > li > h3').allTextContents();
+    report.push(name + ' index: timeline -> ' + titles.join(' | '));
+    ok(titles.length === 4 && titles[0] === 'Original request' && /^Seal #1: BR-/.test(titles[1]) && /^Scope change adopted/.test(titles[2]) && /^Seal #2: BR-/.test(titles[3]), 'timeline steps: ' + titles.join(' | '));
+    ok(/Conflicted/.test(await page.locator('#timeline > li').nth(2).textContent()), 'the adopted change shows its conflicts');
+    await page.locator('#points button', { hasText: 'Conflict: keep this one' }).first().click();
+    ok((await page.locator('#timeline > li').last().textContent()).includes('Resolved'), 'resolving a conflict adds a step');
+    await page.locator('#timeline button.quote').first().click();
+    ok((await page.locator('mark.on').count()) > 0, 'a timeline quote highlights the words');
+    const tlBox = await page.evaluate(() => { const e = document.getElementById('timeline'); return e.scrollWidth - e.clientWidth; });
+    ok(tlBox <= 0, 'timeline overflows its box by ' + tlBox + 'px');
+    await overflow('index with timeline');
+    if (shots) await page.locator('#timeline').screenshot({ path: path.join(shots, 'timeline-' + name + '.png') });
 
     /* print view */
     await page.locator('#printbtn').click();

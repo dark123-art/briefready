@@ -4,6 +4,7 @@
   'use strict';
   const B = window.BriefReady, $ = (id) => document.getElementById(id);
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
+  const hints = B.parseShareHints(location.hash);
   const questions = B.parseShare(location.hash), brief = B.parseShareBrief(location.hash), chg = B.parseChange(location.hash);
   let chgDecision = '';
   const TYPE = { added: 'Added', changed: 'Changed', removed: 'Removed from scope' };
@@ -55,7 +56,9 @@
       area.oninput = refresh;
       boxes.push(area);
       const pr = pills(i, area);
-      return el('div', { className: 'ask' }, el('label', { htmlFor: 'a' + i }, el('strong', { textContent: (i + 1) + '. ' }), q), ...(pr ? [pr] : []), area);
+      const label = el('label', { htmlFor: 'a' + i }, el('strong', { textContent: (i + 1) + '. ' }), q);
+      if (hints[i]) label.append(el('span', { className: 'qhint', lang: /[\u0900-\u097F]/.test(hints[i]) ? 'hi' : 'hi-Latn', textContent: hints[i] }));
+      return el('div', { className: 'ask' }, label, ...(pr ? [pr] : []), area);
     }));
     $('approvecard').hidden = !!chg && !questions.length && !brief.length;
     $('briefcard').hidden = !brief.length;
