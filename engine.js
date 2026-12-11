@@ -159,7 +159,93 @@
   /* A range such as "15-20 hazaar" is returned as the text "15000-20000", so it never equals a single amount. */
   const mult = (u) => !u ? 1 : u === 'k' || /^(?:haz|haj|thou|हज)/.test(u) ? 1e3 : /^(?:lakh|lac|लाख)/.test(u) ? 1e5 : /^(?:cr|करोड)/.test(u) ? 1e7 : 1;
   const AMT = '(\\d[\\d,]*(?:\\.\\d+)?)\\s?(k|hazaar|hazar|hajar|hajaar|thousand|हजार|lakhs?|lacs?|lac|लाख|crores?|cr|करोड़|करोड)?(?![a-z])';
+  /* ---- Spoken Indian numbers and fractions: "sawa do lakh", "saadhe teen lakh", "डेढ़ लाख", "pachas hazaar" ----
+     Number words (Romanized and Devanagari) before hazaar / lakh / crore, plus the colloquial fractions dedh (1.5), dhai (2.5),
+     sawa (+0.25), saadhe (+0.5) and paune (-0.25). Spellings are listed folded, so nukta and chandrabindu variants match too.
+     A chain such as "do lakh pachas hazaar" is one amount (units must fall in order), and two bare numbers such as "do teen lakh" are a range.
+     Matching runs on the folded text and hits are mapped back by all(), so every quote keeps its exact UTF-16 offsets. */
+  const NUMWORDS = [
+    [1, 'ek ik एक'], [2, 'do दो'], [3, 'teen tin तीन'], [4, 'char chaar चार'], [5, 'paanch panch paach पांच पाँच'], [6, 'chhe chhah chhah chah छह छः छे'],
+    [7, 'saat सात'], [8, 'aath aat आठ'], [9, 'nau नौ'], [10, 'das dus दस'], [11, 'gyarah gyaarah ग्यारह'], [12, 'barah baarah बारह'], [13, 'terah तेरह'],
+    [14, 'chaudah chaudha चौदह'], [15, 'pandrah pandra पंद्रह पन्द्रह'], [16, 'solah सोलह'], [17, 'satrah सत्रह'], [18, 'atharah athaarah अठारह'],
+    [19, 'unnees unnis उन्नीस'], [20, 'bees बीस'], [25, 'pachees pacchis pachchis पच्चीस'], [30, 'tees tis तीस'], [40, 'chalis chaalis चालीस'],
+    [50, 'pachas pachaas पचास'], [60, 'saath साठ'], [70, 'sattar सत्तर'], [75, 'pachattar pachhattar पचहत्तर'], [80, 'assi अस्सी'], [90, 'nabbe nabbay नब्बे']
+  ];
+  const NUMVAL = {};
+  for (const [v, ws] of NUMWORDS) for (const w of ws.split(' ')) NUMVAL[folded(w)] = v;
+  const SAU = 'sau|sao|सौ';
+  const FRACVAL = { dedh: 1.5, derh: 1.5, 'डेढ': 1.5, dhai: 2.5, dhaai: 2.5, adhai: 2.5, adhaai: 2.5, 'ढाई': 2.5, 'अढाई': 2.5 };
+  const FRAC_ADD = { sawa: 0.25, sava: 0.25, 'सवा': 0.25, saadhe: 0.5, sadhe: 0.5, saade: 0.5, sade: 0.5, 'साढे': 0.5, paune: -0.25, poune: -0.25, pone: -0.25, 'पौने': -0.25 };
+  const alt = (words) => words.slice().sort((a, b) => b.length - a.length).join('|');
+  const SW = '(?:' + alt(Object.keys(NUMVAL)) + ')';
+  const SNUM = '(?:' + SW + '|' + NUM_HI + ')';
+  /* A number: "50", "pachas", "sau", "do sau", "ek sau pachas". */
+  const SNT = '(?:' + SNUM + '\\s+(?:' + SAU + ')(?:\\s+' + SW + ')?|(?:' + SAU + ')(?:\\s+' + SW + ')?|' + SW + '|' + NUM_HI + ')';
+  const SNTW = '(?:' + SW + '\\s+(?:' + SAU + ')(?:\\s+' + SW + ')?|(?:' + SAU + ')(?:\\s+' + SW + ')?|' + SW + ')';
+  const FR_WHOLE = '(?:' + alt(Object.keys(FRACVAL).concat(['sawa', 'sava', 'सवा'])) + ')';
+  const FR_NEEDS = '(?:' + alt(Object.keys(FRAC_ADD)) + ')';
+  const S_CR = '(?:crores?|करोड़|करोड)', S_LK = '(?:lakhs?|lacs?|लाख)', S_HZ = '(?:hazaar|hazar|hajar|hajaar|thousand|हज़ार|हजार)';
+  const sFirst = (u) => '(?:' + FR_WHOLE + '\\s+' + u + '|' + FR_NEEDS + '\\s+' + SNT + '\\s+' + u
+    + '|' + SNT + '(?:\\s*(?:-|–|to|se|से)\\s*' + SNT + ')?\\s+' + u + '|' + SNTW + '\\s+' + SNTW + '\\s+' + u + ')';
+  const sTail = (u) => '(?:\\s+(?:(?:aur|और|plus)\\s+)?' + SNT + '\\s+' + u + ')?';
+  const SPOKEN = '(?:(?:₹|rs\\.?|inr|रु\\.?)\\s?)?(?<!(?:' + SW + '|' + FR_WHOLE + '|' + FR_NEEDS + '|' + SAU + ')\\s+)(?:'
+    + sFirst(S_CR) + sTail(S_LK) + sTail(S_HZ) + '|' + sFirst(S_LK) + sTail(S_HZ) + '|' + sFirst(S_HZ) + ')'
+    + '(?:\\s+' + RUPEE_WORD + ')?(?:\\s+' + CAP_WORD + ')?';
+  const TRAIL = new Set('rupaye rupay rupaiye rupee rupees rs tak ke andar ander se kam रुपये रुपए रुपया रु तक के अंदर से कम'.split(' ').map(folded));
+  const SEP = new Set(['-', '–', 'to', 'se', 'से']);
+  const rankOf = (u) => mult(u) === 1e7 ? 3 : mult(u) === 1e5 ? 2 : 1;
+  const round6 = (n) => Math.round(n * 1e6) / 1e6;
+  /* Parse text that SPOKEN matched. Returns { value (number, or "lo-hi" for a range), words, groups } or null when it is not a clean amount. */
+  function spokenParse(text) {
+    const toks = folded(String(text)).toLowerCase().match(/\d[\d,]*(?:\.\d+)?|[-–]|[^\s\d\-–]+/g) || [];
+    while (toks.length && /^(?:₹|rs\.?|inr|रु\.?)$/.test(toks[0])) toks.shift();
+    while (toks.length && TRAIL.has(toks[toks.length - 1])) toks.pop();
+    let i = 0, words = false;
+    const isNum = (t) => t !== undefined && /^\d/.test(t), isWord = (t) => t !== undefined && Object.prototype.hasOwnProperty.call(NUMVAL, t);
+    const isUnit = (t) => t !== undefined && /^(?:hazaar|hazar|hajar|hajaar|thousand|हजार|lakhs?|lacs?|लाख|crores?|करोड)$/.test(t);
+    const isSau = (t) => t === 'sau' || t === 'sao' || t === 'सौ';
+    const one = (t) => isNum(t) ? parseFloat(t.replace(/,/g, '')) : NUMVAL[t];
+    /* One number: "50", "pachas", "sau", "do sau", "ek sau pachas". Returns null when there is none. */
+    const nt = () => {
+      let v;
+      if (isSau(toks[i])) { v = 100; i++; words = true; } else if (isNum(toks[i]) || isWord(toks[i])) { v = one(toks[i]); if (!isNum(toks[i])) words = true; i++; if (isSau(toks[i])) { v *= 100; i++; words = true; } else return v; } else return null;
+      if (isWord(toks[i])) { v += NUMVAL[toks[i]]; i++; }
+      return v;
+    };
+    const groups = []; let value = null, range = false;
+    while (i < toks.length) {
+      if (groups.length) { if (toks[i] === 'aur' || toks[i] === 'और' || toks[i] === 'plus') i++; }
+      let n, n2 = null;
+      const t = toks[i];
+      if (!groups.length && Object.prototype.hasOwnProperty.call(FRACVAL, t)) { n = FRACVAL[t]; i++; words = true; }
+      else if (!groups.length && Object.prototype.hasOwnProperty.call(FRAC_ADD, t)) {
+        const d = FRAC_ADD[t]; i++; words = true;
+        if (isUnit(toks[i])) { if (d < 0) return null; n = 1 + d; } else { const b = nt(); if (b === null || b >= 100) return null; n = b + d; }
+      } else {
+        n = nt(); if (n === null) return null;
+        if (!isUnit(toks[i]) && !groups.length) {
+          const bare = isNum(toks[i - 1]) || isNum(toks[i]);
+          if (SEP.has(toks[i])) { i++; n2 = nt(); } else if (!isNum(toks[i]) && isWord(toks[i]) && !bare) { n2 = nt(); }
+          if (n2 === null) return null;
+          range = true;
+        }
+      }
+      const u = toks[i];
+      if (!isUnit(u)) return null;
+      i++;
+      const k = mult(u);
+      groups.push({ lo: round6(n * k), hi: n2 === null ? null : round6(n2 * k), rank: rankOf(u) });
+    }
+    if (!groups.length) return null;
+    for (let g = 1; g < groups.length; g++) if (groups[g].rank >= groups[g - 1].rank) return null;
+    if (range) { if (groups.length !== 1) return null; value = groups[0].lo + '-' + groups[0].hi; } else value = round6(groups.reduce((a, g) => a + g.lo, 0));
+    return { value, words, groups: groups.length };
+  }
+  /* Hits that are new to the digit patterns: anything with a number word or fraction, or a chain such as "2 lakh 50 hazaar". */
+  const spokenHits = (text) => all(ure(SPOKEN), text).filter((h) => { const r = spokenParse(h.t); return r && (r.words || r.groups > 1); });
   const amount = (v) => {
+    const sp = spokenHits(String(v))[0];
+    if (sp) { const r = spokenParse(sp.t); if (r) return r.value; }
     const t = folded(String(v)).toLowerCase();
     const m = new RegExp(AMT + '(?:\\s?(?:-|–|to|se|से)\\s?(?:₹|rs\\.?)?\\s?' + AMT + ')?', 'i').exec(t);
     if (!m) return null;
@@ -389,12 +475,12 @@
         taken.push([h.i, h.i + h.t.length]);
         add(Object.assign({ category: 'Date', key: 'looseDate', field: 'Relative date', value: h.t, label: 'Unclear', priority: 20, question: 'What exact calendar date do you mean by "' + h.t + '"?' }, at(h)));
       }
-      for (const h of merge(all(MONEY, s.text), all(ure(MONEY_HI), s.text))) {
+      for (const h of merge(all(MONEY, s.text), all(ure(MONEY_HI), s.text), spokenHits(s.text))) {
         if (!HAS_CURRENCY.test(h.t) && ure(COUNT_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length)))) continue;
         /* "20k tak" is a ceiling and "15-20 hazaar" a range, so neither is a firm budget. The cap word must touch the amount:
            in "kal tak 20000" the "tak" belongs to the date. */
         const soft = /\b(?:around|about|roughly|approx\w*|under|up to|max\w*)\b|\d\s?(?:k|hazaar|hazar|hajar|thousand|lakhs?|lacs?)?\s?(?:-|–|to|se)\s?(?:₹|\$|rs\.?)?\s?\d/i.test(folded(s.text))
-          || ure(CAP_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(CAP_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(CAP_WORD, 'iu').test(folded(h.t));
+          || ure(CAP_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(CAP_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(CAP_WORD, 'iu').test(folded(h.t)) || typeof amount(h.t) === 'string';
         const firm = polarity(s.text, h.i, h.i + h.t.length) === 'plain' && !soft;
         add(Object.assign({ category: 'Budget', key: 'budget', field: 'Budget', value: h.t, priority: 22 }, at(h),
           firm ? {} : { label: 'Unclear', question: 'What is the firm budget? You wrote "' + s.text + '"' }));
@@ -478,6 +564,7 @@
   const norm = (v) => folded(String(v)).toLowerCase().replace(/\(.*?\)|[,\s]|(?:st|nd|rd|th)\b/g, '');
   const conflictKey = (c) => {
     if (c.key === 'm:revisions') { const n = countOf(c.value); if (n !== null) return 'n:' + n; }
+    if (c.key === 'budget' && amount(c.value) !== null) return 'a:' + amount(c.value);
     return SINGLE.includes(c.key) ? norm(c.value) : String(!!c.excluded);
   };
   /* Two different confirmed statements about the same thing are a conflict the user must resolve. */
@@ -722,7 +809,7 @@
         if (!same.length) add('invented', name + ' was not found in the client\'s words.');
         else if (!ok.length) add('unsettled', name + ' is not settled by the client.', same[0]);
         else if (SINGLE.includes(it.key)) {
-          const m = ok.find((c) => norm(c.value) === norm(it.value));
+          const m = ok.find((c) => it.key === 'budget' && amount(c.value) !== null && amount(it.value) !== null ? amount(c.value) === amount(it.value) : norm(c.value) === norm(it.value));
           if (m) add('backed', name + ' matches.', m); else add('contradicts', name + ' differs from what the client wrote.', ok[0]);
         } else if (it.category === 'Feature' || it.category === 'Deliverable') {
           const no = excludedLine || !!it.excluded;
@@ -730,7 +817,8 @@
           if (m) add('backed', name + ' matches.', m); else add('contradicts', name + (no ? ' is excluded here, but the client asked for it.' : ' is included here, but the client said no.'), ok[0]);
         } else add('backed', name + ' matches.', ok[0]);
       }
-      const nums = (folded(line).match(/\d[\d,]*/g) || []).filter((n) => !known.has(n) && !words(source.replace(/,/g, '')).includes(n.replace(/,/g, '')));
+      const amounts = said.filter((c) => c.key === 'budget').map((c) => amount(c.value)).filter((a) => typeof a === 'number');
+      const nums = (folded(line).match(/\d[\d,]*/g) || []).filter((n) => !amounts.includes(Number(n.replace(/,/g, ''))) && !known.has(n) && !words(source.replace(/,/g, '')).includes(n.replace(/,/g, '')));
       if (nums.length) findings.push({ verdict: 'invented', text: 'Number(s) the client never wrote: ' + nums.join(', '), evidence: '', source: null });
       const extra = [...new Set(words(line))].filter((w) => !known.has(w) && !COMMON.has(w) && !/^\d+$/.test(w));
       let verdict = findings.reduce((v, f) => RANK[f.verdict] > RANK[v] ? f.verdict : v, 'backed');
