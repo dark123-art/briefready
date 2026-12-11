@@ -76,7 +76,7 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     /* ---- index.html ---- */
     await page.goto(url('index.html'));
     await page.locator('#exhi').click();
-    const riskHi = await page.locator('#quoterisk').textContent();
+    const riskHi = (await page.locator('#quoterisk').textContent()).replace(/\s+/g, ' ').trim();
     report.push(name + ' index: Hinglish demo risk -> ' + riskHi.slice(0, 60));
     ok(/Wait before quoting: 2 budget traps/.test(riskHi) && /ceiling or a range/.test(riskHi) && /Diwali se pehle/.test(riskHi), 'risk banner for the Hinglish demo');
     await page.locator('#exhn').click();
@@ -90,13 +90,31 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     ok(/^Protected on \d \/ 6 disputes$/.test(dScore), 'stress-test score line: ' + dScore);
     ok((await page.locator('#disputelist li').count()) === 6, 'six dispute rows');
     ok(/Exposed/.test(await page.locator('#disputelist li').nth(5).textContent()), 'post-approval dispute is exposed before sealing');
+    /* Round 3 polish: the three long panels start collapsed to one line, so the points sit right under the step 2 heading */
+    ok(await page.evaluate(() => ['riskdetails', 'disputedetails', 'tldetails'].every((id) => !document.getElementById(id).open)), 'risk, stress-test and timeline panels start collapsed');
+    const gap = await page.evaluate(() => document.getElementById('points').getBoundingClientRect().top - document.getElementById('h-rev').getBoundingClientRect().top);
+    report.push(name + ' index: first point sits ' + Math.round(gap) + 'px below the step 2 heading'); ok(gap < 400, 'points are pushed ' + Math.round(gap) + 'px below the step 2 heading');
+    ok(await page.locator('#points .point').first().isVisible() && /^Protected on \d \/ 6 disputes$/.test(dScore) && /\u2014 click to expand/.test(await page.locator('#disputedetails > summary').textContent()), 'collapsed one-line summaries are readable');
+    ok(/Start here \u2014 no login or account needed\./.test(await page.locator('#starthere').textContent()) && /Or load a sample:/.test(await page.locator('.samples').textContent()) && (await page.locator('#starthere').boundingBox()).y < (await page.locator('#h-in').boundingBox()).y, 'start line above step 1 and a labelled sample row');
+    ok(await page.locator('#langnotice').isHidden(), 'no language notice for a supported request');
     const dBox = await page.evaluate(() => { const e = document.getElementById('disputesim'); return e.scrollWidth - e.clientWidth; });
     ok(dBox <= 0, 'stress-test panel overflows its box by ' + dBox + 'px');
+    await page.locator('#disputedetails > summary').click();
+    ok(await page.locator('#disputelist li').first().isVisible(), 'expanding the stress-test shows its rows');
     await page.locator('#disputelist li').first().locator('button.dgo').first().click();
     ok((await page.locator('mark.on').count()) > 0, 'an evidence button highlights the words in the original wording');
     await page.locator('#example').click();
     ok(/Wait before quoting/.test(await page.locator('#quoterisk').textContent()), 'english example has traps');
     await page.locator('#exhi').click();
+
+    /* Unsupported language: a visible amber notice and no invented Confirmed point */
+    await page.locator('#request').fill('\u0B8E\u0B99\u0BCD\u0B95\u0BB3\u0BC1\u0B95\u0BCD\u0B95\u0BC1 \u0B92\u0BB0\u0BC1 \u0BAA\u0BC7\u0B95\u0BCD\u0B95\u0BB0\u0BBF \u0B87\u0BA3\u0BC8\u0BAF\u0BA4\u0BB3\u0BAE\u0BCD \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD. \u0BAA\u0B9F\u0BCD\u0B9C\u0BC6\u0B9F\u0BCD 30000 \u0BB0\u0BC2\u0BAA\u0BBE\u0BAF\u0BCD.');
+    await page.locator('#go').click();
+    ok(await page.locator('#langnotice').isVisible() && /^Language not recognised\. Rules support English, Romanized Hinglish and Devanagari Hindi only/.test((await page.locator('#langnotice').textContent()).trim()), 'Tamil request shows the language notice');
+    ok((await page.locator('#points article.confirmed').count()) === 0, 'no invented Confirmed point for an unsupported language');
+    await overflow('index with language notice');
+    await page.locator('#exhi').click();
+    ok(await page.locator('#langnotice').isHidden(), 'the notice goes away for a Hinglish request');
 
     /* Client hints: suggested for Hinglish and Hindi, off until ticked, and carried to client.html without touching the pills */
     for (const [demo, word, script] of [['#exhi', 'Hinglish', 'hi-Latn'], ['#exhn', 'Hindi', 'hi'], ['#example', '', '']]) {
@@ -171,6 +189,7 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     ok(/Conflicted/.test(await page.locator('#timeline > li').nth(2).textContent()), 'the adopted change shows its conflicts');
     await page.locator('#points button', { hasText: 'Conflict: keep this one' }).first().click();
     ok((await page.locator('#timeline > li').last().textContent()).includes('Resolved'), 'resolving a conflict adds a step');
+    await page.locator('#tldetails > summary').click();
     await page.locator('#timeline button.quote').first().click();
     ok((await page.locator('mark.on').count()) > 0, 'a timeline quote highlights the words');
     const tlBox = await page.evaluate(() => { const e = document.getElementById('timeline'); return e.scrollWidth - e.clientWidth; });
@@ -194,6 +213,18 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     await page.emulateMedia({ media: 'screen' });
     await overflow('index after flow');
     if (shots) await page.screenshot({ path: path.join(shots, 'index-' + name + '.png'), fullPage: true });
+
+    /* Saved copy on this device: a good one comes back, a damaged one is cleared without an error */
+    await page.locator('#request').fill('We need a website for a florist. Budget is Rs 30,000.');
+    await page.locator('#go').click(); await page.locator('#save').check();
+    await page.reload();
+    ok(await page.locator('#results').isVisible() && (await page.locator('#request').inputValue()).startsWith('We need a website for a florist'), 'a saved review is restored after a reload');
+    for (const bad of ['{"state":{"sources":[7]},"edited":{},"text":{}}', '{"state":{"sources":["x"],"claims":[1]},"edited":{},"text":{}}', '{"state":{"sources":["x"],"claims":[]},"edited":null,"text":{}}', '{"state":', 'null']) {
+      await page.evaluate((v) => localStorage.setItem('briefready', v), bad);
+      await page.reload();
+      ok(await page.locator('#results').isHidden() && (await page.evaluate(() => localStorage.getItem('briefready'))) === null, 'damaged saved copy is cleared: ' + bad);
+    }
+    report.push(name + ' index: saved copy restored; 5 damaged copies cleared without errors');
     await ctx.close();
   }
   await browser.close();

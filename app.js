@@ -98,10 +98,11 @@
   function renderRisk() {
     const r = B.quoteRisk(state), box = $('quoterisk');
     box.className = 'point risk ' + (r.ready ? 'risk-ready' : 'risk-wait');
+    $('risksummary').textContent = r.ready ? 'Ready to quote' : 'Wait before quoting: ' + r.count + ' trap' + (r.count === 1 ? '' : 's');
     const kids = [el('p', {}, el('strong', { textContent: r.headline }))];
     if (r.traps.length) kids.push(el('ul', {}, ...r.traps.map((t) => el('li', {}, el('strong', { textContent: t.title + '. ' }), t.detail, el('br'), el('span', { className: 'fine', textContent: 'Ask: ' + t.ask })))));
     kids.push(el('p', { className: 'fine', textContent: 'This checks five common traps only (change rounds, hosting, budget, deadline, references). It does not price the work.' }));
-    box.replaceChildren(...kids);
+    $('riskbody').replaceChildren(...kids);
   }
   /* Dispute Stress-Test panel. Text only (textContent); the evidence buttons reuse the same jumps as the highlighter. */
   function sealIntact() {
@@ -112,6 +113,8 @@
     const list = $('disputelist'), score = $('disputescore');
     if (!list || !score) return;
     if (!state) { list.replaceChildren(); score.textContent = ''; return; }
+    const dd = $('disputedetails');
+    if (dd && !dd.ontoggle) dd.ontoggle = () => { $('disputehint').textContent = dd.open ? 'click to collapse' : 'click to expand'; };
     const res = B.disputeSim(state, sealIntact()), sc = B.disputeScore(res);
     score.textContent = sc.headline;
     score.className = 'dscore ' + (sc.shielded === sc.total ? 'dall' : 'dsome');
@@ -173,7 +176,9 @@
     return li;
   }
   function renderTimeline() {
-    $('timeline').replaceChildren(...B.timeline(state).map((s) => {
+    const steps = B.timeline(state);
+    $('h-tl').textContent = 'Scope Evolution Timeline (' + steps.length + ' step' + (steps.length === 1 ? '' : 's') + ')';
+    $('timeline').replaceChildren(...steps.map((s) => {
       const li = el('li', { className: 'tl-step tl-' + s.kind }, el('h3', { textContent: s.title }));
       if (s.note) li.append(el('p', { className: 'fine', textContent: s.note }));
       if (s.items.length) li.append(el('ul', {}, ...s.items.map(timelineItem)));
@@ -183,10 +188,18 @@
     }));
   }
 
+  /* "Language not recognised": the rules found nothing in a request that is clearly in another script or language. Text only. */
+  function renderLangNotice() {
+    const u = state ? B.unsupportedLang(state) : { unsupported: false, message: '' };
+    $('langnotice').textContent = u.unsupported ? u.message : '';
+    $('langnotice').hidden = !u.unsupported;
+    return u.unsupported;
+  }
   function render() {
     $('results').hidden = !state;
     if (!state) return;
     renderSources();
+    renderLangNotice();
     const live = state.claims.filter((c) => !c.dropped);
     const order = { Unclear: 1, Missing: 2, Confirmed: 0 };
     renderThreadBar();
@@ -235,7 +248,8 @@
   $('go').onclick = () => {
     const t = $('request').value.trim();
     if (!t) { say('Paste a request first.'); $('request').focus(); return; }
-    reset(); $('linkbox').hidden = true; $('linkbox').value = ''; state = B.analyze(t); render(); say('Review ready.'); persist();
+    reset(); $('linkbox').hidden = true; $('linkbox').value = ''; state = B.analyze(t); render();
+    say(B.unsupportedLang(state).unsupported ? 'Review ready, but the language was not recognised. See the amber notice at the top of step 2.' : 'Review ready.'); persist();
     $('results').scrollIntoView({ behavior: 'smooth' });
   };
   const loadExample = (t) => { $('request').value = t; $('go').click(); };
@@ -452,11 +466,38 @@
     catch (e) { out.hidden = true; $('benchsummary').textContent = 'Benchmark could not run: ' + e.message; }
   };
 
-  const saved = store((s) => JSON.parse(s.getItem(KEY)));
-  if (saved && saved.state) {
-    state = saved.state; Object.assign(edited, saved.edited); $('save').checked = true; $('request').value = state.sources[0];
-    for (const c of state.claims) c.id = c.id || 'c' + Math.random();
-    render(); for (const k in edited) if (edited[k]) $(k).value = saved.text[k];
-    showDrift();
+  /* Startup restore. Saved data can be corrupted, cut short, written by an older version or edited by hand, so nothing is assigned
+     or rendered until its shape is checked; anything off clears the saved copy and starts fresh without throwing. */
+  const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const LABELS = ['Confirmed', 'Unclear', 'Missing'];
+  function restorable(saved) {
+    if (!isObj(saved) || !isObj(saved.state) || !isObj(saved.edited) || !isObj(saved.text)) return false;
+    const st = saved.state;
+    if (!Array.isArray(st.sources) || !st.sources.length || !st.sources.every((x) => typeof x === 'string')) return false;
+    if (!Array.isArray(st.claims)) return false;
+    if (!st.claims.every((c) => isObj(c) && LABELS.includes(c.label) && typeof c.field === 'string' && typeof c.value === 'string' && typeof c.category === 'string' && Array.isArray(c.readings))) return false;
+    if (st.thread !== undefined && !(isObj(st.thread) && Array.isArray(st.thread.speakers) && isObj(st.thread.roles))) return false;
+    if (st.lastSeal !== undefined && st.lastSeal !== null && !(isObj(st.lastSeal) && typeof st.lastSeal.id === 'string' && typeof st.lastSeal.text === 'string')) return false;
+    for (const k of Object.keys(edited)) {
+      if (saved.edited[k] !== undefined && typeof saved.edited[k] !== 'boolean') return false;
+      if (saved.text[k] !== undefined && typeof saved.text[k] !== 'string') return false;
+      if (saved.edited[k] === true && typeof saved.text[k] !== 'string') return false;
+    }
+    return true;
   }
+  const startFresh = (why) => { state = null; for (const k in edited) edited[k] = false; store((s) => s.removeItem(KEY)); $('save').checked = false; $('request').value = ''; render(); if (why) say(why); };
+  (function restore() {
+    const raw = store((s) => s.getItem(KEY));
+    if (raw === null || raw === undefined) return;
+    let saved = null;
+    try { saved = JSON.parse(raw); } catch (e) { saved = null; }
+    if (!restorable(saved)) { startFresh('The copy saved on this device was damaged or incomplete, so it was cleared. Paste a request to start again.'); return; }
+    try {
+      state = saved.state; for (const k of Object.keys(edited)) if (typeof saved.edited[k] === 'boolean') edited[k] = saved.edited[k];
+      $('save').checked = true; $('request').value = state.sources[0];
+      for (const c of state.claims) c.id = c.id || 'c' + Math.random();
+      render(); for (const k in edited) if (edited[k]) $(k).value = saved.text[k];
+      showDrift();
+    } catch (e) { startFresh('The copy saved on this device could not be opened, so it was cleared. Paste a request to start again.'); }
+  })();
 })();

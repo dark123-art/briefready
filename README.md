@@ -1,6 +1,6 @@
 # BriefReady: no quote, no claim
 
-Team Duo (Sanjeev, leader; Dominic). CodeAstra India 2026, Round 2.
+Team Duo (Sanjeev, leader; Dominic). CodeAstra India 2026, Round 3.
 
 Live site: https://dark123-art.github.io/briefready/
 Repository: https://github.com/dark123-art/briefready
@@ -8,13 +8,34 @@ Repository: https://github.com/dark123-art/briefready
 Paste a client's project request. BriefReady returns a draft brief that separates Confirmed, Unclear and Missing points, quotes the original wording, builds a deliverables checklist and writes numbered questions for the client. Everything can be edited and copied.
 
 ## Run it
-Open `index.html` in a browser. No install, build step, account or API key.
+Everything below works on a fresh clone. No install, build step, account or API key is needed for the app itself.
 
-Tests (Node 18 or later, 568 tests): `node --test tests/*.test.js`
+```
+git clone https://github.com/dark123-art/briefready.git
+cd briefready
 
-Tests per file: engine 112, phase2 97, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, dispute 38, bench 33, phase6 18, phase4 11.
+# 1. Use the app: open the page in any browser (double-click it, or use one of these)
+open index.html                 # macOS
+xdg-open index.html             # Linux
+start index.html                # Windows
 
-Optional browser check (needs Playwright and Chromium, not part of the test run): `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375x812 and 1280x800, taps the answer pills, answers a `#chg=` scope change, loads the demos, builds the change approval link, seals and re-seals, turns client hints on and opens the hinted link, checks the timeline after an adopted change and a resolved conflict, renders the print view to an A4 PDF to count pages, and fails on console errors, horizontal overflow, tap targets under 44 px or any request that is not a local file.
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 638 tests
+node --test tests/*.test.js
+
+# 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
+node tests/benchmark.js
+
+# 4. Optional browser check (needs Playwright and Chromium; not part of the test run)
+node tests/render-check.js ./shots
+```
+
+Start with "Try an example" at the top of the page: a full review appears in about 10 seconds, with no login. If you have only a `.bundle` file, run `git clone briefready.bundle briefready` first.
+
+Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, dispute 38, bench 33, phase6 18, phase4 11.
+
+`tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
+
+Browser check: `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375x812 and 1280x800, taps the answer pills, answers a `#chg=` scope change, loads the demos, builds the change approval link, seals and re-seals, turns client hints on and opens the hinted link, checks the timeline after an adopted change and a resolved conflict, shows the "Language not recognised" notice for a Tamil request, restores a good saved copy and clears five damaged ones, renders the print view to an A4 PDF to count pages, and fails on console errors, horizontal overflow, tap targets under 44 px or any request that is not a local file.
 
 Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index.html` and click "Run benchmark" at the bottom of the page. Both call the same file, `bench.js`, so they print identical numbers.
 
@@ -34,7 +55,7 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Scope Change Guard: paste a later client message; each point is marked added, changed, removed from scope, not settled or already in the brief, with the client's quote, and a change note is drafted for approval. Nothing changes until you add it to the brief
 - Approval Seal: freeze an approved brief with the client's approval quote, any still-open items, a date and a SHA-256 seal number so any later character change fails verification (does not prove who approved)
 - Invention Detector: paste any brief (chatbot or human) and see lines that add to, contradict or are not settled by the client's words
-- Optional save on this device (off by default), clear all, mobile layout
+- Optional save on this device (off by default), clear all, mobile layout. A saved copy is shape-checked before it is used (sources are text, points have a label, field, value and readings, `edited` and `text` are objects); a damaged, cut-off or incomplete copy is cleared and the page starts fresh with a message, never an error
 - Benchmark runner (Round 3): 50 hand-labelled requests scored for precision, recall, F1, status errors and Evidence Lock, in Node or with one button in the page; see "Measured benchmark" below
 - Hindi, Romanized Hinglish and Devanagari requests (Round 3, rules engine only): deliverables, features, vague wording with plain-language reasons, negation after the item ("blog nahi chahiye", "mat daalo", "hata do", "bina ... ke"), hedging ("shayad", "soch rahe hain", "dekhna padega"), budgets ("20k tak", "15-20 hazaar", "1.5 lakh") and dates ("agle hafte", "Diwali se pehle", "kal tak"). Quotes and character positions come from the client's own characters in every script, so the Evidence Lock works the same way. Approval Seal accepts Hindi/Hinglish approvals ("theek hai shuru karo", "approved hai") and refuses holds ("ruko", "abhi nahi", "baad mein", "cancel")
 - Phase 2 rules fixes (Round 3): hosting and domain statements in English, Hinglish and Devanagari ("my own domain", "hosting and the domain", "Hosting aur domain aap dekh lena", "होस्टिंग और डोमेन आप देख लेना"; "no hosting" is a Confirmed exclusion); "dekh lena" after hosting is read as who handles it, not as vague wording; "aap dekh" no longer counts as a client responsibility; "logo bhi hum denge" / "लोगो भी हम देंगे" / "and send the logo" are client responsibilities, not a Logo deliverable; a negation or hedge now carries along a comma list ("not asking for SEO, hosting, or a mobile app"); follower and view counts in Hindi ("20 हज़ार फॉलोअर्स") are not budgets; compact ranges "10k-15k" and "8-12k" stay Unclear; Hinglish and Hindi revisions ("Do baar changes free", "दो बार बदलाव मुफ़्त") and named approvers ("Approval humare director Mehta ji denge", "अप्रूवल हमारे मैनेजर शर्मा जी देंगे"); every distinct vague word is flagged, not only the first of each pattern
@@ -53,6 +74,9 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 
 - Hinglish/Hindi client hints (step 3, off by default): a short translation under each English question on `client.html`. The tool suggests the box when the request or a reply contains Devanagari or Romanized Hinglish, and picks Hindi script for Devanagari, otherwise Hinglish. The English question strings, the (a)/(b)/(c) answer pills, "Copy questions" and the Reply Loop are unchanged; hints travel in a separate `h=` part of the link, and with the box off the link is the same as before
 - Scope Evolution Timeline (`timeline(state)`): the original request or chat, each client reply, adopted scope changes, conflict choices, your own edits, AI Second Read additions and each seal, oldest first. Each step lists the points confirmed, excluded (or flipped), conflicted, resolved, removed or reopened, with a button that highlights the client's words; each later seal lists only what differs from the one before
+
+- Language not recognised (Round 3 polish, `unsupportedLang(state)` in `engine.js`): when a pasted request is clearly in another script (Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Arabic, Cyrillic, Chinese/Japanese/Korean, Thai, Greek, Hebrew and similar) or in Spanish, French, German, Portuguese or Italian, and the rules extracted no point from it, an amber notice at the top of step 2 says so and points to the optional AI Second Read. `analyze()` is unchanged, so nothing is invented for such text; the review shows only the generic Missing checklist. See "Why other languages are declared unsupported"
+- Decluttered steps 1 and 2 (Round 3 polish): "Start here — no login or account needed." sits above step 1; "Try an example" stays beside Review request and the Hinglish, Hindi and WhatsApp demos sit under "Or load a sample:". In step 2 the Safe to Quote? list, the Dispute Stress-Test rows and the Scope Evolution Timeline are collapsed `<details>` with one-line summaries ("Wait before quoting: N trap(s)" or "Ready to quote"; "Dispute Stress-Test: Protected on X / 6 disputes — click to expand"; "Scope Evolution Timeline (N steps)"), so the Confirmed / Unclear / Missing points start right under them. The timeline moved from its own card to the bottom of step 2. AI Second Read is labelled "experimental, untested against live Groq API"
 
 ## Technology
 Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. `ai.js` (Round 3) holds the optional AI Second Read and the gate that checks everything the AI suggests. `bench.js` (Round 3) holds the 50 labelled cases, the scorer and the report text for both Node and the browser; `tests/benchmark.js` is the command-line runner, `tests/overlap.js` checks that no benchmark request copies a unit-test input, and `tests/bench.test.js` tests all of it. No external libraries or datasets run in the product. The rules (everything except `ai.js`) use no AI model. The Round 2 version on `main` has no AI code at all.
@@ -89,6 +113,8 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - The timeline records steps as they happen. A review saved by an earlier version shows "Earlier steps" with no detail, and flipping a chat speaker's role restarts the review and its timeline. A client reversal appears as Conflicted until you choose which statement stands. A seal step is built from the review points, so if you edited the brief text by hand the sealed text can differ (the step says so)
 - A pronoun denial such as "Blog chahiye. Nahi nahi, iski zaroorat nahi" only reaches back to an item in the same or the previous sentence
 - Only listed words and patterns are recognised; check "Sentences not used"
+- "Language not recognised" is a conservative guess from letters and short word lists, not a language identifier. It stays silent when the rules extracted any point (a French request containing "blog" or "site web" is partly read, so no notice), for other Latin-script languages (Turkish, Indonesian, Dutch and others), for very short text, and for text that mixes a supported language with an unsupported one. For a flagged request the Missing checklist below the notice is generic, not drawn from the client's words
+- A saved copy that fails the shape check is cleared, not repaired or migrated, so a review saved by a much older version may be lost; the page says so when it happens
 - A matching quote proves the words exist, not that they were understood correctly
 - Reply answers rely on the client keeping the question numbers
 - Free-text answers are quoted as given and should be read by the user
@@ -112,10 +138,41 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - The print view is as long as the brief: the demo briefs fit one A4 page, a long brief runs to more pages. The save-as-PDF step is the browser's print dialog
 - "hum log" as hosting handler needs a hosting or domain phrase the engine already knows; a bare "domain hum log denge" is not read
 
-## Round 3: three major improvements
-1. **Client Answer Link:** a link that opens the questions as a simple phone form; answers return as a reply the tool can cite.
-2. **Hindi and Hinglish requests:** detect features, vague terms, negation and dates in mixed-language messages, keeping exact quotes.
-3. **Scope Change Guard:** compare a later message with the agreed brief, mark added, removed and changed items, and draft a change note for approval.
+## Round 2 -> Round 3 improvements
+Round 2 (the Round 1 plan, built: Reply Loop, vagueness flags, Invention Detector, Client Answer Link v1, Scope Change Guard v1, Approval Seal) is the base. Round 3 adds the following; every row names where to find it in this repository.
+
+| Round 2 | Round 3 | Where |
+| --- | --- | --- |
+| **Client Answer Link v1:** questions in a link, plain answer boxes | **Client Answer Link v2:** 44 px tap targets, 16 px inputs, progress count, tappable (a)/(b)/(c) answer pills for vague words, optional "I approve / I want changes / Not ready" decision that the Seal accepts or refuses, optional short brief summary inside the link, and a **Change Approval Link** (`client.html#chg=`) that carries the added, changed and removed items with the cost and timeline you typed | `client.html`, `client.js`, `engine.js` (`shareFragment`, `changeFragment`) |
+| English only; "Hindi" and "Hinglish" words were not understood | **Hindi, Romanized Hinglish and Devanagari requests**, rules only: deliverables, features, vague wording, negation after the item ("blog nahi chahiye"), hedging, hosting and domain, revisions, approvers, dates and **spoken Indian budgets** ("20k tak", "1.5 lakh", "sawa do lakh", "डेढ़ लाख"). Quotes and positions come from the client's own characters, so the Evidence Lock works in every script. Optional Hinglish/Hindi hints under each question in the client link | `engine.js` (`ure`, `fold`, spoken-number parser), `tests/hinglish.test.js`, `bench.js` |
+| Other languages: silently produced an empty review | **Declared unsupported instead of guessed:** a visible "Language not recognised" notice (see below) | `engine.js` (`unsupportedLang`), `index.html`, `app.js` |
+| **Scope Change Guard v1:** added / changed / removed, as text | **Scope Change Guard v2:** English, Hinglish and Hindi follow-ups share keys; values are compared as facts ("Do baar changes free" = "Two rounds of revisions", "पाँच पेज" = "5 pages"); every changed item carries a Cost and a Timeline prompt (never an amount) | `engine.js` (`compare`, `changeNote`), `tests/phase2.test.js` |
+| No accuracy number | **50-case benchmark** (Phase 1) and the Phase 2 fixes it exposed: 83.6% to 90.1% F1, 0 overconfident, Evidence Lock 151 of 151 (see "Measured benchmark") | `bench.js`, `tests/benchmark.js` |
+| No AI | **AI Second Read:** opt-in, your own Groq key, gated by the Evidence Lock and Invention Detector. Mocked-`fetch` tests only; never run against the live API | `ai.js`, `tests/ai.test.js` |
+| | **Phase 3:** Safe to Quote? (five traps), Change Approval Link, one-page Print / Save Client PDF, Hinglish and Hindi demos | `engine.js` (`quoteRisk`), `app.js` (`buildPrint`) |
+| | **Phase 4:** Live Evidence Heatmap, WhatsApp Speaker Lock, Seal Tamper Spotlight and seal chain | `engine.js` (`parseThread`, `sourceSpans`), `seal.js` |
+| | **Phase 5:** Adversarial Dispute Stress-Test (6 disputes), Indian spoken-number and fraction budgets, Hinglish/Hindi client hints and the Scope Evolution Timeline | `engine.js` (`disputeSim`, `timeline`, `hintLang`) |
+| | **Round 3 polish (this commit):** saved-copy crash fix, "Language not recognised" notice, decluttered steps 1 and 2, this README | `app.js`, `engine.js`, `index.html`, `styles.css`, `tests/round3_polish.test.js` |
+
+### Why other languages are declared unsupported instead of guessed
+BriefReady's promise is "no quote, no claim": every Confirmed point must be an exact quote from the client's words, found by rules the team can read and test. For Tamil, Telugu, Arabic, Chinese, Spanish and so on the team has no word lists, no hand-labelled test requests and no native-speaker review, so any point the tool produced would be a guess it could not measure. Translating first would be worse: the quote would then be the translation's words, not the client's, and the Evidence Lock would be checking text the client never wrote. So the tool says "Language not recognised" and leaves the review empty of invented points. The optional AI Second Read is offered as the way to try, but it is experimental and has not been run against the live Groq API; its suggestions still pass through the same quote gate.
+
+The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
+
+## Git timeline
+Taken from `git log` on `claude-phase3` (33 commits: 24 under the author name "Sanjeev", 9 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+
+| Date (as recorded) | Commits | What happened |
+| --- | --- | --- |
+| 2026-12-05 | `2eb19e6` to `767b589`, `ddf8025`, `0bbfd52` | Round 2 submission, then reference-link and vision detection, first-screen hint, client responsibilities. An "accuracy evaluation tooling" commit and a line-ending commit were added and then reverted (`520f377`, `0641141`) |
+| 2026-12-06 | `efb7da8`, `2be37df`, `4ee1dfa` | Reply Loop rules, 91 to 93 tests, final Round 2 PDF |
+| 2026-12-07 | `3f293f5` to `c51974f` | Client Answer Link, Scope Change Guard, budget fixes, Approval Seal, Round 2 PDF at 159 tests |
+| 2026-12-09 | `f095d22`, `7a6d498`, `49b758f` | Round 3 Phase 1: Hindi, Hinglish and Devanagari engine; opt-in AI Second Read |
+| 2026-12-10 | `79e8706`, `3a43ced`, `f20149b`, `41222d8`, `516f68e` | 50-case benchmark; Phase 2 fixes, Scope Change Guard v2, Client Answer Link v2; Phase 3; Phase 4 |
+| 2026-12-11 | `ac34e3c` to `5b47fea` | Phase 5: Dispute Stress-Test, spoken-number budgets, hints and Timeline, integration test, README and one wording fix |
+| after `5b47fea` | this commit | Round 3 polish (see above) |
+
+The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 
 ## Measured benchmark (Round 3, rules engine only)
 Run with `node tests/benchmark.js` (or the page button). 50 requests (20 English, 16 Romanized Hinglish, 14 Devanagari Hindi) with 274 hand-written gold items. The cases cover vagueness, negation and hedging, budgets, dates, references and visions, conflicting statements, platforms, responsibilities, and many items that are not in the tool's fixed word lists. Nothing here uses the AI Second Read. `bench.js` (all 50 inputs and every gold label) was not edited in Phase 2.

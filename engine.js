@@ -1457,6 +1457,46 @@
     return out;
   }
 
-  const api = { hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  /* ---- Unsupported-language notice ----
+     The rules read English, Romanized Hinglish and Devanagari Hindi only. When a pasted request is clearly in something else and the rules
+     found nothing in it, the page says so instead of showing an empty review that looks like "the client asked for nothing".
+     This never adds a claim: analyze() is not touched, and unsupportedLang() only reads the finished state.
+     Two cases, both conservative (a false alarm on a supported request is worse than a missed notice):
+       1. Another script (Tamil, Telugu, Kannada, Malayalam, Bengali, Arabic, Cyrillic, CJK ...) holds more of the letters than Latin and
+          Devanagari together, and no point was extracted from the request.
+       2. Latin script with no English or Hinglish word from the lists below, no Devanagari, no point extracted, and at least two common
+          words of Spanish, French, German, Portuguese or Italian. A bare "Hello" or a made-up word is NOT flagged. */
+  const UNSUPPORTED_MESSAGE = 'Language not recognised. Rules support English, Romanized Hinglish and Devanagari Hindi only; other languages are not parsed so nothing is guessed. You can try the optional AI Second Read below with your own Groq key (untested against the live API).';
+  const FOREIGN_SCRIPTS = [['Tamil', 'Tamil'], ['Telugu', 'Telugu'], ['Kannada', 'Kannada'], ['Malayalam', 'Malayalam'], ['Bengali', 'Bengali'], ['Gujarati', 'Gujarati'], ['Gurmukhi', 'Gurmukhi (Punjabi)'], ['Oriya', 'Odia'], ['Sinhala', 'Sinhala'], ['Arabic', 'Arabic'], ['Cyrillic', 'Cyrillic'], ['Greek', 'Greek'], ['Hebrew', 'Hebrew'], ['Thai', 'Thai'], ['Han', 'CJK'], ['Hiragana', 'CJK'], ['Katakana', 'CJK'], ['Hangul', 'CJK'], ['Georgian', 'Georgian'], ['Armenian', 'Armenian']]
+    .map(([sc, label]) => ({ label, re: new RegExp('\\p{Script=' + sc + '}', 'gu') }));
+  const LATIN_RE = /\p{Script=Latin}/gu, DEVA_RE = /\p{Script=Devanagari}/gu;
+  /* Function words only, and none that is also common in Spanish, French, German, Portuguese or Italian (so no "a", "no", "on", "was", "die"). */
+  const EN_WORDS = new Set('the and we our need needs want wants wanted with for is are were please would should could have has had this that these those from you your it its not but be been can my to of by if they their there what which who how when where about into just some any each more'.split(' '));
+  const FOREIGN_WORDS = new Set(('el los las una unos unas para con por que necesitamos necesito queremos quiero nuestro nuestra sitio presupuesto pedidos formulario panadería tienda está son del muy más sin como también pero ' +
+    'les des du pour avec sans besoin nous notre nos votre vos formulaire commande boulangerie est pas ou mais très aussi une ' +
+    'wir brauchen eine einen einem ein der das und ist nicht für mit unsere unser webseite bäckerei bestellformular haben möchten bitte auch aber sehr ohne ' +
+    'nós precisamos uma não orçamento padaria são muito também mas ' +
+    'noi abbiamo bisogno per non gli sito panetteria sono molto anche ma ' +
+    'de la le un').split(' '));
+  function unsupportedLang(state) {
+    const none = { unsupported: false, script: '', message: '' };
+    const text = state && Array.isArray(state.sources) && typeof state.sources[0] === 'string' ? state.sources[0] : '';
+    if (!text.trim() || !Array.isArray(state.claims)) return none;
+    /* Anything the rules extracted from the request itself (not the Missing checklist, not your own or the AI's additions) means the text was read. */
+    if (state.claims.some((c) => c && !c.dropped && c.source === 0 && c.label !== 'Missing' && c.origin !== 'user' && c.origin !== 'ai')) return none;
+    const count = (r) => (text.match(r) || []).length;
+    const latin = count(LATIN_RE), deva = count(DEVA_RE);
+    const other = FOREIGN_SCRIPTS.reduce((m, f) => { m[f.label] = (m[f.label] || 0) + count(f.re); return m; }, {});
+    const top = Object.keys(other).sort((a, b) => other[b] - other[a])[0], foreign = other[top] ? Object.values(other).reduce((a, b) => a + b, 0) : 0;
+    const yes = (script) => ({ unsupported: true, script, message: UNSUPPORTED_MESSAGE });
+    if (foreign > 0 && foreign > latin + deva) return yes(top);
+    if (foreign === 0 && deva === 0 && latin > 0) {
+      const words = (text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || []);
+      if (HINGLISH_STRONG.test(text) || words.some((w) => EN_WORDS.has(w) || HINGLISH_WEAK.includes(w))) return none;
+      if (words.filter((w) => FOREIGN_WORDS.has(w)).length >= 2) return yes('Latin');
+    }
+    return none;
+  }
+  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

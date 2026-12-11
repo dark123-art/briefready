@@ -87,3 +87,13 @@ button.dgo{max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywh
 .tl-step ul{list-style:none;margin:4px 0;padding:0}.tl-step li li{margin:6px 0}
 .tl-step button.quote{display:block;max-width:100%;font-size:.85rem}
 .tl-ok .badge{background:var(--okbg);color:var(--ok)}.tl-no .badge{background:var(--missbg);color:var(--miss)}.tl-warn .badge{background:var(--warnbg);color:var(--warn)}
+
+/* Round 3 polish: start line, grouped samples, language notice, collapsed one-line panels (keep every tap target 44px and wrap on a 375px phone) */
+.start{margin:0 0 10px;font-weight:700;color:var(--accent)}
+.samples{margin-top:6px}.rowlabel{font-size:.9rem;color:var(--mute);font-weight:600}
+.langnotice{border-left:5px solid #c98700;padding:10px 12px;margin:0 0 10px;font-weight:600;color:#5c3a00;overflow-wrap:anywhere}
+.exptag{display:inline-block;font-size:.75rem;font-weight:700;color:var(--warn);background:var(--warnbg);border-radius:99px;padding:2px 10px;vertical-align:middle;overflow-wrap:anywhere}
+.risk summary,.dispute summary,.tlbox summary{padding:11px 0;font-weight:700;overflow-wrap:anywhere}
+.risk details[open]>summary,.dispute details[open]>summary{margin-bottom:6px}
+.dispute summary .dscore{margin:0}
+.tlbox{margin-top:12px;border-top:1px solid var(--line)}
