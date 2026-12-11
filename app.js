@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const B = window.BriefReady, S = window.BriefSeal, AI = window.BriefAI, $ = (id) => document.getElementById(id), KEY = 'briefready';
-  let state = null, active = null;
+  let state = null, active = null, demoSession = false, tourDriving = false;
   const claimNodes = new Map();
   const edited = { brief: false, checklist: false, message: false };
   const builders = { brief: () => B.brief(state), checklist: () => B.checklist(state), message: () => B.message(state, $('allq').checked) };
@@ -11,7 +11,7 @@
   /* A change made by hand (or by the AI pass) is written into the timeline as its own step. */
   const logged = (kind, fn) => { const before = B.snapshot(state); const out = fn(); B.record(state, kind, before); return out; };
   const store = (fn) => { try { return fn(window.localStorage); } catch (e) { return null; } };
-  const persist = () => store((s) => $('save').checked && state ? s.setItem(KEY, JSON.stringify({ state, edited, text: { brief: $('brief').value, checklist: $('checklist').value, message: $('message').value } })) : s.removeItem(KEY));
+  const persist = () => demoSession ? null : store((s) => $('save').checked && state ? s.setItem(KEY, JSON.stringify({ state, edited, text: { brief: $('brief').value, checklist: $('checklist').value, message: $('message').value } })) : s.removeItem(KEY));
 
   function show(source, start, end) { active = { source, start, end }; renderSources(); const m = document.querySelector('mark.on'); if (m) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   function jumpClaim(id) {
@@ -248,6 +248,7 @@
   $('go').onclick = () => {
     const t = $('request').value.trim();
     if (!t) { say('Paste a request first.'); $('request').focus(); return; }
+    if (!tourDriving) { demoSession = false; if (tour.on) tourStop('Tour ended because you loaded your own review.', true); }
     reset(); $('linkbox').hidden = true; $('linkbox').value = ''; state = B.analyze(t); render();
     say(B.unsupportedLang(state).unsupported ? 'Review ready, but the language was not recognised. See the amber notice at the top of step 2.' : 'Review ready.'); persist();
     $('results').scrollIntoView({ behavior: 'smooth' });
@@ -260,8 +261,8 @@
   $('exhn').onclick = () => loadExample(HINDI);
   const WHATSAPP = '[10/12/2026, 9:14 PM] Ravi: Website chahiye bakery ke liye with online order form.\n[10/12/2026, 9:15 PM] Me: Should we include a blog and mobile app for Rs 60,000?\n[10/12/2026, 9:16 PM] Ravi: Blog nahi chahiye. Budget is Rs 40,000. 5 pages chahiye.';
   $('exwa').onclick = () => loadExample(WHATSAPP);
-  $('clear').onclick = () => { state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval', 'later']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
-  $('save').onchange = () => { persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
+  $('clear').onclick = () => { demoSession = false; if (tour.on) tourStop('', true); state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval', 'later']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
+  $('save').onchange = () => { if (demoSession) { say('The tour demo is never saved, and your saved copy was not changed. Review your own request to save it.'); return; } persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
   $('apply').onclick = () => {
     const t = $('reply').value.trim();
     if (!t) { say('Paste the reply first.'); return; }
@@ -465,6 +466,105 @@
     try { const res = window.BriefReadyBench.run(B); out.value = window.BriefReadyBench.format(res); out.hidden = false; $('benchcopy').hidden = false; $('benchsummary').textContent = window.BriefReadyBench.summary(res); }
     catch (e) { out.hidden = true; $('benchsummary').textContent = 'Benchmark could not run: ' + e.message; }
   };
+
+  /* Guided tour. Every step clicks BriefReady's own buttons and then reads the result back from the page, so nothing shown is a picture or a script
+     of fixed output. Text goes in with textContent only. A step is always replayed from step 1, so Next, Restart and double clicks cannot leave a half-built state.
+     While the demo is on screen nothing is written to "Save on this device" (demoSession), so a saved copy of your own work is never replaced. */
+  const TOUR_N = 6, TOUR_LABEL = 'Watch the 60-second tour';
+  const TOUR_REPLY = 'Actually the budget is Rs 55,000.', TOUR_LATER = 'Also add a gallery. Make it 8 pages.';
+  const tour = { on: false, step: 0, spots: [], ask: false, timer: 0 };
+  const keepBtn = (n) => n && [...n.querySelectorAll('button')].find((b) => b.textContent === 'Conflict: keep this one');
+  const conflictCards = () => [...$('points').children].filter(keepBtn);
+  const badgeWord = (n) => { const b = n && n.querySelector('.badge'); return b ? b.textContent.replace(/^\S+\s/, '') : ''; };
+  const hasWork = () => !!(state || $('request').value.trim()) && !(demoSession && $('request').value === WHATSAPP);
+  function tourSpot(...nodes) { for (const n of tour.spots) n.classList.remove('tour-spot'); tour.spots = nodes.filter(Boolean); for (const n of tour.spots) n.classList.add('tour-spot'); }
+  function tourAskReset() { clearTimeout(tour.timer); tour.ask = false; $('tourbtn').textContent = TOUR_LABEL; }
+
+  /* What each step does to the real page. */
+  const TOUR_ACT = [null,
+    () => { $('exwa').click(); },
+    () => { if ($('riskdetails')) $('riskdetails').open = true; if ($('disputedetails')) $('disputedetails').open = true; },
+    () => { $('reply').value = TOUR_REPLY; $('apply').click(); },
+    () => {
+      const orig = state.claims.find((c) => c.conflict && !c.dropped && /40,000/.test(c.value)), b = orig && keepBtn(claimNodes.get(orig.id));
+      if (b) b.click();
+      $('sealsample').click(); $('seal').click();
+      if (!$('sealopen').hidden && !$('sealack').checked) { $('sealack').checked = true; $('seal').click(); }
+      if ($('disputedetails')) $('disputedetails').open = true;
+    },
+    () => { $('sealcheck').value = $('sealout').value.replace('Rs 40,000', 'Rs 99,000'); $('verify').click(); },
+    () => { $('later').value = TOUR_LATER; $('compare').click(); buildPrint(); }
+  ];
+  /* What the banner says and what it points at, always read from the page after the step ran. */
+  const TOUR_SHOW = [null,
+    () => {
+      const c = state.claims.find((x) => x.origin === 'self' && /Mobile app/.test(x.value)), node = c && claimNodes.get(c.id);
+      return { title: 'Live Evidence Heatmap + Speaker Lock', spots: [$('sources'), node, $('threadbar')], scroll: () => $('h-src').scrollIntoView({ block: 'start', behavior: 'smooth' }),
+        text: 'WhatsApp thread loaded. Live Evidence Heatmap colours each verified phrase. Speaker Lock keeps your "Me:" proposal (' + (c ? c.field : 'Mobile app') + ') ' + (c ? c.label : 'Unclear') + ', not Confirmed.' };
+    },
+    () => {
+      const strong = $('quoterisk').querySelector('strong') || $('risksummary');
+      return { title: 'Safe to Quote? + Dispute Stress-Test', spots: [$('quoterisk'), $('disputesim')], scroll: () => $('h-rev').scrollIntoView({ block: 'start', behavior: 'smooth' }),
+        text: 'Gaps caught before quoting. Safe to Quote?: "' + (strong ? strong.textContent : '') + '". Dispute Stress-Test: ' + $('disputescore').textContent + '.' };
+    },
+    () => {
+      const cards = conflictCards();
+      return { title: 'Conflict caught', spots: cards, scroll: () => cards[0] && cards[0].scrollIntoView({ block: 'center', behavior: 'smooth' }),
+        text: 'Applied a sample client reply in Step 4 ("' + TOUR_REPLY + '"). It contradicts Rs 40,000, so ' + cards.length + ' conflict card(s) now top Step 2, each with "Conflict: keep this one".' };
+    },
+    () => {
+      const L = state.lastSeal, rows = $('disputelist').children, last = rows[rows.length - 1];
+      return { title: 'Approve and seal', spots: [$('sealstatus'), $('sealwrap'), last], scroll: () => $('sealstatus').scrollIntoView({ block: 'center', behavior: 'smooth' }),
+        text: L ? 'Kept the Rs 40,000 card and sealed in Step 8: ' + L.id + '. Dispute Stress-Test "' + (last ? last.querySelector('strong').textContent : '') + '" flipped to ' + badgeWord(last) + ' (' + $('disputescore').textContent + ').'
+          : 'The seal was not made: ' + $('sealstatus').textContent };
+    },
+    () => {
+      const li = $('verdict').querySelector('.tamperlist li');
+      return { title: 'Tamper Spotlight', spots: [$('verdict'), $('sealcheck')], scroll: () => $('verdict').scrollIntoView({ block: 'center', behavior: 'smooth' }),
+        text: 'Changed Rs 40,000 to Rs 99,000 in "Check a seal" and ran Check seal: ' + ($('verdict').querySelector('.badge') || { textContent: '' }).textContent + '. Tamper Spotlight: ' + (li ? li.textContent : 'no line pinpointed') + '.' };
+    },
+    () => ({ title: 'Scope Change Guard + PDF', spots: [$('scopescore'), $('scopeout'), $('printbtn')], scroll: () => $('scopescore').scrollIntoView({ block: 'start', behavior: 'smooth' }),
+      text: 'Scope Change Guard: ' + $('scopescore').textContent + ' Each item has Cost: and Timeline: prompts for you to fill in; it never prices. Print / Save Client PDF is ready in Step 8. Exit tour keeps this demo open to explore.' })
+  ];
+
+  function tourShow(n) {
+    const r = TOUR_SHOW[n]();
+    tour.step = n;
+    $('tourstep').textContent = 'Step ' + n + ' of ' + TOUR_N; $('tourtext').textContent = r.title + ': ' + r.text;
+    $('tournext').disabled = n >= TOUR_N;
+    tourSpot(...r.spots);
+    document.documentElement.style.setProperty('--tourh', ($('tourbar').offsetHeight + 16) + 'px');
+    r.scroll();
+  }
+  /* Replays steps 1..n from a clean start so the page always matches the step shown. */
+  function tourPlay(n) {
+    tourDriving = true; demoSession = true;
+    try { for (let i = 1; i <= n; i++) TOUR_ACT[i](); tourShow(n); }
+    catch (e) { tourStop('The tour hit a problem and stopped. Nothing was sent anywhere. Press Clear all to start fresh.'); }
+    finally { tourDriving = false; }
+  }
+  function tourStart() {
+    if (tour.on) { tourPlay(1); return; }
+    if (hasWork() && !tour.ask) {
+      tour.ask = true; $('tourbtn').textContent = 'Replace my current review? Click again to start';
+      say('The tour loads a demo chat and replaces the review on screen. Your saved copy is never changed. Click the button again to continue.');
+      tour.timer = setTimeout(tourAskReset, 8000); return;
+    }
+    tourAskReset(); tour.on = true; $('tourbar').hidden = false; document.documentElement.classList.add('touring');
+    tourPlay(1);
+    if (tour.on) $('tournext').focus();
+  }
+  function tourStop(msg, quiet) {
+    tour.on = false; tour.step = 0; tourSpot(); tourAskReset();
+    $('tourbar').hidden = true; document.documentElement.classList.remove('touring'); document.documentElement.style.removeProperty('--tourh');
+    say(msg === undefined ? 'Tour ended. The demo review is still on screen: keep clicking, or press Clear all for a blank page.' : msg);
+    if (!quiet) $('tourbtn').focus();
+  }
+  $('tourbtn').onclick = tourStart;
+  $('tournext').onclick = () => { if (tour.on && tour.step < TOUR_N) { tourPlay(tour.step + 1); if (tour.step >= TOUR_N) $('tourexit').focus(); } };
+  $('tourrestart').onclick = () => { if (tour.on) tourPlay(1); };
+  $('tourexit').onclick = () => tourStop();
+  $('tourbar').onkeydown = (e) => { if (e.key === 'Escape') tourStop(); };
 
   /* Startup restore. Saved data can be corrupted, cut short, written by an older version or edited by hand, so nothing is assigned
      or rendered until its shape is checked; anything off clears the saved copy and starts fresh without throwing. */

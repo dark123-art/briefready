@@ -19,7 +19,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 638 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 644 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -31,7 +31,7 @@ node tests/render-check.js ./shots
 
 Start with "Try an example" at the top of the page: a full review appears in about 10 seconds, with no login. If you have only a `.bundle` file, run `git clone briefready.bundle briefready` first.
 
-Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, dispute 38, bench 33, phase6 18, phase4 11.
+Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, dispute 38, bench 33, phase6 18, phase4 11, tour 6.
 
 `tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
 
@@ -77,6 +77,7 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 
 - Language not recognised (Round 3 polish, `unsupportedLang(state)` in `engine.js`): when a pasted request is clearly in another script (Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Arabic, Cyrillic, Chinese/Japanese/Korean, Thai, Greek, Hebrew and similar) or in Spanish, French, German, Portuguese or Italian, and the rules extracted no point from it, an amber notice at the top of step 2 says so and points to the optional AI Second Read. `analyze()` is unchanged, so nothing is invented for such text; the review shows only the generic Missing checklist. See "Why other languages are declared unsupported"
 - Decluttered steps 1 and 2 (Round 3 polish): "Start here — no login or account needed." sits above step 1; "Try an example" stays beside Review request and the Hinglish, Hindi and WhatsApp demos sit under "Or load a sample:". In step 2 the Safe to Quote? list, the Dispute Stress-Test rows and the Scope Evolution Timeline are collapsed `<details>` with one-line summaries ("Wait before quoting: N trap(s)" or "Ready to quote"; "Dispute Stress-Test: Protected on X / 6 disputes — click to expand"; "Scope Evolution Timeline (N steps)"), so the Confirmed / Unclear / Missing points start right under them. The timeline moved from its own card to the bottom of step 2. AI Second Read is labelled "experimental, untested against live Groq API"
+- 60-second Guided Tour (`#tourbtn` in the header): 6 interactive steps replayed live on the WhatsApp demo (Live Evidence Heatmap + Speaker Lock, expanding Safe to Quote? + Dispute Stress-Test, Reply Loop budget conflict, resolving conflict + Approval Seal + Dispute flip to Shielded, Tamper Spotlight on altered text, and Scope Change Guard + one-page Print PDF). Reads live DOM results with `textContent` only, never overwrites `localStorage` (`demoSession`), asks before replacing active work, and can be exited or restarted at any step
 
 ## Technology
 Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. `ai.js` (Round 3) holds the optional AI Second Read and the gate that checks everything the AI suggests. `bench.js` (Round 3) holds the 50 labelled cases, the scorer and the report text for both Node and the browser; `tests/benchmark.js` is the command-line runner, `tests/overlap.js` checks that no benchmark request copies a unit-test input, and `tests/bench.test.js` tests all of it. No external libraries or datasets run in the product. The rules (everything except `ai.js`) use no AI model. The Round 2 version on `main` has no AI code at all.
@@ -152,7 +153,8 @@ Round 2 (the Round 1 plan, built: Reply Loop, vagueness flags, Invention Detecto
 | | **Phase 3:** Safe to Quote? (five traps), Change Approval Link, one-page Print / Save Client PDF, Hinglish and Hindi demos | `engine.js` (`quoteRisk`), `app.js` (`buildPrint`) |
 | | **Phase 4:** Live Evidence Heatmap, WhatsApp Speaker Lock, Seal Tamper Spotlight and seal chain | `engine.js` (`parseThread`, `sourceSpans`), `seal.js` |
 | | **Phase 5:** Adversarial Dispute Stress-Test (6 disputes), Indian spoken-number and fraction budgets, Hinglish/Hindi client hints and the Scope Evolution Timeline | `engine.js` (`disputeSim`, `timeline`, `hintLang`) |
-| | **Round 3 polish (this commit):** saved-copy crash fix, "Language not recognised" notice, decluttered steps 1 and 2, this README | `app.js`, `engine.js`, `index.html`, `styles.css`, `tests/round3_polish.test.js` |
+| | **Round 3 polish (`774399a`):** saved-copy crash fix, "Language not recognised" notice, decluttered steps 1 and 2, this README | `app.js`, `engine.js`, `index.html`, `styles.css`, `tests/round3_polish.test.js` |
+| | **60-second Guided Tour (this commit):** 6-step live interactive tour replaying the WhatsApp demo through heatmap, Safe to Quote?, Dispute Stress-Test, conflict resolution, Approval Seal, Tamper Spotlight and Scope Change Guard + PDF | `index.html`, `styles.css`, `app.js`, `tests/tour.test.js` |
 
 ### Why other languages are declared unsupported instead of guessed
 BriefReady's promise is "no quote, no claim": every Confirmed point must be an exact quote from the client's words, found by rules the team can read and test. For Tamil, Telugu, Arabic, Chinese, Spanish and so on the team has no word lists, no hand-labelled test requests and no native-speaker review, so any point the tool produced would be a guess it could not measure. Translating first would be worse: the quote would then be the translation's words, not the client's, and the Evidence Lock would be checking text the client never wrote. So the tool says "Language not recognised" and leaves the review empty of invented points. The optional AI Second Read is offered as the way to try, but it is experimental and has not been run against the live Groq API; its suggestions still pass through the same quote gate.
@@ -170,7 +172,7 @@ Taken from `git log` on `claude-phase3` (33 commits: 24 under the author name "S
 | 2026-12-09 | `f095d22`, `7a6d498`, `49b758f` | Round 3 Phase 1: Hindi, Hinglish and Devanagari engine; opt-in AI Second Read |
 | 2026-12-10 | `79e8706`, `3a43ced`, `f20149b`, `41222d8`, `516f68e` | 50-case benchmark; Phase 2 fixes, Scope Change Guard v2, Client Answer Link v2; Phase 3; Phase 4 |
 | 2026-12-11 | `ac34e3c` to `5b47fea` | Phase 5: Dispute Stress-Test, spoken-number budgets, hints and Timeline, integration test, README and one wording fix |
-| after `5b47fea` | this commit | Round 3 polish (see above) |
+| 2026-12-12 | `774399a` and this commit | Round 3 polish (`774399a`) + 60-second Guided Tour (`tests/tour.test.js`) |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 

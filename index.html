@@ -13,7 +13,12 @@
   <h1>BriefReady</h1>
   <p>Paste a project request. See what is confirmed, what is unclear and what is missing. <strong>No quote, no claim.</strong></p>
   <p class="fine">Not sure where to start? Click "Try an example" to see a full review in about 10 seconds.</p>
+  <p class="tourcta"><button id="tourbtn" class="primary" type="button">Watch the 60-second tour</button> <span class="fine">Six steps on a demo WhatsApp chat. Skip it any time.</span></p>
 </header>
+<div id="tourbar" class="tourbar" role="region" aria-label="60-second tour" hidden>
+  <div class="row tourrow"><strong id="tourstep">Step 1 of 6</strong><button id="tournext" class="primary" type="button">Next step</button><button id="tourrestart" type="button">Restart</button><button id="tourexit" type="button">Exit tour</button></div>
+  <p id="tourtext" class="tourtext" role="status" aria-live="polite"></p>
+</div>
 <main>
   <p id="starthere" class="start">Start here — no login or account needed.</p>
   <section class="card" aria-labelledby="h-in">
