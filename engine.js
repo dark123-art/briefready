@@ -633,6 +633,34 @@
     return roles;
   }
 
+
+  /* Thread-Aware Speaker Lock for later messages (Reply Loop and Scope Change Guard). A pasted chat is read turn by turn, and
+     anything found only in a "Me:" (or other self) turn stays origin 'self', label 'Unclear'. Text that is not a chat with both
+     a self and a client speaker is read exactly as before. */
+  function threadExtract(text, src, state) {
+    const parsed = parseThread(text);
+    if (!parsed.isThread) return extract(text, src);
+    const roles = Object.assign(defaultRoles(parsed.speakers), (state && state.thread && state.thread.roles) || {});
+    const hasSelf = parsed.turns.some((t) => (roles[t.speaker] || 'client') === 'self');
+    if (!hasSelf) return extract(text, src);
+    const found = [];
+    for (const turn of parsed.turns) {
+      const role = roles[turn.speaker] || 'client';
+      for (const c of extract(turn.text, src)) {
+        c.start += turn.start; c.end += turn.start;
+        c.speaker = turn.speaker; c.speakerRole = role;
+        if (role === 'self') {
+          c.origin = 'self'; c.selfProposed = true; c.label = 'Unclear'; c.excluded = false;
+          c.priority = Math.min(c.priority || 30, 15);
+          c.question = 'We suggested "' + c.quote + '" in chat — do you want to include ' + c.field.toLowerCase() + '?';
+        }
+        found.push(c);
+      }
+    }
+    /* A self proposal is dropped only when a later client turn confirmed the same point in the client's own words. */
+    return found.filter((c) => !c.selfProposed || !found.some((o) => o.speakerRole === 'client' && o.label === 'Confirmed' && o.key === c.key && o.start > c.start));
+  }
+
   function analyze(request, opts) {
     const st = review(request, opts);
     record(st, 'request', new Map(), { source: 0 });
@@ -723,9 +751,9 @@
         label: 'Confirmed', source: src, start, end, quote, origin: 'tool', readings: [], priority: target.priority, question: '', answers: target.question, excluded: (same.length === 1 && !!same[0].excluded) || (['Feature', 'Deliverable'].includes(target.category) && NO_ANSWER.test(folded(quote))) });
       for (const c of inner) if (c.key !== target.key && c.category !== 'Vague wording' && !(target.category === 'Pages' && c.category === 'Pages')) fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start }));
     }
-    for (const c of extract(text, src)) if (!answered.some(([a, b]) => c.start >= a && c.start < b)) fresh.push(c);
-    /* A reply that settles a missing item removes the placeholder. */
-    for (const f of fresh) for (const c of state.claims) if (c.label === 'Missing' && (c.key === f.key || (c.key === 'm:features' && f.category === 'Feature') || (c.key === 'm:deliverable' && f.category === 'Deliverable') || (c.key === 'm:payment' && f.key === 'Online payment') || (c.key === 'pagecount' && f.category === 'Pages'))) c.dropped = true;
+    for (const c of threadExtract(text, src, state)) if (!answered.some(([a, b]) => c.start >= a && c.start < b)) fresh.push(c);
+    /* A reply that settles a missing item removes the placeholder. A suggestion of your own never settles it. */
+    for (const f of fresh) if (f.origin !== 'self') for (const c of state.claims) if (c.label === 'Missing' && (c.key === f.key || (c.key === 'm:features' && f.category === 'Feature') || (c.key === 'm:deliverable' && f.category === 'Deliverable') || (c.key === 'm:payment' && f.key === 'Online payment') || (c.key === 'pagecount' && f.category === 'Pages'))) c.dropped = true;
     const added = number(dedupe(fresh).filter((f) => !state.claims.some((c) => !c.dropped && c.key === f.key && c.label === f.label && c.value.toLowerCase() === f.value.toLowerCase())));
     state.claims.push(...added);
     if (state.claims.some((c) => !c.dropped && c.key === 'date' && c.label === 'Confirmed')) for (const c of state.claims) if (c.topic === 'deadline' || c.key === 'looseDate') c.dropped = true;
@@ -1169,10 +1197,11 @@
     const text = clip(message);
     const have = state.claims.filter((c) => !c.dropped && c.label === 'Confirmed');
     const seen = new Set(), items = [];
-    for (const c of extract(text, state.sources.length)) {
+    for (const c of threadExtract(text, state.sources.length, state)) {
       if (c.label === 'Missing') continue;
       let it;
-      if (c.label !== 'Confirmed') it = { type: 'open', field: c.field, was: '', now: c.category === 'Vague wording' ? c.field : c.value };
+      if (c.origin === 'self') it = { type: 'open', field: c.field, was: '', now: 'Proposed by you in chat, not confirmed by the client: ' + (c.category === 'Vague wording' ? c.field : c.value.toLowerCase().includes(c.field.toLowerCase()) ? c.value : c.field + ': ' + c.value), selfProposed: true };
+      else if (c.label !== 'Confirmed') it = { type: 'open', field: c.field, was: '', now: c.category === 'Vague wording' ? c.field : c.value };
       else {
         const old = have.find((x) => x.key === c.key);
         if (!old) it = { type: 'added', field: c.field, was: '', now: showClaim(c) };

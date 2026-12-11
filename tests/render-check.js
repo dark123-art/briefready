@@ -225,6 +225,49 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
       ok(await page.locator('#results').isHidden() && (await page.evaluate(() => localStorage.getItem('briefready'))) === null, 'damaged saved copy is cleared: ' + bad);
     }
     report.push(name + ' index: saved copy restored; 5 damaged copies cleared without errors');
+
+    /* Thread-Aware Speaker Lock in step 7: a "Me:" line in a pasted follow-up is shown as open and never reaches the approval link */
+    await page.goto(url('index.html'));
+    await page.locator('#example').click();
+    await page.locator('#later').fill('[11/12/2026, 9:05 PM] Me: Should we also add a gallery or make it 8 pages?\n[11/12/2026, 9:07 PM] Ravi: Add a blog only.');
+    await page.locator('#compare').click();
+    ok((await page.locator('#scopeout .sc-open').count()) >= 1 && /Proposed by you in chat, not confirmed by the client/.test(await page.locator('#scopeout .sc-open').first().textContent()) && /You wrote in chat: "/.test(await page.locator('#scopeout .sc-open').first().textContent()), 'a Me: suggestion is shown as open and labelled as yours');
+    ok(!/gallery|8 pages/i.test(await page.locator('#note').inputValue().then((t) => t.split('Not settled yet')[0])), 'the Change Note Added/Changed part has no Me: suggestion');
+    await page.locator('#chglink').click();
+    const thr = decodeURIComponent(await page.locator('#chglinkbox').inputValue());
+    ok(/Blog/.test(thr) && !/gallery|8 pages/i.test(thr), 'the change approval link carries only the client line');
+    report.push(name + ' index: thread-aware Speaker Lock in step 7 checked');
+
+    /* 60-second Guided Tour: #tourbtn, steps 1-6, Restart, Exit. Nothing may be written to the saved copy. */
+    await page.goto(url('index.html'));
+    ok(await page.locator('#tourbtn').isVisible() && await page.locator('#tourbar').isHidden(), 'tour button shows and the tour bar starts hidden');
+    await page.locator('#tourbtn').click();
+    const stepText = async () => (await page.locator('#tourstep').textContent()).trim();
+    const bodyText = async () => (await page.locator('#tourtext').textContent()).replace(/\s+/g, ' ');
+    ok(await page.locator('#tourbar').isVisible() && (await stepText()) === 'Step 1 of 6', 'tour opens on Step 1 of 6: ' + await stepText());
+    ok(/Speaker Lock/.test(await bodyText()) && /Unclear/.test(await bodyText()), 'tour step 1 text: ' + await bodyText());
+    ok(await page.locator('#tournext').isEnabled(), 'Next is enabled on step 1');
+    const tourWant = [null, null, /Dispute Stress-Test/, /conflict/i, /Approve and seal[\s\S]*Shielded/, /Tamper Spotlight/, /Scope Change Guard/];
+    for (let n = 2; n <= 6; n++) {
+      await page.locator('#tournext').click();
+      ok((await stepText()) === 'Step ' + n + ' of 6', 'tour reaches Step ' + n + ': ' + await stepText());
+      ok(tourWant[n].test(await bodyText()), 'tour step ' + n + ' text: ' + await bodyText());
+      await overflow('tour step ' + n);
+    }
+    ok(await page.locator('#tournext').isDisabled(), 'Next is disabled on step 6');
+    ok(/Safe to Quote|Wait before quoting|Ready to quote/.test(await page.locator('#quoterisk').textContent()) && await page.locator('#results').isVisible(), 'the tour drives the real review on the page');
+    await page.locator('#tourrestart').click();
+    ok((await stepText()) === 'Step 1 of 6' && await page.locator('#tournext').isEnabled(), 'Restart returns to Step 1 with Next enabled: ' + await stepText());
+    await page.locator('#tournext').click(); await page.locator('#tournext').click();
+    ok((await stepText()) === 'Step 3 of 6', 'Next works again after a restart');
+    ok((await page.evaluate(() => localStorage.getItem('briefready'))) === null, 'the tour never writes a saved copy');
+    await page.locator('#tourexit').click();
+    ok(await page.locator('#tourbar').isHidden() && await page.locator('#results').isVisible(), 'Exit hides the tour bar and keeps the demo open');
+    ok(await page.evaluate(() => !document.querySelector('.tour-spot') && !document.documentElement.classList.contains('touring')), 'Exit clears the spotlight');
+    await page.locator('#tourbtn').click(); await page.keyboard.press('Escape');
+    ok(await page.locator('#tourbar').isHidden() || (await stepText()) === 'Step 1 of 6', 'tour can be started again');
+    if (await page.locator('#tourbar').isVisible()) await page.locator('#tourexit').click();
+    report.push(name + ' index: guided tour Steps 1-6, Restart and Exit checked');
     await ctx.close();
   }
   await browser.close();

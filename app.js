@@ -333,7 +333,7 @@
     const n = items.filter((i) => i.type !== 'same').length;
     $('scopescore').textContent = items.length ? n + ' point(s) differ from or add to the brief, ' + (items.length - n) + ' already there.' : 'No change found. Read the message yourself before you rely on that.';
     $('scopeout').replaceChildren(...items.map((i) => el('article', { className: 'point sc-' + i.type }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SC[i.type] }), el('strong', { textContent: i.field })),
-      el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: 'Client wrote: "' + i.quote + '"' }), ...(i.cost ? [el('p', { className: 'fine impact', textContent: 'Cost: ' + i.cost })] : []), ...(i.time ? [el('p', { className: 'fine impact', textContent: 'Timeline: ' + i.time })] : []))));
+      el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: (i.selfProposed ? 'You wrote in chat: "' : 'Client wrote: "') + i.quote + '"' }), ...(i.cost ? [el('p', { className: 'fine impact', textContent: 'Cost: ' + i.cost })] : []), ...(i.time ? [el('p', { className: 'fine impact', textContent: 'Timeline: ' + i.time })] : []))));
     $('note').value = B.changeNote(items); $('notewrap').hidden = false; $('adopt').hidden = !items.some((i) => i.type !== 'same');
   };
   $('chglink').onclick = async () => {
