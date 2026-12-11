@@ -145,6 +145,17 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     if (shots) await hp.screenshot({ path: path.join(shots, 'client-hints-' + name + '.png'), fullPage: true });
     await hp.close();
     await page.locator('#allq').uncheck();
+    /* Link length check: a long Hindi link with hints and the summary warns with its exact length; a short one does not */
+    await page.locator('#exhn').click(); await page.locator('#allq').check(); await page.locator('#withbrief').check(); await page.locator('#hints').check();
+    await page.locator('#clientlink').click(); await page.waitForFunction(() => /Client link copied|Ctrl\+C/.test(document.getElementById('status').textContent));
+    const longLen = (await page.locator('#linkbox').inputValue()).length, longMsg = await page.locator('#status').textContent();
+    ok(longLen > 1800 && longMsg.includes('this link is ' + longLen + ' characters') && /still works/.test(longMsg), 'long Hindi link warns with its exact length: ' + longLen);
+    await overflow('index with link warning');
+    await page.locator('#hints').uncheck(); await page.locator('#withbrief').uncheck();
+    await page.locator('#clientlink').click(); await page.waitForFunction(() => /Client link copied|Ctrl\+C/.test(document.getElementById('status').textContent));
+    ok(!/Warning: this link/.test(await page.locator('#status').textContent()), 'a short link shows no warning');
+    await page.locator('#withbrief').uncheck();
+    report.push(name + ' index: link length warning at ' + longLen + ' characters checked');
     await page.locator('#exhi').click();
 
     await page.locator('#sample3').click();

@@ -1088,13 +1088,26 @@
      nothing is stored or sent anywhere. The answers and the client's approval come back as plain numbered text. */
   const SHARE_MAX = 20, SHARE_Q = 400, SHARE_A = 500, SHARE_B = 14, SHARE_BL = 140, SHARE_H = 260, NAME_MAX = 60, NOTE_MAX = 500;
   const flat = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+  /* Compact on purpose: whitespace is collapsed, blank questions are dropped together with their hint slot, repeated summary lines are
+     sent once, and the hints list is left out entirely when no question has a hint. Links made before this still parse the same way. */
   function shareFragment(list, brief, hints) {
-    let f = 'q=' + encodeURIComponent(JSON.stringify(list.slice(0, SHARE_MAX).map((x) => String(x).slice(0, SHARE_Q))));
-    const b = Array.isArray(brief) ? brief.map((x) => flat(x, SHARE_BL)).filter(Boolean).slice(0, SHARE_B) : [];
+    const rows = (Array.isArray(list) ? list : []).slice(0, SHARE_MAX).map((x, i) => ({ q: flat(x, SHARE_Q), h: Array.isArray(hints) ? flat(hints[i], SHARE_H) : '' })).filter((r) => r.q);
+    let f = 'q=' + encodeURIComponent(JSON.stringify(rows.map((r) => r.q)));
+    const b = Array.isArray(brief) ? [...new Set(brief.map((x) => flat(x, SHARE_BL)).filter(Boolean))].slice(0, SHARE_B) : [];
     if (b.length) f += '&b=' + encodeURIComponent(JSON.stringify(b));
-    const h = Array.isArray(hints) ? list.slice(0, SHARE_MAX).map((_, i) => flat(hints[i], SHARE_H)) : [];
-    if (h.some(Boolean)) f += '&h=' + encodeURIComponent(JSON.stringify(h));
+    if (rows.some((r) => r.h)) f += '&h=' + encodeURIComponent(JSON.stringify(rows.map((r) => r.h)));
     return f;
+  }
+  /* Links longer than this tend to wrap or break in WhatsApp and SMS. The warning never blocks: the link is still made and copied. */
+  const LINK_WARN = 1800;
+  function linkWarning(length, kind, parts) {
+    const n = Number(length);
+    if (!Number.isFinite(n) || n <= LINK_WARN) return '';
+    const p = parts || {};
+    if (kind === 'change') return 'Warning: this change approval link is ' + n + ' characters (over ' + LINK_WARN + ') and may wrap or break in WhatsApp or SMS. Leave out some items or shorten the Cost and Timeline notes, then copy again. The link still works.';
+    const cause = p.hints && p.brief ? 'Long Hindi or Hinglish hints plus the brief summary' : p.hints ? 'Long Hindi or Hinglish hints' : p.brief ? 'The brief summary' : 'Many or long questions';
+    const tips = [p.hints ? 'untick the Hinglish/Hindi hints' : '', p.brief ? 'untick the draft brief summary' : '', 'send fewer questions'].filter(Boolean);
+    return 'Warning: this link is ' + n + ' characters (over ' + LINK_WARN + '). ' + cause + ' can make a link that wraps or breaks in WhatsApp or SMS. To shorten it, ' + tips.join(', or ') + ', then copy again. The link still works.';
   }
   function parseList(fragment, key, max, len) {
     try {
@@ -1526,6 +1539,6 @@
     }
     return none;
   }
-  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

@@ -285,8 +285,9 @@
     const url = new URL('client.html', location.href);
     url.hash = B.shareFragment(pick.map((c) => c.question), digest, state.hints ? hintsFor(pick) : null);
     const box = $('linkbox'); box.value = url.href; box.hidden = false;
-    try { await navigator.clipboard.writeText(box.value); say('Client link copied. Send it to the client; paste their reply in step 4.'); }
-    catch (e) { box.select(); say(document.execCommand('copy') ? 'Client link copied. Send it to the client; paste their reply in step 4.' : 'Press Ctrl+C to copy the selected link.'); }
+    const warn = B.linkWarning(box.value.length, 'client', { hints: !!state.hints, brief: digest.length > 0 }), tail = warn ? ' ' + warn : '';
+    try { await navigator.clipboard.writeText(box.value); say('Client link copied. Send it to the client; paste their reply in step 4.' + tail); }
+    catch (e) { box.select(); say((document.execCommand('copy') ? 'Client link copied. Send it to the client; paste their reply in step 4.' : 'Press Ctrl+C to copy the selected link.') + tail); }
     const b = $('clientlink'); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy client link'; }, 1500);
   };
   $('allq').onchange = () => { edited.message = false; render(); };
@@ -341,7 +342,7 @@
     const url = new URL('client.html', location.href);
     url.hash = B.changeFragment(scopeItems, { cost: $('chgcost').value, time: $('chgtime').value });
     const box = $('chglinkbox'); box.value = url.href; box.hidden = false;
-    const msg = ($('chgcost').value.trim() || $('chgtime').value.trim() ? '' : ' It has no cost or timeline yet: the client will be told to ask.');
+    const msg = ($('chgcost').value.trim() || $('chgtime').value.trim() ? '' : ' It has no cost or timeline yet: the client will be told to ask.') + (B.linkWarning(box.value.length, 'change') ? ' ' + B.linkWarning(box.value.length, 'change') : '');
     try { await navigator.clipboard.writeText(box.value); $('scopescore').textContent = 'Change approval link copied. Send it to the client.' + msg; }
     catch (e) { box.select(); $('scopescore').textContent = (document.execCommand('copy') ? 'Change approval link copied. Send it to the client.' : 'Press Ctrl+C to copy the selected link.') + msg; }
   };
