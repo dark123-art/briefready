@@ -82,6 +82,18 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     await page.locator('#exhn').click();
     ok(/Ready to quote/.test(await page.locator('#quoterisk').textContent()), 'Hindi demo is ready to quote');
     await page.locator('#exhi').click(); await overflow('index');
+
+    /* Dispute Stress-Test panel: title, score, six rows, evidence jump, no overflow inside the panel */
+    ok(/Stress-test against 6 common disputes/.test(await page.locator('#h-dispute').textContent()), 'stress-test panel title');
+    const dScore = (await page.locator('#disputescore').textContent()).trim();
+    report.push(name + ' index: stress-test -> ' + dScore + ', ' + (await page.locator('#disputelist li').count()) + ' rows');
+    ok(/^Protected on \d \/ 6 disputes$/.test(dScore), 'stress-test score line: ' + dScore);
+    ok((await page.locator('#disputelist li').count()) === 6, 'six dispute rows');
+    ok(/Exposed/.test(await page.locator('#disputelist li').nth(5).textContent()), 'post-approval dispute is exposed before sealing');
+    const dBox = await page.evaluate(() => { const e = document.getElementById('disputesim'); return e.scrollWidth - e.clientWidth; });
+    ok(dBox <= 0, 'stress-test panel overflows its box by ' + dBox + 'px');
+    await page.locator('#disputelist li').first().locator('button.dgo').first().click();
+    ok((await page.locator('mark.on').count()) > 0, 'an evidence button highlights the words in the original wording');
     await page.locator('#example').click();
     ok(/Wait before quoting/.test(await page.locator('#quoterisk').textContent()), 'english example has traps');
     await page.locator('#exhi').click();
@@ -106,6 +118,8 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     const seal1 = (await page.locator('#sealstatus').textContent());
     const id1 = (/BR-[A-F0-9-]+/.exec(seal1) || [''])[0];
     ok(!!id1, 'first seal made: ' + seal1);
+    ok(/Shielded/.test(await page.locator('#disputelist li').nth(5).textContent()) && /^Protected on \d \/ 6 disputes$/.test((await page.locator('#disputescore').textContent()).trim()), 'post-approval dispute is shielded once the brief is sealed');
+    await overflow('index with a sealed brief');
     await page.locator('#adopt').click();
     await page.locator('#sealmsg').fill(approval);
     await page.locator('#seal').click();

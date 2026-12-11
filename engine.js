@@ -829,6 +829,125 @@
     return { ready: !n, count: n, traps, headline: n ? 'Wait before quoting: ' + n + ' budget trap' + (n === 1 ? '' : 's') : 'Ready to quote: none of the 5 traps checked is open' };
   }
 
+  /* Dispute Stress-Test: the parsed brief against 6 common freelance scope disputes. Deterministic; it reads only claims and
+     source text, so every reason quotes the client's or your own words and nothing is priced or dated by the tool.
+     "shielded" needs an active Confirmed claim that passes verify() (the Evidence Lock), is not part of a conflict and is not your own
+     proposal; the post-approval dispute also needs hasSeal === true. Everything else is "exposed" with the exact gap. */
+  const UNLIMITED = '(?:unlimited|infinite|endless|unlimit\\w*)\\s+(?:\\w+\\s+)?(?:revisions?|changes?|edits?|rounds?|tweaks?|modifications?|amends?)|(?:revisions?|changes?|edits?|rounds?|tweaks?)\\s+(?:are\\s+|is\\s+)?(?:unlimited|infinite|endless)|as\\s+many\\s+(?:revisions?|changes?|edits?|rounds?|tweaks?)|(?:revisions?|changes?|edits?|rounds?|tweaks?)\\s+as\\s+(?:many|often)\\s+as|any\\s+number\\s+of\\s+(?:revisions?|changes?|edits?|rounds?)|no\\s+limit\\s+(?:on|to)\\s+(?:revisions?|changes?|edits?|rounds?)|(?:until|till)\\s+(?:i\\s+am|i\\s*[\'’]?m|im|we\\s+are|we\\s*[\'’]?re)\\s+(?:happy|satisfied|satisfy)|jitne\\s+(?:baar|bar|round|rounds|revision|revisions|changes?)|jab\\s+tak\\s+(?:main\\s+|mai\\s+|hum\\s+)?(?:khush|santusht|satisfied|happy)|अनलिमिटेड|जितने\\s+बार|जब\\s+तक\\s+(?:मैं\\s+|हम\\s+)?(?:खुश|संतुष्ट)';
+  const HOST_OWNER = '(?:my|our|your|own|already|ready|provide[sd]?|providing|arrange[sd]?|arranging|buy|bought|purchase[sd]?|pay|pays|paid|paying|cost|costs|charge[sd]?|extra|separate\\w*|included|excluded|handle[sd]?|handling|manage[sd]?|managing|client[\'’]?s|denge|dengi|karenge|sambhal|sambhaal|dekh|khud|apna|apni|mera|meri|hamara|hamari|tumhara|aapka|aapki|pehle\\s+se|paisa|kharcha|alag|shamil|aap|hum|ham|देंगे|करेंगे|संभाल|देख|खुद|अपना|अपनी|मेरा|मेरी|हमारा|आपका|पहले\\s+से|अलग|शामिल|आप|हम|तुम)';
+  function disputeSim(state, hasSeal) {
+    const claims = state && Array.isArray(state.claims) ? state.claims : [], sources = state && Array.isArray(state.sources) ? state.sources : [];
+    const live = claims.filter((c) => c && !c.dropped), sealed = hasSeal === true;
+    const proof = (c) => c.label === 'Confirmed' && !c.conflict && c.origin !== 'self' && !c.selfProposed && verify(c, sources);
+    const ev = (c, extra) => {
+      if (!c) return null;
+      const ok = verify(c, sources);
+      return Object.assign({ claimId: c.id || null, source: ok ? c.source : null, start: ok ? c.start : -1, end: ok ? c.end : -1, quote: ok ? c.quote : '', field: c.field, label: c.label }, extra || {});
+    };
+    const said = (c) => '"' + (c.source !== null && typeof sources[c.source] === 'string' && verify(c, sources) ? snippet(state, c) : flat(c.quote || c.value, 120)) + '"';
+    const phrase = (c) => '"' + flat(c.quote || c.value, 80) + '"';
+    const both = (list) => [...new Set(list.map(said))].join(' and ');
+    /* A point marked Confirmed that fails the Evidence Lock (typed in by you, or its quote no longer matches) is a gap with its own reason. */
+    const unbacked = (list) => list.find((c) => c.label === 'Confirmed' && !proof(c));
+    const whyNot = (c) => c.origin === 'user' || c.source === null ? 'was added or edited by you, not taken from the client\'s words' : 'is marked confirmed but its quote no longer matches the client\'s text';
+    const miss = (key) => live.find((c) => c.key === key && c.label === 'Missing');
+    const out = [];
+    const add = (id, attack, status, reason, evidence) => out.push({ id, attack, status, reason: /[.!?]$/.test(reason) ? reason : reason + '.', evidence: evidence || null });
+
+    /* 1. Unlimited revision rounds */
+    {
+      const atk = 'Client demands 4th free edit', rx = ure(UNLIMITED, 'giu'); let hit = null;
+      for (let i = 0; i < sources.length && !hit; i++) {
+        if (typeof sources[i] !== 'string') continue;
+        for (const h of all(rx, sources[i])) { if (polarityAt(sources[i], h.i, h.i + h.t.length) !== 'negated') { hit = { source: i, start: h.i, end: h.i + h.t.length, quote: h.t }; break; } }
+      }
+      const revs = live.filter((c) => c.key === 'm:revisions' && c.label !== 'Missing');
+      const good = revs.find(proof), limit = (c) => { const m = ure('(' + ['\\d+'].concat(Object.keys(NUMWORD)).join('|') + ')\\s+(?:rounds?|revisions?|changes?|edits?|baar|bar|बार|राउंड)', 'iu').exec(folded(c.quote || '')); return m ? countOf(m[1]) : null; };
+      if (hit) add('revisions', atk, 'exposed', 'The wording "' + flat(hit.quote, 80) + '" says changes have no end, so a 4th free edit can be demanded' + (good ? ' even though ' + said(good) + ' is on record' : '') + '. Settle one number of rounds.', Object.assign({ claimId: null, field: 'Revisions', label: 'Unclear' }, hit));
+      else if (good && limit(good) !== null) { const n = limit(good); add('revisions', atk, 'shielded', 'The client\'s wording sets ' + n + ' round' + (n === 1 ? '' : 's') + ' of changes: ' + said(good) + '.' + (n >= 4 ? ' A 4th edit is already inside that number; the protection starts after round ' + n + '.' : ' Edit 4 is outside it.'), ev(good)); }
+      else if (good) add('revisions', atk, 'exposed', 'Changes are mentioned (' + said(good) + ') but no number of rounds is written down.', ev(good));
+      else {
+        const bad = revs.find((c) => c.conflict) || revs.find((c) => c.label === 'Unclear');
+        if (bad) add('revisions', atk, 'exposed', bad.conflict ? 'Different answers about rounds of changes are on record: ' + both(revs.filter((c) => c.conflict)) + '. Pick one.' : 'The wording ' + said(bad) + ' does not fix a number of rounds.', ev(bad));
+        else if (unbacked(revs)) add('revisions', atk, 'exposed', 'The point about rounds of changes ' + whyNot(unbacked(revs)) + '.', ev(unbacked(revs)));
+        else add('revisions', atk, 'exposed', 'No limit on rounds of changes is written down anywhere.', ev(miss('m:revisions')));
+      }
+    }
+
+    /* 2. Hosting and domain surprise bill */
+    {
+      const atk = 'Client assumes hosting is included', host = live.filter((c) => c.key === 'm:hosting' && c.label !== 'Missing');
+      const sentenceOf = (c) => { const t = sources[c.source]; if (typeof t !== 'string') return c.quote || ''; const x = sentences(t).find((z) => z.start <= c.start && c.start < z.end); return x ? x.text : c.quote; };
+      const owned = (c) => c.excluded || ure(HOST_OWNER, 'iu').test(folded(sentenceOf(c)));
+      const good = host.find((c) => proof(c) && owned(c)), bare = host.find((c) => proof(c));
+      if (good) add('hosting', atk, 'shielded', good.excluded ? 'The client said hosting and domain are not wanted: ' + said(good) : 'Who handles hosting and the domain is on record: ' + said(good), ev(good));
+      else if (bare) add('hosting', atk, 'exposed', 'Hosting or domain is mentioned (' + said(bare) + ') but nothing says who arranges and pays for it.', ev(bare));
+      else {
+        const bad = host.find((c) => c.conflict) || host.find((c) => c.label === 'Unclear');
+        if (bad) add('hosting', atk, 'exposed', bad.conflict ? 'Different answers about hosting and the domain are on record: ' + both(host.filter((c) => c.conflict)) + '. Pick one.' : 'The wording ' + said(bad) + ' does not settle who arranges and pays for hosting and the domain.', ev(bad));
+        else if (unbacked(host)) add('hosting', atk, 'exposed', 'The point about hosting and the domain ' + whyNot(unbacked(host)) + '.', ev(unbacked(host)));
+        else add('hosting', atk, 'exposed', 'Hosting and the domain are never mentioned, so nobody owns them.', ev(miss('m:hosting')));
+      }
+    }
+
+    /* 3. Budget ceiling squeeze */
+    {
+      const atk = 'Client claims price was a maximum cap or undefined';
+      const bud = live.filter((c) => (c.category === 'Budget' || (c.category === 'Vague wording' && c.topic === 'budget')) && c.label !== 'Missing');
+      const good = bud.find(proof), soft = bud.find((c) => c.label === 'Unclear' && !c.conflict), clash = bud.find((c) => c.conflict);
+      if (clash) add('budget', atk, 'exposed', 'The client gave budgets that disagree: ' + both(bud.filter((c) => c.conflict)) + '. Resolve the conflict first.', ev(clash));
+      else if (good && soft) add('budget', atk, 'exposed', 'A firm figure is on record (' + phrase(good) + ') but the client also wrote ' + phrase(soft) + ', which they can call the real limit.', ev(soft));
+      else if (good) add('budget', atk, 'shielded', 'The client\'s own firm figure is on record: ' + said(good), ev(good));
+      else if (soft) add('budget', atk, 'exposed', 'The client wrote ' + said(soft) + ', which is a ceiling, a range or a hedge, not a firm figure.', ev(soft));
+      else if (unbacked(bud)) add('budget', atk, 'exposed', 'The budget point ' + whyNot(unbacked(bud)) + '.', ev(unbacked(bud)));
+      else add('budget', atk, 'exposed', 'The client never gave a budget figure, so the price is undefined.', ev(miss('budget')));
+    }
+
+    /* 4. Relative or festival deadline */
+    {
+      const atk = 'Client demands early launch';
+      const dates = live.filter((c) => c.key === 'date'), rel = live.find((c) => c.label === 'Unclear' && (c.key === 'looseDate' || (c.category === 'Vague wording' && c.topic === 'deadline')));
+      const good = dates.find(proof), clash = dates.find((c) => c.conflict), soft = dates.find((c) => c.label === 'Unclear' && !c.conflict);
+      if (clash) add('deadline', atk, 'exposed', 'Different dates are on record: ' + both(dates.filter((c) => c.conflict)) + '. Resolve the conflict first.', ev(clash));
+      else if (good && rel) add('deadline', atk, 'exposed', 'A calendar date is on record (' + phrase(good) + ') but the client also wrote ' + phrase(rel) + ', which they can use to ask for an earlier launch.', ev(rel));
+      else if (good) add('deadline', atk, 'shielded', 'A firm calendar date is on record: ' + said(good), ev(good));
+      else if (soft) add('deadline', atk, 'exposed', 'The client wrote ' + said(soft) + ', which is not yet a firm date.', ev(soft));
+      else if (rel) add('deadline', atk, 'exposed', 'The client wrote ' + said(rel) + ', a relative or festival deadline, not a calendar date.', ev(rel));
+      else if (unbacked(dates)) add('deadline', atk, 'exposed', 'The date point ' + whyNot(unbacked(dates)) + '.', ev(unbacked(dates)));
+      else add('deadline', atk, 'exposed', 'No delivery date from the client is on record.', ev(miss('date')));
+    }
+
+    /* 5. Unconfirmed self-proposal */
+    {
+      const atk = 'Client denies asking for an item you proposed in chat';
+      const mine = live.filter((c) => (c.origin === 'self' || c.selfProposed) && c.label !== 'Missing');
+      const backing = (c) => live.find((o) => o !== c && o.key === c.key && o.origin !== 'self' && !o.selfProposed && proof(o));
+      const open = mine.filter((c) => !backing(c));
+      if (open.length) {
+        const c = open[0];
+        add('self', atk, 'exposed', 'You proposed ' + said(c) + (c.speaker ? ' (' + c.speaker + ')' : '') + ' and the client has not confirmed it in their own words.' + (c.note ? ' ' + c.note : '') + (open.length > 1 ? ' ' + (open.length - 1) + ' more proposed item' + (open.length === 2 ? '' : 's') + ' also lack the client\'s confirmation.' : ''), ev(c));
+      } else {
+        const anchor = mine.length ? backing(mine[0]) : live.find((c) => proof(c) && (c.category === 'Deliverable' || c.category === 'Feature'));
+        if (anchor) add('self', atk, 'shielded', mine.length ? 'Every item you proposed is backed by the client\'s own words: ' + said(anchor) : 'Nothing you proposed is waiting for confirmation, and the scope rests on the client\'s own words: ' + said(anchor), ev(anchor));
+        else add('self', atk, 'exposed', 'No deliverable or feature in the client\'s own words is confirmed, so there is nothing to show they asked for the work.', ev(miss('m:deliverable') || miss('m:features')));
+      }
+    }
+
+    /* 6. Post-approval scope or silent edit */
+    {
+      const atk = 'Client claims agreed brief never said that';
+      const anchor = live.find((c) => proof(c) && (c.category === 'Deliverable' || c.category === 'Feature')) || live.find(proof);
+      if (!sealed) add('postapproval', atk, 'exposed', 'No intact Approval Seal covers this brief, so nothing proves what the client approved. Seal it in step 8 after they approve.', null);
+      else if (!anchor) add('postapproval', atk, 'exposed', 'The brief is sealed but no point in it is confirmed in the client\'s own words.', null);
+      else add('postapproval', atk, 'shielded', 'The brief is sealed' + (state.lastSeal && state.lastSeal.id ? ' (' + state.lastSeal.id + ')' : '') + ' and its points rest on the client\'s own words, for example ' + said(anchor), ev(anchor, { sealId: state.lastSeal && state.lastSeal.id ? state.lastSeal.id : null }));
+    }
+    return out;
+  }
+  function disputeScore(results) {
+    const list = Array.isArray(results) ? results : [], n = list.filter((r) => r.status === 'shielded').length;
+    return { shielded: n, total: list.length, headline: 'Protected on ' + n + ' / ' + list.length + ' disputes' };
+  }
+
   /* What the one-page client print shows, as plain data (the page turns it into DOM nodes with textContent). */
   function printSections(state) {
     const live = state.claims.filter((c) => !c.dropped && c.category !== 'Vague wording');
@@ -1007,6 +1126,6 @@
   function isVague(t) {
     return Object.keys(VAGUE).some((p) => all(re(p), t).length > 0) || Object.keys(VAGUE_HI).some((p) => all(ure(p), t).length > 0);
   }
-  const api = { polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

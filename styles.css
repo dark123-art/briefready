@@ -66,3 +66,12 @@ button.choice{width:100%;text-align:left;background:#fff;font:inherit;color:inhe
   #printview .q{font-size:9pt;color:#333}#printview .seal{border:1.5px solid #000;padding:6pt;margin-top:8pt;break-inside:avoid}
   #printview .fine{font-size:8.5pt;color:#333}
 }
+
+/* Dispute Stress-Test: stacks on a 375px phone, long quotes wrap instead of widening the page */
+.dispute{border-left-color:#1f4e8c;background:#f8fafd;min-width:0}.dispute h3{margin:0 0 4px;font-size:1rem;color:var(--ink)}
+.dscore{margin:4px 0 8px;font-weight:700}.dall{color:var(--ok)}.dsome{color:var(--warn)}
+.dlist{list-style:none;margin:0;padding:0}.drow{border:1px solid var(--line);border-left-width:5px;border-radius:8px;background:#fff;padding:8px 10px;margin:8px 0;min-width:0;overflow-wrap:anywhere}
+.drow.dok{border-left-color:var(--ok)}.drow.dbad{border-left-color:var(--miss)}
+.dok .badge{background:var(--okbg);color:var(--ok)}.dbad .badge{background:var(--missbg);color:var(--miss)}
+.dreason{margin:6px 0 0;font-size:.9rem}.drow .row{margin-top:6px}
+button.dgo{max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--accent)}

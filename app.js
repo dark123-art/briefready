@@ -100,6 +100,41 @@
     kids.push(el('p', { className: 'fine', textContent: 'This checks five common traps only (change rounds, hosting, budget, deadline, references). It does not price the work.' }));
     box.replaceChildren(...kids);
   }
+  /* Dispute Stress-Test panel. Text only (textContent); the evidence buttons reuse the same jumps as the highlighter. */
+  function sealIntact() {
+    if (!state || !state.lastSeal || !state.lastSeal.id || !state.lastSeal.text || !S || !$('brief')) return false;
+    return S.drift(state.lastSeal.text, $('brief').value).length === 0;
+  }
+  function renderDispute() {
+    const list = $('disputelist'), score = $('disputescore');
+    if (!list || !score) return;
+    if (!state) { list.replaceChildren(); score.textContent = ''; return; }
+    const res = B.disputeSim(state, sealIntact()), sc = B.disputeScore(res);
+    score.textContent = sc.headline;
+    score.className = 'dscore ' + (sc.shielded === sc.total ? 'dall' : 'dsome');
+    list.replaceChildren(...res.map((r) => {
+      const e = r.evidence, ok = r.status === 'shielded', row = el('li', { className: 'drow ' + (ok ? 'dok' : 'dbad') });
+      row.append(el('div', { className: 'head' }, el('span', { className: 'badge', textContent: ok ? '✓ Shielded' : '✗ Exposed' }), el('strong', { textContent: r.attack })), el('p', { className: 'dreason', textContent: r.reason }));
+      const acts = [];
+      if (e && e.source !== null && e.start >= 0) {
+        const q = el('button', { className: 'small dgo', textContent: (e.source ? 'Reply ' + e.source : 'Request') + ': "' + e.quote + '"', title: 'Show these words in the original wording' });
+        q.onclick = () => { show(e.source, e.start, e.end); if (e.claimId) jumpClaim(e.claimId); };
+        acts.push(q);
+      }
+      if (e && e.claimId && claimNodes.has(e.claimId) && !(e.source !== null && e.start >= 0)) {
+        const g = el('button', { className: 'small dgo', textContent: 'Go to the "' + e.field + '" point' });
+        g.onclick = () => jumpClaim(e.claimId);
+        acts.push(g);
+      }
+      if (r.id === 'postapproval') {
+        const g = el('button', { className: 'small dgo', textContent: 'Go to step 8: Approval Seal' });
+        g.onclick = () => { const h = $('h-seal'); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        acts.push(g);
+      }
+      if (acts.length) row.append(el('div', { className: 'row' }, ...acts));
+      return row;
+    }));
+  }
   function renderSealChain() {
     const chain = $('sealchain');
     if (!chain) return;
@@ -298,7 +333,8 @@
 
   /* Approval Seal */
   const SEAL_LABELS = { intact: '✓ Seal intact', altered: '✗ Altered after sealing', different: '! Not the seal you entered', malformed: '○ Not a readable seal' };
-  function showDrift() {
+  function showDrift() { driftNote(); renderDispute(); }
+  function driftNote() {
     if (!$('sealdrift') || !S) return;
     if (!state || !state.lastSeal || !state.lastSeal.text) { $('sealdrift').textContent = ''; $('sealdrift').hidden = true; return; }
     const d = S.drift(state.lastSeal.text, $('brief').value);
