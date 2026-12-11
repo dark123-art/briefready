@@ -51,7 +51,7 @@ test('conflict and self-proposal questions are hinted; unknown text is not guess
   E.applyReply(st, 'Budget is Rs 26,000.');
   const q = E.questions(st).map((c) => c.question);
   assert.ok(q.some((x) => x.startsWith('You gave different answers')));
-  assert.ok(q.some((x) => x.startsWith('You proposed')));
+  assert.ok(q.some((x) => x.startsWith('We suggested')));
   assert.ok(hints(st, 'hinglish').every(Boolean));
   assert.equal(E.questionHint('Could you send the brochure?', 'hindi'), '');
   assert.equal(E.questionHint({ question: '' }, 'hindi'), '');

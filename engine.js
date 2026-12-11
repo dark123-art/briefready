@@ -661,7 +661,7 @@
         if (role === 'self') {
           c.origin = 'self'; c.selfProposed = true; c.label = 'Unclear'; c.excluded = false;
           c.priority = Math.min(c.priority || 30, 15);
-          c.question = 'You proposed "' + c.quote + '" — did the client confirm ' + c.field.toLowerCase() + '?';
+          c.question = 'We suggested "' + c.quote + '" in chat — do you want to include ' + c.field.toLowerCase() + '?';
           const next = parsed.turns.slice(idx + 1).find((t) => (roles[t.speaker] || 'client') === 'client');
           if (next && ACK.test(next.text.trim())) c.note = 'Client replied "' + next.text.trim() + '" right after, without naming ' + c.field.toLowerCase() + '. Double-check before locking scope.';
         }
@@ -1343,7 +1343,7 @@
     [/^Who gives final approval\? You wrote /, (m, i) => ['Aakhri approval kaun dega?', 'आखिरी मंज़ूरी कौन देगा?'][i]],
     [/^Please confirm who arranges and pays for the hosting and domain: /, (m, i) => ['Hosting aur domain kaun lega aur paisa kaun dega?', 'होस्टिंग और डोमेन कौन लेगा और पैसा कौन देगा?'][i]],
     [/^For "(.+)", can you share the exact link /, (m, i) => ['"' + m[1] + '" ka link bhejein aur batayein kya lena hai: layout, rang, features ya andaaz.', '"' + m[1] + '" का लिंक भेजें और बताएं क्या लेना है: लेआउट, रंग, सुविधाएँ या अंदाज़।'][i]],
-    [/^You proposed "(.+)" — did the client confirm /, (m, i) => ['Humne "' + m[1] + '" suggest kiya tha. Kya aap ise pakka karte hain?', 'हमने "' + m[1] + '" सुझाया था। क्या आप इसे पक्का करते हैं?'][i]],
+    [/^(?:You proposed|We suggested) "(.+?)"(?: in chat)? (?:—|-)/, (m, i) => ['Humne "' + m[1] + '" suggest kiya tha. Kya aap ise pakka karte hain?', 'हमने "' + m[1] + '" सुझाया था। क्या आप इसे पक्का करते हैं?'][i]],
     [/^You gave different answers about (.+?): "[\s\S]*Which is correct\?$/, (m, i) => { const f = FIELD_HINT[m[1]] ? FIELD_HINT[m[1]][i] : '"' + m[1] + '"'; return [f + ' ke baare mein do alag jawab mile hain. Kaunsa sahi hai?', f + ' के बारे में दो अलग जवाब मिले हैं। कौन-सा सही है?'][i]; }],
     [/^Please confirm[:.] /, (m, i) => ['Kripya ise confirm karein.', 'कृपया इसकी पुष्टि करें।'][i]]
   ];
