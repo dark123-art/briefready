@@ -10,7 +10,7 @@ Paste a client's project request. BriefReady returns a draft brief that separate
 ## Run it
 Open `index.html` in a browser. No install, build step, account or API key.
 
-Tests (Node 18 or later, 462 tests): `node --test tests/*.test.js`
+Tests (Node 18 or later, 550 tests): `node --test tests/*.test.js`
 
 Optional browser check (needs Playwright and Chromium, not part of the test run): `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375x812 and 1280x800, taps the answer pills, answers a `#chg=` scope change, loads the demos, builds the change approval link, seals and re-seals, renders the print view to an A4 PDF to count pages, and fails on console errors, horizontal overflow, tap targets under 44 px or any request that is not a local file.
 
@@ -46,6 +46,8 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Live Evidence Heatmap: `Original wording` shades every verified span by Confirmed (green), Not wanted (red strikethrough), Unclear (amber) or Proposed by you (violet) using exact character positions, and clicking any highlighted phrase jumps to its point in step 2
 - Speaker-Aware WhatsApp Thread Engine & Speaker Lock (`parseThread`): detects `[date, time] Name:` / `Name:` chat logs cleanly (preserving original character offsets for Evidence Lock), lets you flip which sender is `Client` vs `You (Seller)`, and keeps items proposed only by you `Unclear` (`Proposed by you`) unless confirmed in the client's own words
 - Zero-State Tamper Spotlight (`SEAL-INDEX` inside Approval Seal): embeds per-line SHA-256 tags inside the sealed body so `Check a seal` pinpoints modified, added or removed lines without needing the original copy, alongside the seal chain history (`BR-... → BR-...`) when re-sealing
+- Adversarial Dispute Stress-Test Simulator (`disputeSim` in step 2): tests the reviewed brief against 6 real client disputes (extra edits, hosting fee, budget ceiling, urgent launch, self-proposed items, post-approval changes), shows `Protected on X / 6 disputes` (`Shielded` vs `Exposed` with exact quote jumps), and marks post-approval `Exposed` if the brief drifted from the seal
+- Indian Spoken-Number & Fraction Budget Engine (`engine.js`): parses spoken Hinglish and Devanagari number words (1–20, round tens, 25, 75, `sau`) and colloquial fractions (`dedh`/`डेढ़`, `dhai`/`ढाई`, `sawa`/`सवा`, `saadhe`, `paune`) before `hazaar`/`lakh`/`crore` with exact UTF-16 offsets, keeping ceilings/ranges (`tak`, `do teen lakh`) `Unclear` and matching `sawa do lakh` to `Rs 2,25,000` in Scope Change Guard, conflicts and Invention Detector
 
 ## Technology
 Plain HTML, CSS and JavaScript. `engine.js` holds the rules (sentence splitter with character positions, pattern lists, gap checklist, Evidence Lock, Reply Loop). `seal.js` handles Approval Seal hashing and checking in pure JS. `app.js` is the interface; `client.html` and `client.js` are the client's answer form. Tests use Node's built-in test runner. `ai.js` (Round 3) holds the optional AI Second Read and the gate that checks everything the AI suggests. `bench.js` (Round 3) holds the 50 labelled cases, the scorer and the report text for both Node and the browser; `tests/benchmark.js` is the command-line runner, `tests/overlap.js` checks that no benchmark request copies a unit-test input, and `tests/bench.test.js` tests all of it. No external libraries or datasets run in the product. The rules (everything except `ai.js`) use no AI model. The Round 2 version on `main` has no AI code at all.
@@ -111,34 +113,34 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 ## Measured benchmark (Round 3, rules engine only)
 Run with `node tests/benchmark.js` (or the page button). 50 requests (20 English, 16 Romanized Hinglish, 14 Devanagari Hindi) with 274 hand-written gold items. The cases cover vagueness, negation and hedging, budgets, dates, references and visions, conflicting statements, platforms, responsibilities, and many items that are not in the tool's fixed word lists. Nothing here uses the AI Second Read. `bench.js` (all 50 inputs and every gold label) was not edited in Phase 2.
 
-Phase 3 did not change any benchmark number: it re-runs to the same 226 of 229 / 226 of 274, 0 overconfident, 150 of 150 Evidence Lock.
+Phase 3 kept the Phase 2 benchmark at 226 of 229 / 226 of 274; adding Indian spoken-number parsing raised the benchmark to 227 of 230 / 227 of 274 (90.1% F1, 0 overconfident, 151 of 151 Evidence Lock).
 
-**Before and after Phase 2** (before = commit `79e8706`, after = this commit; both printed by the same unchanged benchmark):
+**Before Phase 2 vs current build** (before = commit `79e8706`, current = this commit; both printed by the same unchanged benchmark):
 
 | | Gold | Found | Missed | False positives | Precision | Recall | F1 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **All 50, before** | 274 | 206 | 68 | 13 | 94.1% | 75.2% | 83.6% |
-| **All 50, after** | 274 | 226 | 48 | 3 | **98.7%** | **82.5%** | **89.9%** |
-| English (20), before / after | 122 | 88 / 94 | 34 / 28 | 3 / 1 | 96.7% / 98.9% | 72.1% / 77.0% | 82.6% / 86.6% |
-| Romanized Hinglish (16), before / after | 84 | 67 / 74 | 17 / 10 | 5 / 1 | 93.1% / 98.7% | 79.8% / 88.1% | 85.9% / 93.1% |
-| Devanagari Hindi (14), before / after | 68 | 51 / 58 | 17 / 10 | 5 / 1 | 91.1% / 98.3% | 75.0% / 85.3% | 82.3% / 91.3% |
+| **All 50, current** | 274 | 227 | 47 | 3 | **98.7%** | **82.8%** | **90.1%** |
+| English (20), before / current | 122 | 88 / 94 | 34 / 28 | 3 / 1 | 96.7% / 98.9% | 72.1% / 77.0% | 82.6% / 86.6% |
+| Romanized Hinglish (16), before / current | 84 | 67 / 74 | 17 / 10 | 5 / 1 | 93.1% / 98.7% | 79.8% / 88.1% | 85.9% / 93.1% |
+| Devanagari Hindi (14), before / current | 68 | 51 / 59 | 17 / 9 | 5 / 1 | 91.1% / 98.3% | 75.0% / 86.8% | 82.3% / 92.2% |
 
-| Kind | Gold | Found before / after | Recall before / after | False positives before / after |
+| Kind | Gold | Found before / current | Recall before / current | False positives before / current |
 | --- | --- | --- | --- | --- |
 | Hosting | 5 | 0 / 5 | 0.0% / 100.0% | 0 / 0 |
 | Responsibility | 10 | 7 / 10 | 70.0% / 100.0% | 2 / 0 |
 | Approval | 3 | 1 / 3 | 33.3% / 100.0% | 0 / 0 |
 | Revisions | 3 | 1 / 3 | 33.3% / 100.0% | 0 / 0 |
 | Vague | 35 | 25 / 32 | 71.4% / 91.4% | 4 / 2 |
-| Budget | 25 | 22 / 23 | 88.0% / 92.0% | 1 / 0 |
+| Budget | 25 | 22 / 24 | 88.0% / 96.0% | 1 / 0 |
 | Scope (deliverables and features) | 136 | 104 / 104 | 76.5% / 76.5% | 5 / 0 |
 | Pages, Platform, Date, Reference | 57 | 46 / 46 | unchanged | 1 / 1 |
 
-- **Evidence Lock:** before 146 of 146, after 150 of 150 tool-made Confirmed claims pass `verify` (100%); invented Confirmed claims: 0 in both. This shows the quotes exist at the stated positions, not that every item is right.
-- **Status of the items a human also found:** before 198 of 206 (96.1%), after 219 of 226 (96.9%) have the same status as the human label. Confirmed where the human label is unclear or conflict (overconfident): 0 before, 0 after. Wrong polarity: 1 before ("mobile app" in EN14), 0 after. The remaining 7 are Unclear where the human label is confirmed or excluded, five of them budget ceilings ("40k tak", "up to Rs 1.5 lakh"), which the tool keeps open and the labeller treats as stated caps.
+- **Evidence Lock:** before 146 of 146, current 151 of 151 tool-made Confirmed claims pass `verify` (100%); invented Confirmed claims: 0 in both. This shows the quotes exist at the stated positions, not that every item is right.
+- **Status of the items a human also found:** before 198 of 206 (96.1%), current 220 of 227 (96.9%) have the same status as the human label. Confirmed where the human label is unclear or conflict (overconfident): 0 before, 0 current. Wrong polarity: 1 before ("mobile app" in EN14), 0 current. The remaining 7 are Unclear where the human label is confirmed or excluded, five of them budget ceilings ("40k tak", "up to Rs 1.5 lakh"), which the tool keeps open and the labeller treats as stated caps.
 - **A regression caught on the way:** the first version of the "10k-15k" fix returned it as a Confirmed budget (1 overconfident item). The range check was widened until the benchmark showed 0 again; this is why the final number says 0.
 - **Remaining false positives (3):** "services page" counted on top of "Five pages" (EN12), and "dekhenge" / "देखेंगे" flagged as vague wording in a sentence where the deferred feature is already marked not decided (HG09, HI09). Fixed since the baseline: a supplied "logo" read as a deliverable (3 cases), "signup" in "newsletter signup" read as a login (2), "20 हज़ार" followers read as a budget, and "domain aap dekh", "dekh lena", "डोमेन आप देख" and "देख लेना" in hosting sentences (4).
-- **Weakest kinds now:** Platform (8 of 12; Devanagari platform names and "iPhone" are missed), Reference (4 of 7), Scope (104 of 136; features outside the fixed lists such as "countdown timer", "class timetable", "certificate download", and words such as "microsite", "e-learning platform", a bare "app" or "store"). Typical misses also include Hindi number words ("डेढ़ लाख") and budget statements such as "thinking 25k but can stretch to 35k". The full list of 48 misses, 3 false positives and 7 status differences is printed by the benchmark.
+- **Weakest kinds now:** Platform (8 of 12; Devanagari platform names and "iPhone" are missed), Reference (4 of 7), Scope (104 of 136; features outside the fixed lists such as "countdown timer", "class timetable", "certificate download", and words such as "microsite", "e-learning platform", a bare "app" or "store"). Budget statements such as "thinking 25k but can stretch to 35k" are still missed. The full list of 47 misses, 3 false positives and 7 status differences is printed by the benchmark.
 - **Rules for labelling:** written at the top of `bench.js` before the engine was first run. A human extracts every concrete point even when the tool has no pattern for it. No label was changed after seeing results (`LABEL_FIXES` is empty).
 - **Overlap with unit tests:** 0 benchmark requests duplicate a unit-test input (`tests/overlap.js` compares every quoted string in `tests/*.test.js`), also with the 97 tests added in Phase 2 and the 60 added in Phase 3 (the check caught three of my first Phase 2 inputs and three of my Phase 3 inputs, and a demo sentence copied from HG10, all reworded) (the check caught three of my first test inputs and they were reworded). The earlier Round 3 rewording of HG01 and HG14, with gold labels unchanged, is recorded in `bench.js`. One existing unit test used "Free hosting forever" as an example of a line the engine does not recognise; hosting is now recognised (the Invention Detector flags it as invented), so that test now uses an unrelated line and a new test covers the hosting verdict.
 - **Limits of these numbers:** the labels were written by the AI assistant that also helped write the engine, not by independent people, so a second labeller would very likely disagree on some items (budget ceilings, deferred wording such as "dekhenge"). The requests are made up in the style of client messages, not collected from real clients. 50 requests is too few to give confidence intervals. The Phase 2 fixes were chosen because this benchmark exposed the gaps, so the "after" numbers are in-sample (see Known limitations). They apply to this set only; they are not a general accuracy figure and they say nothing about the optional AI Second Read.

@@ -323,3 +323,15 @@ test('the panel has 375px-safe styles: wrapping rows and buttons', () => {
   assert.match(css, /\.drow\{[^}]*overflow-wrap:anywhere/);
   assert.match(css, /button\.dgo\{[^}]*white-space:normal/);
 });
+
+test('Feature A + B integration: spoken Indian fractions shield or expose budget disputes accurately', () => {
+  const shielded = E.analyze('Boutique site. Budget is sawa do lakh. Two rounds of edits. Hosting is ready. Launch on 28 April 2027.');
+  const r1 = E.disputeSim(shielded, false);
+  const b1 = r1.find((x) => x.id === 'budget');
+  assert.equal(b1.status, 'shielded');
+  assert.match(b1.reason, /sawa do lakh/i);
+
+  const ceiling = E.analyze('Boutique site. Budget is sawa do lakh tak. Launch on 28 April 2027.');
+  const r2 = E.disputeSim(ceiling, false);
+  assert.equal(r2.find((x) => x.id === 'budget').status, 'exposed');
+});
