@@ -101,8 +101,10 @@ button.dgo{max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywh
 /* Guided tour: a compact sticky banner and an outline on whatever it points at. Nothing here covers or blocks the page. */
 .tourcta{margin:0 0 16px}.tourcta .fine{margin-left:6px}
 .tourbar{position:sticky;top:0;z-index:20;width:calc(100% - 32px);max-width:1088px;margin:0 auto 12px;background:#faf5ff;border:1px solid #6d28d9;border-left-width:6px;border-radius:8px;padding:8px 12px;box-shadow:0 2px 8px rgba(22,32,46,.15);min-width:0}
-.tourbar .tourrow{margin:0;gap:6px;font-size:.9rem}.tourbar .tourrow button{padding:6px 12px}.tourbar .tourtext{margin:6px 0 0;font-size:.9rem;overflow-wrap:anywhere}
+.tourbar .tourrow{margin:0;gap:6px;font-size:.9rem}.tourbar .tourrow button{min-height:44px;padding:6px 12px;white-space:nowrap}.tourbar .tourtext{margin:6px 0 0;font-size:.9rem;overflow-wrap:anywhere}
 .tour-spot{outline:3px solid #6d28d9;outline-offset:2px;box-shadow:0 0 0 6px rgba(109,40,217,.18)}
 html.touring{scroll-padding-top:var(--tourh,180px)}
 html.touring .source{top:var(--tourh,180px);max-height:calc(100vh - var(--tourh,180px) - 8px)}
 @media(max-width:800px){html.touring .source{top:auto;max-height:none}.tourbar .tourtext{font-size:.85rem}}
+/* The step label and three 44px buttons stay on one row of a 375px phone. */
+@media(max-width:480px){.tourbar{padding-left:8px;padding-right:8px}.tourbar .tourrow{gap:4px;font-size:.8rem}.tourbar .tourrow button{padding:6px 7px}}

@@ -78,21 +78,30 @@
   function renderThreadBar() {
     const bar = $('threadbar');
     if (!bar) return;
-    const th = state && state.thread;
-    if (!th || !th.isThread) { bar.hidden = true; bar.replaceChildren(); return; }
+    const th = state && state.thread, unmarked = state ? B.unresolvedSpeakers(state) : [];
+    if (!(th && th.isThread) && !unmarked.length) { bar.hidden = true; bar.replaceChildren(); return; }
     bar.hidden = false;
-    const btns = th.speakers.map((sp) => {
-      const role = th.roles[sp] || 'client';
+    const speakers = [...new Set([...((th && th.speakers) || []), ...unmarked])], saved = (th && th.roles) || {}, defaults = B.defaultRoles(speakers);
+    const btns = speakers.map((sp) => {
+      const role = saved[sp] || defaults[sp];
       const b = el('button', { type: 'button', className: 'small rolechip ' + role, textContent: sp + ': ' + (role === 'self' ? 'You (Seller)' : 'Client') });
       b.onclick = () => {
-        const nextRoles = Object.assign({}, th.roles, { [sp]: role === 'self' ? 'client' : 'self' });
-        const t = state.sources[0];
+        const nextRoles = Object.assign({}, saved, { [sp]: role === 'self' ? 'client' : 'self' });
+        const t = state.sources[0], later = state.sources.slice(1);
         const hints = state.hints;
-        reset(); state = B.analyze(t, { roles: nextRoles }); state.hints = hints; render(); persist();
+        reset(); state = B.analyze(t, { roles: nextRoles }); state.hints = hints;
+        /* Keep the marks for senders who only appear in a later message, so applying it again uses them. */
+        state.thread = { isThread: true, speakers: [...new Set([...((state.thread && state.thread.speakers) || []), ...speakers])], roles: Object.assign({}, state.thread && state.thread.roles, nextRoles) };
+        render(); persist();
+        if (later.length) {
+          if (later.length === 1) $('reply').value = later[0];
+          say('Roles changed, so the review restarted from the request. ' + (later.length === 1 ? 'Your later message is back in step 4: click Apply reply again.' : 'Apply your ' + later.length + ' later messages again in step 4.'));
+        }
       };
       return b;
     });
-    bar.replaceChildren(el('p', { className: 'fine', textContent: 'WhatsApp / chat thread detected. Speaker Lock stops your own messages from becoming client scope. Click a name to flip Client / You:' }), el('div', { className: 'row' }, ...btns));
+    const warn = unmarked.length ? [el('p', { className: 'note', role: 'alert', textContent: B.SPEAKER_WARNING + '.' })] : [];
+    bar.replaceChildren(...warn, el('p', { className: 'fine', textContent: 'WhatsApp / chat thread detected. Speaker Lock stops your own messages from becoming client scope. Click a name to flip Client / You:' }), el('div', { className: 'row' }, ...btns));
   }
   /* Safe to Quote? Five traps that cost money when a price is given too early. No amount or time is ever suggested. */
   function renderRisk() {
@@ -101,7 +110,7 @@
     $('risksummary').textContent = r.ready ? 'Ready to quote' : 'Wait before quoting: ' + r.count + ' trap' + (r.count === 1 ? '' : 's');
     const kids = [el('p', {}, el('strong', { textContent: r.headline }))];
     if (r.traps.length) kids.push(el('ul', {}, ...r.traps.map((t) => el('li', {}, el('strong', { textContent: t.title + '. ' }), t.detail, el('br'), el('span', { className: 'fine', textContent: 'Ask: ' + t.ask })))));
-    kids.push(el('p', { className: 'fine', textContent: 'This checks five common traps only (change rounds, hosting, budget, deadline, references). It does not price the work.' }));
+    kids.push(el('p', { className: 'fine', textContent: 'This checks five common traps only (change rounds, hosting, budget, deadline, references), plus chats where nobody is marked as you. It does not price the work.' }));
     $('riskbody').replaceChildren(...kids);
   }
   /* Dispute Stress-Test panel. Text only (textContent); the evidence buttons reuse the same jumps as the highlighter. */
@@ -250,8 +259,10 @@
     if (!t) { say('Paste a request first.'); $('request').focus(); return; }
     if (!tourDriving) { demoSession = false; if (tour.on) tourStop('Tour ended because you loaded your own review.', true); }
     reset(); $('linkbox').hidden = true; $('linkbox').value = ''; state = B.analyze(t); render();
-    say(B.unsupportedLang(state).unsupported ? 'Review ready, but the language was not recognised. See the amber notice at the top of step 2.' : 'Review ready.'); persist();
-    $('results').scrollIntoView({ behavior: 'smooth' });
+    const cut = B.clipWarning(t);
+    say((B.unsupportedLang(state).unsupported ? 'Review ready, but the language was not recognised. See the amber notice at the top of step 2.' : 'Review ready.') + (cut ? ' Warning: ' + cut : '')); persist();
+    /* With a warning to read, stop at the status line instead of scrolling past it. */
+    $(cut ? 'status' : 'results').scrollIntoView({ behavior: 'smooth' });
   };
   const loadExample = (t) => { $('request').value = t; $('go').click(); };
   $('example').onclick = () => loadExample("We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP.");
@@ -263,14 +274,20 @@
   $('exwa').onclick = () => loadExample(WHATSAPP);
   $('clear').onclick = () => { demoSession = false; if (tour.on) tourStop('', true); state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval', 'later']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
   $('save').onchange = () => { if (demoSession) { say('The tour demo is never saved, and your saved copy was not changed. Review your own request to save it.'); return; } persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
-  $('apply').onclick = () => {
+  const showStatus = () => $('status').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const REPEAT = 'Nothing added: this is the same message as the last one you added, so no duplicate was made.';
+  $('apply').onclick = (ev) => {
     const t = $('reply').value.trim();
-    if (!t) { say('Paste the reply first.'); return; }
-    const n = B.applyReply(state, t); $('reply').value = ''; edited.message = false; update();
-    $('status').textContent += ' Reply applied: ' + n + ' new point(s). Check for conflicts at the top of the review.';
+    /* The second half of a double click finds the box already emptied; keep the first click's message. */
+    if (!t) { if (!(ev && ev.detail > 1)) say('Paste the reply first.'); return; }
+    if (B.repeatsLast(state, t)) { say(REPEAT); showStatus(); return; }
+    const cut = B.clipWarning(t);
+    const n = B.applyReply(state, t); $('reply').value = cut ? t : ''; edited.message = false; update();
+    $('status').textContent += ' Reply applied: ' + n + ' new point(s). Check for conflicts at the top of the review.' + (cut ? ' Warning: ' + cut : '');
     /* A clean approval in the reply is carried to step 8, unless a message is already waiting there. The Seal still checks it again. */
-    if (S && /approv/i.test(t) && S.checkApproval(t).ok && !$('sealmsg').value.trim()) { $('sealmsg').value = t; $('status').textContent += ' The reply also contains a clear approval; it is ready in step 8 (Approval Seal).'; }
-    $('h-rev').scrollIntoView({ behavior: 'smooth' });
+    const read = B.clip(t);
+    if (S && /approv/i.test(read) && S.checkApproval(read).ok && !$('sealmsg').value.trim()) { $('sealmsg').value = read; $('status').textContent += ' The reply also contains a clear approval; it is ready in step 8 (Approval Seal).'; }
+    if (cut) showStatus(); else $('h-rev').scrollIntoView({ behavior: 'smooth' });
   };
   $('add').onclick = () => {
     const v = $('newval').value.trim(); if (!v) return;
@@ -332,7 +349,8 @@
     if (!t) { $('scopescore').textContent = 'Paste the client\'s later message first.'; return; }
     const items = B.compare(state, t); scopeText = t; scopeItems = items; $('chglinkbox').hidden = true;
     const n = items.filter((i) => i.type !== 'same').length;
-    $('scopescore').textContent = items.length ? n + ' point(s) differ from or add to the brief, ' + (items.length - n) + ' already there.' : 'No change found. Read the message yourself before you rely on that.';
+    const cut = B.clipWarning(t), who = B.unmarkedSpeakers(B.clip(t), state.thread && state.thread.roles);
+    $('scopescore').textContent = (items.length ? n + ' point(s) differ from or add to the brief, ' + (items.length - n) + ' already there.' : 'No change found. Read the message yourself before you rely on that.') + (cut ? ' Warning: ' + cut : '') + (who.length ? ' Warning: ' + B.SPEAKER_WARNING + ' (' + who.join(', ') + ').' : '');
     $('scopeout').replaceChildren(...items.map((i) => el('article', { className: 'point sc-' + i.type }, el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SC[i.type] }), el('strong', { textContent: i.field })),
       el('p', { textContent: i.type === 'changed' || i.type === 'removed' ? 'Brief: ' + i.was + '  →  Message: ' + i.now : i.now }), el('p', { className: 'fine', textContent: (i.selfProposed ? 'You wrote in chat: "' : 'Client wrote: "') + i.quote + '"' }), ...(i.cost ? [el('p', { className: 'fine impact', textContent: 'Cost: ' + i.cost })] : []), ...(i.time ? [el('p', { className: 'fine impact', textContent: 'Timeline: ' + i.time })] : []))));
     $('note').value = B.changeNote(items); $('notewrap').hidden = false; $('adopt').hidden = !items.some((i) => i.type !== 'same');
@@ -347,8 +365,11 @@
     catch (e) { box.select(); $('scopescore').textContent = (document.execCommand('copy') ? 'Change approval link copied. Send it to the client.' : 'Press Ctrl+C to copy the selected link.') + msg; }
   };
   $('adopt').onclick = () => {
-    const n = B.applyReply(state, scopeText, { kind: 'change' }); $('later').value = ''; edited.message = false; update();
-    say('Added to the brief: ' + n + ' new point(s). Check for conflicts at the top of the review.'); $('h-rev').scrollIntoView({ behavior: 'smooth' });
+    if (B.repeatsLast(state, scopeText)) { say(REPEAT); showStatus(); return; }
+    const cut = B.clipWarning(scopeText);
+    const n = B.applyReply(state, scopeText, { kind: 'change' }); $('later').value = cut ? scopeText : ''; edited.message = false; update();
+    say('Added to the brief: ' + n + ' new point(s). Check for conflicts at the top of the review.' + (cut ? ' Warning: ' + cut : ''));
+    if (cut) showStatus(); else $('h-rev').scrollIntoView({ behavior: 'smooth' });
   };
   $('sample3').onclick = () => { if (!state) loadExample(HINGLISH); $('later').value = 'Gallery bhi chahiye aur ek WhatsApp button daal dena. Blog bhi chahiye. Budget ab 45 hazaar kar do. Paanch baar changes free rahenge. Ab 8 pages rakhna.'; $('compare').click(); };
   $('sample2').onclick = () => { $('later').value = 'Also add a blog. We do not need the order form any more. Make it 8 pages. Maybe a photo gallery later. Please use a modern website.'; $('compare').click(); };
@@ -506,7 +527,7 @@
     () => {
       const strong = $('quoterisk').querySelector('strong') || $('risksummary');
       return { title: 'Safe to Quote? + Dispute Stress-Test', spots: [$('quoterisk'), $('disputesim')], scroll: () => $('h-rev').scrollIntoView({ block: 'start', behavior: 'smooth' }),
-        text: 'Gaps caught before quoting. Safe to Quote?: "' + (strong ? strong.textContent : '') + '". Dispute Stress-Test: ' + $('disputescore').textContent + '.' };
+        text: 'Gaps caught before quoting. Safe to Quote?: "' + (strong ? strong.textContent : '') + '". Dispute Stress-Test \u2014 ' + $('disputescore').textContent + '.' };
     },
     () => {
       const cards = conflictCards();

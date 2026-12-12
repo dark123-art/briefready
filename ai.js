@@ -10,7 +10,7 @@
   /* The only network origin this page may contact, and only on an explicit click. Keep in sync with the CSP in index.html. */
   const ORIGIN = 'https://api.groq.com';
   const ENDPOINT = ORIGIN + '/openai/v1/chat/completions';
-  const MODEL = 'llama-3.3-70b-versatile';
+  const MODEL = 'openai/gpt-oss-120b';
   const CATS = ['Deliverable', 'Pages', 'Feature', 'Platform', 'Date', 'Budget', 'Responsibility', 'Design', 'Content', 'Approval', 'Revisions', 'Hosting and domain', 'Definition of done'];
   const MAX_CLAIMS = 40, TIMEOUT_MS = 30000;
 

@@ -278,11 +278,11 @@ test('page: the notice survives a restore from a saved copy', () => {
   assert.equal(b.$('langnotice').hidden, false);
 });
 
-test('page: one-line summaries say Ready to quote / Wait before quoting: N trap(s) and Protected on X / 6', () => {
+test('page: one-line summaries say Ready to quote / Wait before quoting: N trap(s) and Dispute checks: X / 6 backed', () => {
   const a = makeApp();
   a.run('We need a website for a florist. Budget is Rs 30,000.');
   assert.match(a.$('risksummary').textContent, /^Wait before quoting: \d+ traps?$/);
-  assert.match(a.$('disputescore').textContent, /^Protected on \d \/ 6 disputes$/);
+  assert.match(a.$('disputescore').textContent, /^Dispute checks: \d \/ 6 backed$/);
   const b = makeApp();
   b.run('हमें अपने कोचिंग सेंटर के लिए एक आकर्षक वेबसाइट चाहिए जिसमें संपर्क फॉर्म हो। सामग्री हम लोग देंगे। गैलरी नहीं चाहिए। बजट 25 हज़ार रुपये है। 20 जनवरी 2027 तक चाहिए। तीन बार बदलाव मुफ़्त। होस्टिंग और डोमेन आप संभाल लेना। अप्रूवल हमारे डायरेक्टर वर्मा जी देंगे।');
   assert.equal(b.$('risksummary').textContent, 'Ready to quote');
@@ -305,7 +305,7 @@ test('index.html: risk list, dispute list and timeline are <details> that start 
   for (const id of ['riskdetails', 'disputedetails', 'tldetails']) assert.match(HTML, new RegExp('<details id="' + id + '"(?![^>]*\\bopen\\b)[^>]*>'), id);
   assert.ok(at('id="quoterisk"') < at('id="riskdetails"') && at('id="riskdetails"') < at('id="riskbody"'));
   assert.ok(at('id="disputedetails"') < at('id="disputelist"'));
-  assert.match(HTML, /<summary>Dispute Stress-Test: <span id="disputescore"[^>]*><\/span> — <span id="disputehint">click to expand<\/span><\/summary>/);
+  assert.match(HTML, /<summary>Dispute Stress-Test · <span id="disputescore"[^>]*><\/span> — <span id="disputehint">click to expand<\/span><\/summary>/);
   assert.match(HTML, /<span id="risksummary"><\/span>/);
 });
 

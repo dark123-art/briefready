@@ -116,7 +116,7 @@ test('tour walks cleanly through all 6 steps and opens collapsed panels in Step 
   assert.equal($('riskdetails').open, true);
   assert.equal($('disputedetails').open, true);
   assert.match($('tourtext').textContent, /Safe to Quote\? \+ Dispute Stress-Test/);
-  assert.match($('tourtext').textContent, /Protected on 1 \/ 6 disputes/);
+  assert.match($('tourtext').textContent, /Dispute checks: 1 \/ 6 backed/);
 
   $('tournext').click();
   assert.equal($('tourstep').textContent, 'Step 3 of 6');
@@ -127,7 +127,7 @@ test('tour walks cleanly through all 6 steps and opens collapsed panels in Step 
   assert.equal($('tourstep').textContent, 'Step 4 of 6');
   assert.match($('sealout').value, /BR-[0-9A-F]{4}-/);
   assert.match($('tourtext').textContent, /Approve and seal/);
-  assert.match($('tourtext').textContent, /Shielded \(Protected on 2 \/ 6 disputes\)/);
+  assert.match($('tourtext').textContent, /Shielded \(Dispute checks: 2 \/ 6 backed\)/);
 
   $('tournext').click();
   assert.equal($('tourstep').textContent, 'Step 5 of 6');

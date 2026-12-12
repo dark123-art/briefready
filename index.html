@@ -24,7 +24,7 @@
   <section class="card" aria-labelledby="h-in">
     <h2 id="h-in">1. Paste the client's request</h2>
     <label for="request" class="sr">Project request</label>
-    <textarea id="request" rows="5" maxlength="5000" placeholder="Example: We need a modern website for our bakery with an order form. We'll send photos. Need it ASAP."></textarea>
+    <textarea id="request" rows="5" placeholder="Example: We need a modern website for our bakery with an order form. We'll send photos. Need it ASAP."></textarea>
     <div class="row">
       <button id="go" class="primary">Review request</button>
       <button id="example">Try an example</button>
@@ -64,7 +64,7 @@
         <section id="disputesim" class="point dispute" aria-labelledby="h-dispute">
           <h3 id="h-dispute" class="sr">Stress-test against 6 common disputes</h3>
           <details id="disputedetails">
-            <summary>Dispute Stress-Test: <span id="disputescore" class="dscore" role="status" aria-live="polite"></span> — <span id="disputehint">click to expand</span></summary>
+            <summary>Dispute Stress-Test · <span id="disputescore" class="dscore" role="status" aria-live="polite"></span> — <span id="disputehint">click to expand</span></summary>
             <ul id="disputelist" class="dlist"></ul>
             <p class="fine">Each check uses only the client's own confirmed words (and, for the last one, an intact Approval Seal). It does not price the work or guess dates.</p>
           </details>
@@ -126,7 +126,7 @@
     <section class="card" aria-labelledby="h-rep">
       <h2 id="h-rep">4. Paste the client's reply</h2>
       <label class="sr" for="reply">Client reply</label>
-      <textarea id="reply" rows="5" maxlength="5000" placeholder="1. Five pages&#10;2. 20 January 2027"></textarea>
+      <textarea id="reply" rows="5" placeholder="1. Five pages&#10;2. 20 January 2027"></textarea>
       <div class="row"><button id="apply" class="primary">Apply reply</button></div>
     </section>
 
@@ -158,7 +158,7 @@
       <h2 id="h-sc">7. Scope Change Guard: a later message from the client</h2>
       <p class="fine">After the brief is agreed, paste any new message from the client. Each point is compared with the brief and marked added, changed, removed, not settled or already there. Nothing is changed until you choose to.</p>
       <label class="sr" for="later">Later message</label>
-      <textarea id="later" rows="4" maxlength="5000" placeholder="Example: Also add a blog. Make it 8 pages. The budget is now Rs 60000."></textarea>
+      <textarea id="later" rows="4" placeholder="Example: Also add a blog. Make it 8 pages. The budget is now Rs 60000."></textarea>
       <div class="row"><button id="compare" class="primary">Compare with the brief</button><button id="sample2">Load a made-up sample</button><button id="sample3">Load Hinglish scope change</button></div>
       <p id="scopescore" role="status"></p>
       <div id="scopeout"></div>

@@ -87,15 +87,15 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     ok(/Stress-test against 6 common disputes/.test(await page.locator('#h-dispute').textContent()), 'stress-test panel title');
     const dScore = (await page.locator('#disputescore').textContent()).trim();
     report.push(name + ' index: stress-test -> ' + dScore + ', ' + (await page.locator('#disputelist li').count()) + ' rows');
-    ok(/^Protected on \d \/ 6 disputes$/.test(dScore), 'stress-test score line: ' + dScore);
+    ok(/^Dispute checks: \d \/ 6 backed$/.test(dScore), 'stress-test score line: ' + dScore);
     ok((await page.locator('#disputelist li').count()) === 6, 'six dispute rows');
     ok(/Exposed/.test(await page.locator('#disputelist li').nth(5).textContent()), 'post-approval dispute is exposed before sealing');
     /* Round 3 polish: the three long panels start collapsed to one line, so the points sit right under the step 2 heading */
     ok(await page.evaluate(() => ['riskdetails', 'disputedetails', 'tldetails'].every((id) => !document.getElementById(id).open)), 'risk, stress-test and timeline panels start collapsed');
     const gap = await page.evaluate(() => document.getElementById('points').getBoundingClientRect().top - document.getElementById('h-rev').getBoundingClientRect().top);
     report.push(name + ' index: first point sits ' + Math.round(gap) + 'px below the step 2 heading'); ok(gap < 400, 'points are pushed ' + Math.round(gap) + 'px below the step 2 heading');
-    ok(await page.locator('#points .point').first().isVisible() && /^Protected on \d \/ 6 disputes$/.test(dScore) && /\u2014 click to expand/.test(await page.locator('#disputedetails > summary').textContent()), 'collapsed one-line summaries are readable');
-    ok(/Start here \u2014 no login or account needed\./.test(await page.locator('#starthere').textContent()) && /Or load a sample:/.test(await page.locator('.samples').textContent()) && (await page.locator('#starthere').boundingBox()).y < (await page.locator('#h-in').boundingBox()).y, 'start line above step 1 and a labelled sample row');
+    ok(await page.locator('#points .point').first().isVisible() && /^Dispute checks: \d \/ 6 backed$/.test(dScore) && /\u2014 click to expand/.test(await page.locator('#disputedetails > summary').textContent()), 'collapsed one-line summaries are readable');
+    ok(/Start here \u2014 no login or account needed\./.test(await page.locator('#starthere').textContent()) && /Or load a sample:/.test(await page.locator('.samples').textContent()) && await page.evaluate(() => document.getElementById('starthere').getBoundingClientRect().top < document.getElementById('h-in').getBoundingClientRect().top), 'start line above step 1 and a labelled sample row');
     ok(await page.locator('#langnotice').isHidden(), 'no language notice for a supported request');
     const dBox = await page.evaluate(() => { const e = document.getElementById('disputesim'); return e.scrollWidth - e.clientWidth; });
     ok(dBox <= 0, 'stress-test panel overflows its box by ' + dBox + 'px');
@@ -178,7 +178,7 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     const seal1 = (await page.locator('#sealstatus').textContent());
     const id1 = (/BR-[A-F0-9-]+/.exec(seal1) || [''])[0];
     ok(!!id1, 'first seal made: ' + seal1);
-    ok(/Shielded/.test(await page.locator('#disputelist li').nth(5).textContent()) && /^Protected on \d \/ 6 disputes$/.test((await page.locator('#disputescore').textContent()).trim()), 'post-approval dispute is shielded once the brief is sealed');
+    ok(/Shielded/.test(await page.locator('#disputelist li').nth(5).textContent()) && /^Dispute checks: \d \/ 6 backed$/.test((await page.locator('#disputescore').textContent()).trim()), 'post-approval dispute is shielded once the brief is sealed');
     await overflow('index with a sealed brief');
     await page.locator('#adopt').click();
     await page.locator('#sealmsg').fill(approval);
@@ -268,6 +268,27 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     ok(/Blog/.test(thr) && !/gallery|8 pages/i.test(thr), 'the change approval link carries only the client line');
     report.push(name + ' index: thread-aware Speaker Lock in step 7 checked');
 
+    /* Over-long input, repeated clicks and unmarked chat senders, typed into the real page */
+    await page.goto('about:blank'); await page.goto(url('index.html'));
+    await page.locator('#request').fill('A nursery school wants a small site. ' + 'z'.repeat(5100));
+    ok((await page.locator('#request').inputValue()).length === 5137, 'the request box keeps the whole paste');
+    await page.locator('#go').click();
+    ok(/Only the first 5,000 characters were read \(trimmed 137 characters\)\./.test(await page.locator('#status').textContent()), 'long request warns: ' + await page.locator('#status').textContent());
+    await overflow('index with length warning');
+    /* A hedged item stays unsettled, so comparing the same message again offers Adopt again: the real route to a duplicate */
+    for (let k = 0; k < 2; k++) { await page.locator('#later').fill('Maybe a photo gallery of the classrooms later.'); await page.locator('#compare').click(); await page.locator('#adopt').click(); }
+    ok(/^Nothing added: this is the same message/.test(await page.locator('#status').textContent()) && (await page.locator('#sources h3').count()) === 2, 'the same change is adopted once: ' + await page.locator('#status').textContent());
+    await page.locator('#reply').fill('Add a blog please.'); await page.locator('#apply').dblclick();
+    ok(/Reply applied/.test(await page.locator('#status').textContent()) && (await page.locator('#sources h3').count()) === 3, 'a double click on Apply adds once and keeps its message: ' + await page.locator('#status').textContent());
+    await page.locator('#reply').fill('Add a blog please.'); await page.locator('#apply').click();
+    ok(/^Nothing added: this is the same message/.test(await page.locator('#status').textContent()) && (await page.locator('#sources h3').count()) === 3, 'the same reply pasted again adds nothing');
+    await page.locator('#request').fill('Ravi: our nursery wants an admissions form\nAmit: we could add a fee calculator'); await page.locator('#go').click();
+    ok(/Multiple speakers detected/.test(await page.locator('#threadbar').textContent()) && /Multiple speakers detected/.test(await page.locator('#quoterisk').textContent()), 'unmarked senders warn');
+    await overflow('index with speaker warning');
+    await page.locator('#threadbar button', { hasText: 'Amit' }).click();
+    ok(!/Multiple speakers detected/.test(await page.locator('#threadbar').textContent()), 'marking a sender clears the warning');
+    report.push(name + ' index: length warning, repeat guard and speaker warning checked');
+
     /* 60-second Guided Tour: #tourbtn, steps 1-6, Restart, Exit. Nothing may be written to the saved copy. */
     await page.goto(url('index.html'));
     ok(await page.locator('#tourbtn').isVisible() && await page.locator('#tourbar').isHidden(), 'tour button shows and the tour bar starts hidden');
@@ -275,6 +296,14 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     const stepText = async () => (await page.locator('#tourstep').textContent()).trim();
     const bodyText = async () => (await page.locator('#tourtext').textContent()).replace(/\s+/g, ' ');
     ok(await page.locator('#tourbar').isVisible() && (await stepText()) === 'Step 1 of 6', 'tour opens on Step 1 of 6: ' + await stepText());
+    const tb = await page.evaluate(() => {
+      const bar = document.getElementById('tourbar'), row = bar.querySelector('.tourrow'), kids = [...row.children].map((e) => e.getBoundingClientRect());
+      const buttons = [...row.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(b); return { h: r.height, right: r.right, lines: range.getClientRects().length }; });
+      return { buttons, over: bar.scrollWidth - bar.clientWidth, edge: bar.getBoundingClientRect().right, rows: new Set(kids.map((r) => Math.round(r.top + r.height / 2))).size };
+    });
+    report.push(name + ' index: tour buttons ' + tb.buttons.map((b) => Math.round(b.h) + 'px').join(', ') + ' in ' + tb.rows + ' row(s)');
+    ok(tb.buttons.length === 3 && tb.buttons.every((b) => b.h >= 43.5 && b.lines === 1 && b.right <= tb.edge), 'tour buttons are 44px, unwrapped and inside the bar: ' + JSON.stringify(tb));
+    ok(tb.rows === 1 && tb.over <= 0, 'tour button row stays on one line without overflow: ' + JSON.stringify(tb));
     ok(/Speaker Lock/.test(await bodyText()) && /Unclear/.test(await bodyText()), 'tour step 1 text: ' + await bodyText());
     ok(await page.locator('#tournext').isEnabled(), 'Next is enabled on step 1');
     const tourWant = [null, null, /Dispute Stress-Test/, /conflict/i, /Approve and seal[\s\S]*Shielded/, /Tamper Spotlight/, /Scope Change Guard/];

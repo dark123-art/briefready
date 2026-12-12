@@ -53,6 +53,8 @@ test('the request goes only to the Groq origin, the key is only in the Authoriza
   assert.equal(opts.headers.Authorization, 'Bearer ' + KEY);
   assert.ok(!opts.body.includes(KEY));
   assert.equal(opts.credentials, 'omit'); assert.equal(opts.referrerPolicy, 'no-referrer');
+  assert.equal(AI.MODEL, 'openai/gpt-oss-120b');
+  assert.equal(JSON.parse(opts.body).model, 'openai/gpt-oss-120b');
   const msgs = JSON.parse(opts.body).messages;
   assert.match(msgs[1].content, /^<client_request>\n[\s\S]*\n<\/client_request>$/);
   assert.ok(msgs[1].content.includes('yoga studio'));

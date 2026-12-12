@@ -35,9 +35,9 @@ test('disputeSim returns the six scenarios in a fixed order with exactly five fi
 
 test('a fully settled brief is protected on 6 of 6 only when an intact seal is passed', () => {
   const st = E.analyze(SETTLED);
-  assert.equal(E.disputeScore(E.disputeSim(st, true)).headline, 'Protected on 6 / 6 disputes');
+  assert.equal(E.disputeScore(E.disputeSim(st, true)).headline, 'Dispute checks: 6 / 6 backed');
   const open = E.disputeSim(st, false);
-  assert.deepEqual(E.disputeScore(open), { shielded: 5, total: 6, headline: 'Protected on 5 / 6 disputes' });
+  assert.deepEqual(E.disputeScore(open), { shielded: 5, total: 6, headline: 'Dispute checks: 5 / 6 backed' });
   const post = open.find((r) => r.id === 'postapproval');
   assert.equal(post.status, 'exposed');
   assert.equal(post.evidence, null);
@@ -272,9 +272,9 @@ test('reasons add no price or date: every number in them comes from the brief te
 });
 
 test('disputeScore counts shielded results and handles junk input', () => {
-  assert.deepEqual(E.disputeScore([]), { shielded: 0, total: 0, headline: 'Protected on 0 / 0 disputes' });
-  assert.deepEqual(E.disputeScore(null), { shielded: 0, total: 0, headline: 'Protected on 0 / 0 disputes' });
-  assert.equal(E.disputeScore([{ status: 'shielded' }, { status: 'exposed' }]).headline, 'Protected on 1 / 2 disputes');
+  assert.deepEqual(E.disputeScore([]), { shielded: 0, total: 0, headline: 'Dispute checks: 0 / 0 backed' });
+  assert.deepEqual(E.disputeScore(null), { shielded: 0, total: 0, headline: 'Dispute checks: 0 / 0 backed' });
+  assert.equal(E.disputeScore([{ status: 'shielded' }, { status: 'exposed' }]).headline, 'Dispute checks: 1 / 2 backed');
 });
 
 test('the Hinglish demo from the page: budget ceiling and Diwali wording are exposed, matching the quote-risk banner', () => {

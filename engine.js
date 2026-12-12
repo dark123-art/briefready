@@ -56,6 +56,13 @@
     const last = t.charCodeAt(n - 1);
     return t.slice(0, last >= 0xD800 && last <= 0xDBFF ? n - 1 : n);
   }
+  /* A plain sentence saying how much of a too-long text was read, or '' when nothing was cut. */
+  function clipWarning(text) {
+    const t = String(text == null ? '' : text), read = clip(t).length, cut = t.length - read;
+    if (!cut) return '';
+    const n = (x) => x.toLocaleString('en-US');
+    return 'Only the first ' + n(read) + ' characters were read (trimmed ' + n(cut) + ' character' + (cut === 1 ? '' : 's') + ').';
+  }
 
   const DELIVERABLES = [
     ['Website', 'web ?sites?|web ?pages?(?= for)|site', 'वेब ?साइट|वेब ?साईट|साइट|वेब ?पेज'],
@@ -627,16 +634,35 @@
     const turnSpeakers = [...new Set(turns.map((t) => t.speaker))];
     return { isThread: turns.length >= 2 || hasTs, speakers: turnSpeakers, turns };
   }
+  const CLIENT_SPEAKER = /^(?:the\s+)?(?:client|customer)(?:\s*\d+|\s*\([^)]*\))?$/i;
+  /* "Requirement:" or "Website:" at the start of a line looks like a sender to the parser but is a form field, not a person. */
+  const FIELD_LABEL = /^(?:project|project name|requirements?|details|description|website|company|business|work|task|goal|phone|mobile|email|address|location|colou?rs?|platform|payment|design|content|features? needed)$/i;
+  /* A sender literally named Client or Customer settles the others: in that chat every other named sender is you. */
   function defaultRoles(speakers) {
-    const roles = {};
-    for (const s of speakers) roles[s] = SELF_SPEAKER.test(s) ? 'self' : 'client';
+    const roles = {}, named = speakers.some((s) => CLIENT_SPEAKER.test(s));
+    for (const s of speakers) roles[s] = SELF_SPEAKER.test(s) || (named && !CLIENT_SPEAKER.test(s) && !FIELD_LABEL.test(s)) ? 'self' : 'client';
     return roles;
   }
+  /* Senders of a chat with two or more people and nobody marked as you; [] when there is nothing to resolve. */
+  function unmarkedSpeakers(text, saved) {
+    const parsed = parseThread(text);
+    if (!parsed.isThread) return [];
+    const people = parsed.speakers.filter((s) => !FIELD_LABEL.test(s));
+    if (people.length < 2) return [];
+    const roles = Object.assign(defaultRoles(parsed.speakers), saved || {});
+    return parsed.speakers.some((s) => roles[s] === 'self') ? [] : people;
+  }
+  /* The same check over the request and every later message in a review. */
+  function unresolvedSpeakers(state) {
+    const saved = state && state.thread && state.thread.roles;
+    return [...new Set(((state && state.sources) || []).flatMap((t) => unmarkedSpeakers(t, saved)))];
+  }
+  const SPEAKER_WARNING = 'Multiple speakers detected \u2014 mark who is You vs Client before quoting';
 
 
   /* Thread-Aware Speaker Lock for later messages (Reply Loop and Scope Change Guard). A pasted chat is read turn by turn, and
-     anything found only in a "Me:" (or other self) turn stays origin 'self', label 'Unclear'. Text that is not a chat with both
-     a self and a client speaker is read exactly as before. */
+     anything found only in a "Me:" (or other self) turn stays origin 'self', label 'Unclear'. Text with no self speaker is read
+     as a plain message; if it has several senders, unmarkedSpeakers() raises the warning until one is marked as you. */
   function threadExtract(text, src, state) {
     const parsed = parseThread(text);
     if (!parsed.isThread) return extract(text, src);
@@ -762,6 +788,14 @@
     state.sent = null;
     record(state, opts && opts.kind === 'change' ? 'change' : 'reply', before, { source: src });
     return added.length;
+  }
+
+  /* True when this text is the same trimmed message as the latest reply or change already added (a double click or a second paste).
+     Questions copied since then (state.sent) make an identical short answer such as "1. Yes" a new one. */
+  function repeatsLast(state, message) {
+    const src = state && state.sources;
+    if (!src || src.length < 2 || state.sent) return false;
+    return src[src.length - 1].trim() === clip(String(message == null ? '' : message).trim()).trim();
   }
 
   /* Resolve a conflict: the user picks the statement that stands. */
@@ -935,6 +969,8 @@
   }
   function quoteRisk(state) {
     const live = state.claims.filter((c) => !c.dropped), traps = [];
+    const unmarked = unresolvedSpeakers(state);
+    if (unmarked.length) traps.push({ id: 'speakers', title: SPEAKER_WARNING, detail: 'Nobody in this chat is marked as you (' + unmarked.join(', ') + '), so your own messages may be counted as the client\'s words.', ask: 'Which of these names is you? Click it above the points to flip it.' });
     const settled = (k) => live.some((c) => c.key === k && c.label === 'Confirmed' && !c.conflict);
     if (!settled('m:revisions')) traps.push({ id: 'revisions', title: 'No limit on rounds of changes', detail: 'Nothing says how many rounds of changes are included, so changes could go on without end.', ask: 'How many rounds of changes should be included?' });
     if (!settled('m:hosting')) traps.push({ id: 'hosting', title: 'Nobody owns hosting and the domain', detail: 'It is not settled who arranges and pays for hosting and the domain.', ask: 'Do you already have a domain and hosting, and who will pay for them?' });
@@ -1070,7 +1106,7 @@
   }
   function disputeScore(results) {
     const list = Array.isArray(results) ? results : [], n = list.filter((r) => r.status === 'shielded').length;
-    return { shielded: n, total: list.length, headline: 'Protected on ' + n + ' / ' + list.length + ' disputes' };
+    return { shielded: n, total: list.length, headline: 'Dispute checks: ' + n + ' / ' + list.length + ' backed' };
   }
 
   /* What the one-page client print shows, as plain data (the page turns it into DOM nodes with textContent). */
@@ -1539,6 +1575,6 @@
     }
     return none;
   }
-  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);
