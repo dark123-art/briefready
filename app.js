@@ -100,7 +100,7 @@
       };
       return b;
     });
-    const warn = unmarked.length ? [el('p', { className: 'note', role: 'alert', textContent: B.SPEAKER_WARNING + '.' })] : [];
+    const warn = [...(unmarked.length ? [B.SPEAKER_WARNING + '.'] : []), ...(B.noClient(state) ? [B.NO_CLIENT_WARNING] : [])].map((textContent) => el('p', { className: 'note', role: 'alert', textContent }));
     bar.replaceChildren(...warn, el('p', { className: 'fine', textContent: 'WhatsApp / chat thread detected. Speaker Lock stops your own messages from becoming client scope. Click a name to flip Client / You:' }), el('div', { className: 'row' }, ...btns));
   }
   /* Safe to Quote? Five traps that cost money when a price is given too early. No amount or time is ever suggested. */
@@ -109,7 +109,7 @@
     box.className = 'point risk ' + (r.ready ? 'risk-ready' : 'risk-wait');
     $('risksummary').textContent = r.ready ? 'Ready to quote' : 'Wait before quoting: ' + r.count + ' trap' + (r.count === 1 ? '' : 's');
     const kids = [el('p', {}, el('strong', { textContent: r.headline }))];
-    if (r.traps.length) kids.push(el('ul', {}, ...r.traps.map((t) => el('li', {}, el('strong', { textContent: t.title + '. ' }), t.detail, el('br'), el('span', { className: 'fine', textContent: 'Ask: ' + t.ask })))));
+    if (r.traps.length) kids.push(el('ul', {}, ...r.traps.map((t) => el('li', {}, el('strong', { textContent: t.title.endsWith('.') ? t.title + ' ' : t.title + '. ' }), t.detail, el('br'), el('span', { className: 'fine', textContent: 'Ask: ' + t.ask })))));
     kids.push(el('p', { className: 'fine', textContent: 'This checks five common traps only (change rounds, hosting, budget, deadline, references), plus chats where nobody is marked as you. It does not price the work.' }));
     $('riskbody').replaceChildren(...kids);
   }
@@ -647,6 +647,8 @@
     const a = el('a', { href: url, download: CASE_FILE }); document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     say('Case file downloaded (' + CASE_FILE + '). It holds the request, the review, hand edits, seals and timeline. It never holds your Groq key.');
+    const note = 'Exported case files are not encrypted and may hold client messages. Store and share them securely.', box = $('sealstatus');
+    if (!box.textContent.includes(note)) box.textContent = (box.textContent ? box.textContent + ' ' : '') + note;
   };
   $('importcase').onclick = () => $('importfile').click();
   $('importfile').onchange = async () => {

@@ -602,7 +602,30 @@
   /* Speaker-aware WhatsApp / chat thread parser: preserves exact UTF-16 offsets into original text. */
   const NON_SPEAKER = /^(?:budget|cost|price|timeline|deadline|date|pages?|features?|deliverables?|scope|note|name|changes?|revisions?|hosting|domain|approval|approved|agreed cost|agreed timeline|replaces seal|seal|sha-256|project brief|original request|client reply(?:\s+\d+)?|status|summary|http|https)$/i;
   const SELF_SPEAKER = /^(?:me|you|freelancer|self|developer|designer|agency|team|us|our team|my self|myself|main|hum|मैं|हम)$/i;
-  const TS_CHAT = /^(\[\d{1,4}[\/-]\d{1,2}[\/-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?\]\s+|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4},?\s+\d{1,2}:\d{2}(?:\s?[ap]\.?m\.?)?\s+-\s+)([^:\n]{1,40}):\s*/i;
+  /* A WhatsApp timestamp header: Android "d/m/y, h:mm pm - ", iOS "[d/m/y, h:mm:ss PM] " or a copied "[h:mm pm, d/m/y] ", with an
+     optional left-to-right mark in front. */
+  const DAY = '\\d{1,4}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4}', CLOCK = '\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?[ap]\\.?\\s?m\\.?)?';
+  const STAMP = '[\\u200e\\u200f\\ufeff]*(?:\\[(?:' + DAY + ',?\\s+' + CLOCK + '|' + CLOCK + ',\\s*' + DAY + ')\\]\\s*|' + DAY + ',?\\s+' + CLOCK + '\\s+[-\\u2013]\\s+)';
+  const STAMP_AT = new RegExp('^' + STAMP, 'i'), TS_CHAT = new RegExp('^(' + STAMP + ')([^:\\n]{1,40}):\\s*', 'i');
+  /* What WhatsApp itself writes after a timestamp: nobody said it, so the whole line is ignored. */
+  const SYSTEM_LINE = /^[\u200e\u200f]*(?:messages and calls are end-to-end encrypted|[^:]*\b(?:created (?:this )?group|changed (?:the|this) (?:subject|group)|security code changed|joined using)\b)/i;
+  const isSystem = (line) => { const m = STAMP_AT.exec(line); return !!m && SYSTEM_LINE.test(line.slice(m[0].length)); };
+  /* The same text with every chat header turned into spaces, so a timestamp or a sender's phone number is never read as a date or a
+     number. The length and every offset are unchanged, which is what keeps quotes verifiable against the original. */
+  function maskHeaders(text) {
+    const lines = String(text == null ? '' : text).split('\n');
+    const heads = lines.map((l) => (isSystem(l) ? null : TS_CHAT.exec(l)));
+    const senders = heads.filter(Boolean).length;
+    return lines.map((raw, i) => {
+      const line = raw.replace(/\r$/, ''), end = raw.slice(line.length), stamp = STAMP_AT.exec(line), head = heads[i];
+      let n = 0;
+      if (isSystem(line)) n = line.length;
+      /* A lone "date, time - Deadline: ..." is something a person typed, not a chat header. */
+      else if (head) n = senders === 1 && NON_SPEAKER.test(head[2].trim()) ? 0 : head[0].length;
+      else if (stamp && senders) n = stamp[0].length;
+      return ' '.repeat(n) + line.slice(n) + end;
+    }).join('\n');
+  }
   const PLAIN_CHAT = /^([^\s:\n][^:\n]{0,30}):\s+(?=\S)/;
   function parseThread(text) {
     const raw = String(text == null ? '' : text);
@@ -612,7 +635,7 @@
     for (const rawLine of lines) {
       const lineLen = rawLine.length;
       const line = rawLine.replace(/\r$/, '');
-      const ts = TS_CHAT.exec(line);
+      const ts = isSystem(line) ? null : TS_CHAT.exec(line);
       const pl = !ts ? PLAIN_CHAT.exec(line) : null;
       if (ts) {
         const speaker = ts[2].trim(), bodyStart = offset + ts[0].length, lineEnd = offset + line.length;
@@ -657,6 +680,16 @@
     const saved = state && state.thread && state.thread.roles;
     return [...new Set(((state && state.sources) || []).flatMap((t) => unmarkedSpeakers(t, saved)))];
   }
+  /* True when the request is a chat and every sender in the review is marked as you, so no words can be the client's. A plain
+     (non-chat) request is the client's own text, so your own pasted follow-ups do not count against it. */
+  function noClient(state) {
+    const sources = (state && state.sources) || [];
+    if (!sources.length || !parseThread(sources[0]).isThread) return false;
+    const speakers = [...new Set(sources.flatMap((t) => { const p = parseThread(t); return p.isThread ? p.speakers : []; }))];
+    const roles = Object.assign(defaultRoles(speakers), (state.thread && state.thread.roles) || {});
+    return speakers.length > 0 && speakers.every((s) => roles[s] === 'self');
+  }
+  const NO_CLIENT_WARNING = 'Nobody in this chat is marked as Client \u2014 mark the client\'s name so their words can be confirmed.';
   const SPEAKER_WARNING = 'Multiple speakers detected \u2014 mark who is You vs Client before quoting';
 
 
@@ -664,15 +697,15 @@
      anything found only in a "Me:" (or other self) turn stays origin 'self', label 'Unclear'. Text with no self speaker is read
      as a plain message; if it has several senders, unmarkedSpeakers() raises the warning until one is marked as you. */
   function threadExtract(text, src, state) {
-    const parsed = parseThread(text);
-    if (!parsed.isThread) return extract(text, src);
+    const parsed = parseThread(text), masked = maskHeaders(text);
+    if (!parsed.isThread) return extract(masked, src);
     const roles = Object.assign(defaultRoles(parsed.speakers), (state && state.thread && state.thread.roles) || {});
     const hasSelf = parsed.turns.some((t) => (roles[t.speaker] || 'client') === 'self');
-    if (!hasSelf) return extract(text, src);
+    if (!hasSelf) return extract(masked, src);
     const found = [];
     for (const turn of parsed.turns) {
       const role = roles[turn.speaker] || 'client';
-      for (const c of extract(turn.text, src)) {
+      for (const c of extract(masked.slice(turn.start, turn.end), src)) {
         c.start += turn.start; c.end += turn.start;
         c.speaker = turn.speaker; c.speakerRole = role;
         if (role === 'self') {
@@ -696,9 +729,11 @@
     const text = clip(request);
     const parsed = parseThread(text);
     const roles = parsed.isThread ? Object.assign(defaultRoles(parsed.speakers), (opts && opts.roles) || {}) : null;
-    const hasSelfAndClient = parsed.isThread && Object.values(roles).includes('self') && Object.values(roles).includes('client');
-    if (!hasSelfAndClient) {
-      const found = dedupe(extract(text, 0));
+    /* Any sender marked as you means the chat is read turn by turn, even when no sender is left as the client. */
+    const hasSelf = parsed.isThread && parsed.speakers.some((s) => roles[s] === 'self');
+    const masked = maskHeaders(text);
+    if (!hasSelf) {
+      const found = dedupe(extract(masked, 0));
       const claims = number(conflicts(lock(found, [text])).concat(missing(found)));
       const st = { sources: [text], claims, sent: null };
       if (parsed.isThread) st.thread = { isThread: true, speakers: parsed.speakers, roles };
@@ -708,7 +743,7 @@
     const ACK = /^(?:yes|yeah|yep|ok|okay|sure|haan|haa|han|theek hai|thik hai|chalega|sounds good|agreed|हाँ|ठीक है|जी)\b[.!]?$/i;
     for (let idx = 0; idx < parsed.turns.length; idx++) {
       const turn = parsed.turns[idx], role = roles[turn.speaker] || 'client';
-      const turnClaims = extract(turn.text, 0);
+      const turnClaims = extract(masked.slice(turn.start, turn.end), 0);
       for (const c of turnClaims) {
         c.start += turn.start; c.end += turn.start;
         c.speaker = turn.speaker; c.speakerRole = role;
@@ -749,7 +784,7 @@
       /* The space after the number is optional. "1.5 lakh" is not answer 1, but "2.20 November" is answer 2. */
       const digits = m[0].replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966));
       const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)|(?=\\d+(?![\\d.]|\\s*(?:lakhs?|k|crores?|%|rupees|dollars)\\b))))(.*\\S)\\s*$', 'i').exec(digits);
-      if (!n) continue;
+      if (!n || STAMP_AT.test(m[0])) continue;
       const target = state.claims.find((c) => c.id === asked[Number(n[2]) - 1]);
       if (!target || target.dropped) continue;
       const start = m.index + n[1].length, end = start + n[3].length, quote = text.slice(start, end);
@@ -859,7 +894,7 @@
   const RANK = { contradicts: 5, invented: 4, unsettled: 3, unchecked: 2, partly: 1, backed: 0 };
   function audit(state, draft) {
     const said = state.claims.filter((c) => c.source !== null && !c.dropped && c.category !== 'Vague wording');
-    const source = state.sources.join('\n');
+    const source = state.sources.map(maskHeaders).join('\n');
     const known = new Set(words(source));
     const out = []; let outOfScope = false;
     for (const raw of String(draft).slice(0, MAX * 2).split('\n')) {
@@ -969,6 +1004,7 @@
   }
   function quoteRisk(state) {
     const live = state.claims.filter((c) => !c.dropped), traps = [];
+    if (noClient(state)) traps.push({ id: 'noclient', title: NO_CLIENT_WARNING, detail: 'Every sender is marked as you, so nothing in this chat counts as the client\'s own words.', ask: 'Which of these names is the client? Click it above the points to flip it.' });
     const unmarked = unresolvedSpeakers(state);
     if (unmarked.length) traps.push({ id: 'speakers', title: SPEAKER_WARNING, detail: 'Nobody in this chat is marked as you (' + unmarked.join(', ') + '), so your own messages may be counted as the client\'s words.', ask: 'Which of these names is you? Click it above the points to flip it.' });
     const settled = (k) => live.some((c) => c.key === k && c.label === 'Confirmed' && !c.conflict);
@@ -1575,6 +1611,6 @@
     }
     return none;
   }
-  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, maskHeaders, noClient, NO_CLIENT_WARNING, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);
