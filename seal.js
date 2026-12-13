@@ -98,7 +98,7 @@
      word equal (nukta, chandrabindu, digits). It is used only to TEST a sentence; the quote still comes from the original text. */
   const WB = '[\\p{L}\\p{M}\\p{N}_]';
   const BASE = { 0x958: '\u0915', 0x959: '\u0916', 0x95A: '\u0917', 0x95B: '\u091C', 0x95C: '\u0921', 0x95D: '\u0922', 0x95E: '\u092B', 0x95F: '\u092F' };
-  const fold = (t) => String(t).replace(/[\u093C\u200C\u200D]/g, '').replace(/[\u0958-\u095F]/g, (c) => BASE[c.charCodeAt(0)]).replace(/\u0901/g, '\u0902').replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x966));
+  const fold = (t) => String(t).replace(/[\u2018\u2019]/g, "'").replace(/[\u093C\u200C\u200D]/g, '').replace(/[\u0958-\u095F]/g, (c) => BASE[c.charCodeAt(0)]).replace(/\u0901/g, '\u0902').replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x966));
   const hi = (src, flags) => new RegExp('(?<!' + WB + ')(?:' + fold(src) + ')(?!' + WB + ')', flags || 'iu');
   const APPROVE_HI = hi('approved?\\s+(?:hai|hain|h|kiya|kar\\s+diya)|approve\\s+(?:hai|kiya|karta|karti|kar\\s+(?:raha|rahi|diya))|finali[sz]e\\s+(?:karo|kar\\s+do|kijiye|kariye|kar\\s+dijiye|kar\\s+dein)|final\\s+(?:karo|kar\\s+do|kijiye)|shuru\\s+(?:karo|kar\\s+do|kardo|kijiye|kariye|kar\\s+dijiye|kar\\s+dein)|start\\s+(?:karo|kar\\s+do|kijiye|kariye)|kaam\\s+shuru|aage\\s+badho|aage\\s+badhiye|go\\s+ahead\\s+(?:karo|kar\\s+do)|(?:theek|thik|tik|sahi|ठीक|सही)\\s+hai\\s*,?\\s*(?:kar\\s+do|karo|kijiye|kariye|chalu\\s+karo)|(?:manzoor|manjoor)\\s+hai|मंज़ूर\\s+है|स्वीकृत\\s+है|अप्रूव्ड\\s+है|अप्रूव\\s+है|फाइनल\\s+(?:करो|कर\\s+दो|कीजिए)|फाइनलाइज़\\s+(?:करो|कर\\s+दो)|शुरू\\s+(?:करो|कर\\s+दो|कीजिए|करें)|शुरु\\s+(?:करो|कर\\s+दो)|आगे\\s+बढ़ो|आगे\\s+बढ़िए');
   /* "koi dikkat nahi" is part of a yes ("no problem"), so it must not count as a refusal. */
@@ -107,9 +107,9 @@
   const COND_HI = hi('lekin|magar|par|parantu|kintu|jabki|agar|jab\\s+tak|jabtak|tab\\s+tak|tabhi|tab\\s+hi|shart|bas\\s+(?:ek|do|itna)|ya\\s+phir|shayad|ho\\s+sakta|लेकिन|मगर|परंतु|किंतु|अगर|जब\\s+तक|बस\\s+(?:एक|दो|इतना)|पर|शायद');
   const HOLD_HI = hi('ruko|ruk\\s+jao|ruk\\s+jaiye|rukiye|ruk\\s+jaiyega|ruk\\s+ja|rukna|ek\\s+minute|ek\\s+min|wait\\s+karo|hold\\s+karo|abhi\\s+(?:nahi|nahin|nhi|mat)|soch\\s+(?:ke|kar|raha|rahi|rahe)|sochke|sochkar|batata\\s+(?:hoon|hu)|batati\\s+(?:hoon|hu)|bata\\s+dunga|bata\\s+dungi|bataunga|bataungi|baad\\s+(?:mein|me|main)|baadme|pehle\\s+(?:check|dekh|confirm|bata|baat)\\w*|check\\s+kar(?:ke|ta|ti|unga|ungi)\\w*|puch(?:ke|kar|na|ta|ti)\\w*|cancel|kancel|raddh|rad\\s+kar|rehne\\s+do|rahne\\s+do|chhod\\s+do|man\\s+badal|mann\\s+badal|plan\\s+badal|badal\\s+diya|revise\\s+karo|ek\\s+change|kuch\\s+change|रुको|रुकिए|रुक\\s+जाओ|रुक\\s+जाइए|एक\\s+मिनट|अभी\\s+(?:नहीं?|मत)|सोच\\s+(?:के|कर|रहा|रही|रहे)|सोचकर|सोचके|बताता\\s+हूं|बताती\\s+हूं|बताऊंगा|बताऊंगी|बाद\\s+में|पहले\\s+(?:चेक|देख|कन्फर्म|बता|बात)[\\p{L}\\p{M}]*|कैंसिल|रद्द|रहने\\s+दो|छोड़\\s+दो|मन\\s+बदल|प्लान\\s+बदल|बदल\\s+दिया');
   const isApprove = (t) => APPROVE_WORD.test(t) || APPROVE_HI.test(fold(t));
-  const isNeg = (t) => APPROVE_NEG.test(t) || NEG_HI.test(fold(t).replace(BENIGN, ' '));
-  const isCond = (t) => APPROVE_COND.test(t) || COND_HI.test(fold(t));
-  const isHold = (t) => APPROVE_HOLD.test(t) || HOLD_HI.test(fold(t));
+  const isNeg = (t) => APPROVE_NEG.test(fold(t)) || NEG_HI.test(fold(t).replace(BENIGN, ' '));
+  const isCond = (t) => APPROVE_COND.test(fold(t)) || COND_HI.test(fold(t));
+  const isHold = (t) => APPROVE_HOLD.test(fold(t)) || HOLD_HI.test(fold(t));
 
   function checkApproval(message) {
     if (typeof message !== 'string' || !message.trim()) return { ok: false, reason: 'Paste the client\'s approval message first.' };

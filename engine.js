@@ -9,7 +9,7 @@
      ure() builds the boundary from Unicode lookarounds instead, so one pattern style works for every script. */
   const WB = '[\\p{L}\\p{M}\\p{N}_]';
   const NONASCII = /[^\x00-\x7f]/;
-  const SPECIAL = /[\u093C\u200C\u200D\u0901\u0958-\u095F\u0966-\u096F]/;
+  const SPECIAL = /[\u2018\u2019\u093C\u200C\u200D\u0901\u0958-\u095F\u0966-\u096F]/;
   const BASE = { 0x958: '\u0915', 0x959: '\u0916', 0x95A: '\u0917', 0x95B: '\u091C', 0x95C: '\u0921', 0x95D: '\u0922', 0x95E: '\u092B', 0x95F: '\u092F', 0x901: '\u0902' };
   /* A matching view of a text. Hindi keyboards produce different but equal spellings (nukta as a separate mark or built in,
      chandrabindu or anusvara, Devanagari or ASCII digits), so matching runs on a folded copy: nukta and zero-width joiners dropped,
@@ -23,7 +23,7 @@
       const c = t.charCodeAt(i);
       if (c === 0x93C || c === 0x200C || c === 0x200D) { if (to.length) to[to.length - 1] = i + 1; continue; }
       let ch = t[i];
-      if (BASE[c]) ch = BASE[c]; else if (c >= 0x966 && c <= 0x96F) ch = String(c - 0x966);
+      if (c === 0x2018 || c === 0x2019) ch = "'"; else if (BASE[c]) ch = BASE[c]; else if (c >= 0x966 && c <= 0x96F) ch = String(c - 0x966);
       from.push(i); to.push(i + 1); f += ch;
     }
     return { f, from, to };
@@ -816,7 +816,7 @@
       const plain = (v) => v.toLowerCase().replace(/[.!]+$/, '').trim();
       const offered = target.readings.some((r) => plain(r) === plain(quote)) && target.topic !== 'deadline';
       const inner = offered ? [] : extract(quote, src);
-      const weak = hedgy(quote) || WEAK_HI.test(folded(quote)) || /\?\s*$|\b(?:don'?t know|no idea|will (?:tell|confirm|let you know)|tbd|to be (?:decided|confirmed))\b/i.test(quote) || inner.some((c) => c.category === 'Vague wording' || c.key === 'looseDate');
+      const weak = hedgy(quote) || WEAK_HI.test(folded(quote)) || /\?\s*$|\b(?:don'?t know|no idea|will (?:tell|confirm|let you know)|tbd|to be (?:decided|confirmed))\b/i.test(folded(quote)) || inner.some((c) => c.category === 'Vague wording' || c.key === 'looseDate');
       const loose = inner.find((c) => c.key === 'looseDate');
       if (loose && target.topic === 'deadline' && !hedgy(quote)) { target.dropped = true; fresh.push(Object.assign(loose, { start: loose.start + start, end: loose.end + start })); continue; }
       if (weak) { target.note = 'Client replied "' + quote + '" but this is still open.'; continue; }
