@@ -385,10 +385,10 @@
     const list = (rows, f) => el('ul', {}, ...rows.map(f));
     const none = (t) => el('p', { className: 'fine', textContent: t });
     const same = (r) => r.value.toLowerCase() === r.field.toLowerCase();
-    const row = (r, mark) => el('li', {}, ...(same(r) ? [el('strong', { textContent: mark + r.value })] : [el('strong', { textContent: mark + r.field + ': ' }), r.value]), ...(r.quote ? [el('div', { className: 'q', textContent: 'Client wrote: "' + r.quote + '"' })] : r.byUser ? [el('div', { className: 'q', textContent: 'Added by the freelancer' })] : []));
+    const row = (r, mark) => el('li', {}, ...(same(r) ? [el('strong', { textContent: mark + r.value })] : [el('strong', { textContent: mark + r.field + ': ' }), r.value]), ...(r.quote ? [el('div', { className: 'q', textContent: 'Client wrote: "' + r.quote + '"' })] : r.manual ? [el('div', { className: 'q', textContent: 'Manually confirmed by the freelancer: requires client check' })] : r.byUser ? [el('div', { className: 'q', textContent: 'Added by the freelancer' })] : []));
     const kids = [
       el('h1', { textContent: 'Project brief' }),
-      el('p', { className: 'fine', textContent: 'Prepared with BriefReady. Every confirmed point below shows the client\'s own words.' }),
+      el('p', { className: 'fine', textContent: 'Prepared with BriefReady. Each confirmed point below shows the client\'s own words unless it is marked otherwise.' }),
       el('h2', { textContent: 'Confirmed scope and deliverables' }), P.confirmed.length ? list(P.confirmed, (r) => row(r, '')) : none('Nothing is confirmed yet.'),
       el('h2', { textContent: 'Explicitly out of scope' }), P.excluded.length ? list(P.excluded, (r) => row(r, 'Not included: ')) : none('Nothing was ruled out.'),
       el('h2', { textContent: 'Open items and assumptions' }), P.open.length ? list(P.open, (t) => el('li', { textContent: t })) : none('Nothing is open.'),

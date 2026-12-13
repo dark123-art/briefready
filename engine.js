@@ -101,6 +101,7 @@
     'clean': ['style', 'Meaning of "clean"', ['lots of empty space', 'few colours', 'similar to a website you can share']],
     'minimal(?:ist)?': ['style', 'Meaning of "minimal"', ['black and white', 'few elements on each page', 'similar to a website you can share']],
     'attractive|beautiful|nice|cool|good[- ]looking|catchy|look great': ['style', 'Meaning of the style wording', ['elegant and quiet', 'bright and playful', 'similar to a website you can share']],
+    'look good|good (?:ui(?:\\s*(?:/|and|&)\\s*ux)?|ux)': ['style', 'Meaning of the style wording', ['elegant and quiet', 'bright and playful', 'similar to a website you can share']],
     'premium|luxury|classy': ['style', 'Meaning of "premium"', ['dark and elegant', 'light and spacious', 'similar to a brand you can name']],
     'user[- ]friendly|easy to use|intuitive': ['quality', 'Meaning of "easy to use"', ['works well on phones', 'visitors finish the main task in a few clicks', 'you can update it yourself']],
     'fast': ['quality', 'Meaning of "fast"', ['pages load quickly', 'delivered soon', 'both']],
@@ -164,7 +165,7 @@
   const OVER_BEFORE = '(?:(?:not|never|no)\\s+(?:(?:go|going)\\s+)?(?:above|over|beyond|more\\s+than|higher\\s+than)|(?:not|can\'?t|cannot)\\s+(?:exceed(?:ing)?|cross)|at\\s+most|less\\s+than|below|within|ceiling(?:\\s+is|\\s+of)?|cap(?:\\s+is|\\s+of))\\s*(?:₹|rs\\.?)?\\s*$';
   const CAP_BEFORE = '(?:lagbhag|takriban|karib\\s+karib|karib|qareeb|aaspaas|aas\\s+paas|zyada\\s+se\\s+zyada|jyada\\s+se\\s+jyada|kam\\s+se\\s+kam|maximum|minimum|max|min|at\\s+least|adhiktam|लगभग|करीब|ज्यादा\\s+से\\s+ज्यादा|कम\\s+से\\s+कम|अधिकतम|न्यूनतम)\\s*$';
   const UNIT_B = '(?:k|hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|crores?|cr)\\b';
-  const MONEY = new RegExp('(?:(?:₹|\\$|€|£|\\brs\\.?|\\binr\\b|\\busd\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:rupees|dollars|inr|usd)\\b|\\bbudget(?:\\s+(?:is|of|now|will be|should be|around|about|under|up to|max(?:imum)?|only|just|at|to|not above|not over|not more than|no more than|below|within)|:)*\\s?(?:₹|rs\\.?\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT_B + ')?)', 'gi');
+  const MONEY = new RegExp('(?:(?<=\\bfor\\s(?:(?:around|about|under)\\s)?)(?<!(?:screen|video|display|resolution|monitor|tv)[^.\\n]{0,30})\\d+(?:\\.\\d+)?k\\b(?=\\s*(?:$|[.,!?;)\\n]|only\\b|max\\b|budget\\b|/-))|(?:₹|\\$|€|£|\\brs\\.?|\\binr\\b|\\busd\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:rupees|dollars|inr|usd)\\b|\\bbudget(?:\\s+(?:is|of|now|will be|should be|around|about|under|up to|max(?:imum)?|only|just|at|to|not above|not over|not more than|no more than|below|within)|:)*\\s?(?:₹|rs\\.?\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT_B + ')?)', 'gi');
   /* Amounts compare by value, so "Rs 40,000" and "₹40000" are the same and "1.5 lakh" is 150000. */
   /* A range such as "15-20 hazaar" is returned as the text "15000-20000", so it never equals a single amount. */
   const mult = (u) => !u ? 1 : u === 'k' || /^(?:haz|haj|thou|हज)/.test(u) ? 1e3 : /^(?:lakh|lac|लाख)/.test(u) ? 1e5 : /^(?:cr|करोड)/.test(u) ? 1e7 : 1;
@@ -303,6 +304,9 @@
   const SUPPLY = '(?:bhej\\s*(?:d[uo]+ng[ai]|denge|dengi)|bhej(?:u|oo)ng[ai]|bhejenge|de\\s*(?:d[uo]+ng[ai]|denge|dengi)|supply\\s+(?:karenge|karung[ai]|kar\\s*(?:d[uo]+ng[ai]|denge))|भेज\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|भेजूंगा|भेजूंगी|भेजेंगे|दे\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|सप्लाई\\s+करेंगे)';
   const SUPPLY_HI = ASSET + '(?:\\s*(?:,|aur|and|&|और)\\s*' + ASSET + ')*\\s+(?:(?:bhi|sab|sara|saara|main|mai|mein|hum|hum\\s+log|khud|hi|aapko|apko|apna|apni|kal|jaldi|baad\\s+(?:mein|me)|whatsapp\\s+(?:pe|par)|भी|सब|मैं|हम|खुद|आपको|कल)\\s+){0,4}' + SUPPLY;
 
+  /* "will be sharing some photos", "sharing photos" at the start: the client supplies them. "an app for sharing photos" is a feature. */
+  const SHARING = /(?:\b(?:we|i)(?:\s*'(?:ll|m|re)|\s+will|\s+shall|\s+am|\s+are)?(?:\s+be)?(?:\s+also)?\s+|^(?:(?:and|also|so)\s+)?(?:(?:will\s+be|am)\s+)?)sharing(?:\s+(?:you|some|a few|the|our|my|all|more))*\s+(?:photos?|pictures?|images?|logo|content|videos?)\b/gi;
+
   /* Hosting and domain: "my own domain", "hosting and the domain", "Hosting aur domain aap dekh lena", "होस्टिंग और डोमेन आप देख लेना".
      The trailing "you handle it" phrase is part of the hit, so "dekh lena" is read as WHO handles it, never as vague wording. */
   const HOST_HANDLER = '(?:\\s+(?:hum\\s+log|ham\\s+log|hum|ham|हम\\s+लोग|हम)\\s+(?:denge|dengi|karenge|dekh\\s+lenge|sambhal\\s+lenge|sambhaal\\s+lenge|handle\\s+karenge|arrange\\s+karenge|देंगे|करेंगे|देख\\s+लेंगे|संभाल\\s+लेंगे)|\\s+(?:aap|tum|aap\\s+log|you|आप|तुम)\\s+(?:dekh\\s+lena|dekh\\s+lo|dekh\\s+lijiye|dekh\\s+lijiyega|sambhal\\s+lena|sambhaal\\s+lena|handle\\s+kar\\s+lena|handle\\s+karna|देख\\s+लेना|देख\\s+लो|देख\\s+लीजिए|संभाल\\s+लेना|हैंडल\\s+कर\\s+लेना))?';
@@ -352,6 +356,13 @@
      list of the clause before it, so it inherits a negation found there. A tail with a verb ("a gallery is needed") is a new statement. */
   const LIST_LEAD = /^[\s]*(?:(?:or|nor|and)\s+)?(?:(?:a|an|the|any)\s+)?$/i;
   const LIST_VERB = /\b(?:is|are|was|were|will|must|should|need|needs|needed|want|wants|wanted|required|include|included|please|do|does)\b/i;
+  /* Friendly wording that contains a "no" word but asks FOR the thing: "don't forget the form", "can't launch without payment",
+     "gallery bhoolna mat". It is taken out before looking for a refusal. */
+  const WANT_IDIOM_EN = /\b(?:(?:do not|don'?t|never)\s+(?:(?:want\s+(?:you\s+|us\s+)?to)\s+)?(?:forget|miss|skip|leave out|omit)(?:\s+(?:out on|about|to (?:add|include)))?|(?:can'?t|cannot|can not|won'?t)\s+(?:(?:launch|go live|open|start|run|work|manage|do|sell|operate|function)(?:\s+(?:the |our )?(?:site|website|app|shop|store|business|it))?\s+)?without|why (?:not|don'?t (?:we|you)) (?:also )?(?:add|have|include|put))\b/gi;
+  const WANT_IDIOM_HI = ure('(?:nahi|nahin|nhi|mat|नहीं?|मत)\\s+(?:bhool[a-z]*|भूल[\\p{L}\\p{M}]*)|(?:bhool[a-z]*|भूल[\\p{L}\\p{M}]*)\\s+(?:mat|nahi|nahin|मत|नहीं?)');
+  const unidiom = (t) => t.replace(WANT_IDIOM_EN, ' ').replace(WANT_IDIOM_HI, ' ');
+  /* "Why not add a blog" is a suggestion, so it stays undecided. */
+  const SUGGESTION = /\bwhy (?:not|don'?t (?:we|you))\b/i;
   function listCarry(sentence, c, to) {
     if (c.a === 0 || sentence[c.a - 1] !== ',') return null;
     if (!LIST_LEAD.test(c.before) || LIST_VERB.test(sentence.slice(to, c.b))) return null;
@@ -359,7 +370,8 @@
     for (let hops = 0; hops < 6 && end > 0; hops++) {
       const p = clauseAround(sentence, end, end);
       const chunk = sentence.slice(p.a, end);
-      const f = folded(chunk);
+      const f = unidiom(folded(chunk));
+      if (SUGGESTION.test(folded(chunk))) return 'hedged';
       if (NEG_BEFORE.test(f.replace(/\bnot only\b/gi, ''))) return 'negated';
       if (HEDGE.test(f) || HEDGE_HI.test(f)) return 'hedged';
       const shortItem = chunk.trim().split(/\s+/).length <= 4 && !LIST_VERB.test(chunk);
@@ -383,7 +395,8 @@
   }
   function polarity(sentence, from, to) {
     const c = clauseAround(sentence, from, to);
-    const whole = folded(c.whole), after = folded(c.after), before = folded(c.before);
+    const whole = folded(c.whole), after = unidiom(folded(c.after)), before = unidiom(folded(c.before));
+    if (SUGGESTION.test(folded(c.before))) return 'hedged';
     /* Hedging is checked first: "payment abhi nahi" means "not now", which is undecided, not excluded. */
     if (HEDGE.test(whole) || HEDGE_HI.test(whole) || /[?？]\s*$/.test(sentence) || /\bnot sure\b/i.test(sentence.slice(0, from))) return 'hedged';
     if (NEG_AFTER.test(after) || NEG_AFTER_HI.test(after) || NEG_BEFORE.test(before.replace(/\bnot only\b/gi, '')) || NEG_BEFORE_HI.test(before)) return 'negated';
@@ -423,7 +436,7 @@
       };
       const cont = all(RESP_CONT, s.text).filter((h) => RESP_SUBJECT.test(s.text.slice(0, h.i)));
       const contAt = new Set(cont.map((h) => h.i));
-      const supply = all(ure(SUPPLY_HI), s.text);
+      const supply = merge(all(ure(SUPPLY_HI), s.text), all(SHARING, s.text));
       for (const h of merge(all(RESP, s.text), all(ure(RESP_HI), s.text), supply, cont)) {
         const p = polarity(s.text, h.i, h.i + h.t.length);
         if (contAt.has(h.i) || supply.some((x) => x.i < h.i + h.t.length && h.i < x.i + x.t.length) || /^(?:we|i|our team|the client)\b/i.test(h.t) || ure('hum|ham|main|mai|हम|मैं|मै').test(folded(h.t))) respSpans.push([h.i, h.i + h.t.length]);
@@ -874,7 +887,9 @@
     return out;
   }
 
-  const from = (c) => c.origin === 'ai' ? ' (AI-suggested, quote found in the request: "' + c.quote + '")' : c.origin === 'user' ? ' (added or edited by you)' : c.source === null ? ' (set by you)' : ' (' + (c.source === 0 ? 'request' : 'reply ' + c.source) + ': "' + c.quote + '")';
+  /* A point proposed by the freelancer that the freelancer then marked Confirmed by hand. The client has not confirmed it. */
+  const manual = (c) => !!c.selfProposed && c.origin !== 'user' && c.label === 'Confirmed';
+  const from = (c) => manual(c) ? ' (manually confirmed by you, requires client check: "' + c.quote + '")' : c.origin === 'ai' ? ' (AI-suggested, quote found in the request: "' + c.quote + '")' : c.origin === 'user' ? ' (added or edited by you)' : c.source === null ? ' (set by you)' : ' (' + (c.source === 0 ? 'request' : 'reply ' + c.source) + ': "' + c.quote + '")';
   const SECTIONS = [['Deliverables', ['Deliverable']], ['Pages', ['Pages']], ['Features', ['Feature']], ['Platform', ['Platform']], ['Revisions', ['Revisions']], ['Hosting and domain', ['Hosting and domain']], ['Content and responsibilities', ['Responsibility', 'Content']], ['Design and clarifications', ['Design', 'Clarification']], ['Dates', ['Date']], ['Budget', ['Budget']], ['Definition of done', ['Definition of done']], ['Approval', ['Approval']]];
   function brief(state) {
     const live = state.claims.filter((c) => !c.dropped);
@@ -897,7 +912,7 @@
   function checklist(state) {
     const live = state.claims.filter((c) => !c.dropped && !c.excluded);
     const work = ['Deliverable', 'Pages', 'Feature', 'Content'];
-    const ok = live.filter((c) => c.label === 'Confirmed' && work.includes(c.category)).map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value);
+    const ok = live.filter((c) => c.label === 'Confirmed' && work.includes(c.category)).map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value + (manual(c) ? ' (manually confirmed, check with client)' : ''));
     const open = [...new Set(live.filter((c) => c.label !== 'Confirmed' && work.includes(c.category)).map((c) => '[ ] To be confirmed: ' + c.field))];
     const respOk = live.filter((c) => c.label === 'Confirmed' && c.category === 'Responsibility').map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value);
     const respOpen = [...new Set(live.filter((c) => c.label !== 'Confirmed' && c.category === 'Responsibility').map((c) => '[ ] To be confirmed: ' + c.value))];
@@ -925,7 +940,7 @@
     for (const raw of String(draft).slice(0, MAX * 2).split('\n')) {
       let line = raw.replace(/^\s*(?:#{1,6}|[-*•]|\d{1,2}[.)]|\[[ x]?\])\s*/i, '').replace(/\*\*|__/g, '').trim();
       if (/^(?:original request|client reply \d+)$/i.test(line)) break; /* quoted source text is not a claim */
-      line = line.replace(/\s*\((?:request|reply \d+): ".*"\)$/, '');
+      line = line.replace(/\s*\((?:request|reply \d+|manually confirmed by you, requires client check): ".*"\)$/, '');
       if (!/[\p{L}\p{N}]/u.test(line) || /\bto be confirmed\b/i.test(line)) continue; /* open items claim nothing */
       if (SECTIONS.some(([t]) => t.toLowerCase() === line.toLowerCase()) || /^wording still open$/i.test(line)) continue;
       if (/^[^.!?]{0,40}:$/.test(line) || /^#/.test(raw.trim()) || /^(?:project brief|deliverables|features|pages|budget|timeline|dates|scope|out of scope|not included)(?: \(draft\))?$/i.test(line)) { outOfScope = /out of scope|not included|exclu/i.test(line); continue; }
@@ -936,7 +951,7 @@
         const same = said.filter((c) => c.key === it.key);
         const ok = same.filter((c) => c.label === 'Confirmed');
         const name = it.field + ' "' + it.quote + '"';
-        const add = (verdict, text, c) => findings.push({ verdict, text, evidence: c ? c.quote : '', source: c ? c.source : null, start: c ? c.start : -1, end: c ? c.end : -1 });
+        const add = (verdict, text, c) => findings.push({ verdict, text, evidence: c && !manual(c) ? c.quote : '', source: c ? c.source : null, start: c ? c.start : -1, end: c ? c.end : -1 });
         if (!same.length) add('invented', name + ' was not found in the client\'s words.');
         else if (!ok.length) add('unsettled', name + ' is not settled by the client.', same[0]);
         else if (SINGLE.includes(it.key)) {
@@ -1176,7 +1191,7 @@
   /* What the one-page client print shows, as plain data (the page turns it into DOM nodes with textContent). */
   function printSections(state) {
     const live = state.claims.filter((c) => !c.dropped && c.category !== 'Vague wording');
-    const seen = new Set(), line = (c) => ({ field: c.field, value: c.excluded ? c.value.replace(/^Not wanted:\s*/i, '') : c.value, quote: c.origin === 'user' ? '' : flat(c.quote, 200), byUser: c.origin === 'user' });
+    const seen = new Set(), line = (c) => ({ field: c.field, value: c.excluded ? c.value.replace(/^Not wanted:\s*/i, '') : c.value, quote: c.origin === 'user' || manual(c) ? '' : flat(c.quote, 200), byUser: c.origin === 'user', manual: manual(c) });
     const uniq = (arr) => arr.filter((x) => { const k = x.field + '|' + x.value; if (seen.has(k)) return false; seen.add(k); return true; });
     const confirmed = uniq(live.filter((c) => c.label === 'Confirmed' && !c.excluded && !c.conflict).map(line));
     const out = uniq(live.filter((c) => c.label === 'Confirmed' && c.excluded).map(line));
@@ -1234,7 +1249,8 @@
   function briefDigest(state) {
     const out = [];
     for (const [, cats] of SECTIONS) for (const c of state.claims.filter((x) => !x.dropped && x.label === 'Confirmed' && cats.includes(x.category))) {
-      out.push(flat(c.excluded || c.value.toLowerCase().startsWith(c.field.toLowerCase()) ? c.value : c.field + ': ' + c.value, SHARE_BL));
+      const note = manual(c) ? ' (our suggestion, please confirm)' : '';
+      out.push(flat(c.excluded || c.value.toLowerCase().startsWith(c.field.toLowerCase()) ? c.value : c.field + ': ' + c.value, SHARE_BL - note.length) + note);
     }
     return [...new Set(out)].slice(0, SHARE_B);
   }
