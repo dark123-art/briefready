@@ -51,7 +51,7 @@
   } else {
     $('qcard').hidden = !questions.length;
     $('list').replaceChildren(...questions.map((q, i) => {
-      const area = el('textarea', { id: 'a' + i, rows: 3, maxLength: 500, placeholder: 'Your answer. For a choice, you can type just a, b or c.' });
+      const area = el('textarea', { id: 'a' + i, rows: 3, maxLength: 500, placeholder: B.parseChoices(q).length ? 'Your answer. For a choice, you can type just a, b or c.' : 'Your answer, in your own words.' });
       area.setAttribute('enterkeyhint', 'next');
       area.oninput = refresh;
       boxes.push(area);

@@ -30,7 +30,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 775 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 816 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -61,7 +61,7 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Platforms (such as Framer or WordPress) extracted; revisions, hosting and domain asked when missing
 - Negation ("we don't need a blog") and hedging ("maybe later") handling
 - Editable points, brief, checklist and questions; copy buttons
-- Reply Loop: numbered client replies update points and cite the reply; contradictions are shown for the user to resolve
+- Reply Loop: numbered client replies update points and cite the reply; contradictions are shown for the user to resolve. Lines that cannot be used (no question number, or a number that matches no question) are reported in the status line and under the reply box. BriefReady's own choice wording (or part of it) settles that question. A bare yes / ok, a letter where there are no choices, a revisions answer with no count, or a hosting answer that names no owner or provider stays open with a note saying what is missing (`tests/reply_ux.test.js`)
 - Client Answer Link: copy a link that opens the questions as a simple phone form (`client.html`); the questions travel inside the link and nothing is stored. The client sends their answers back as a numbered message (copy, WhatsApp or email), and you paste it into Apply reply
 - Scope Change Guard: paste a later client message; each point is marked added, changed, removed from scope, not settled or already in the brief, with the client's quote, and a change note is drafted for approval. Nothing changes until you add it to the brief
 - Approval Seal: freeze an approved brief with the client's approval quote, any still-open items, a date and a SHA-256 seal number so any later character change fails verification (does not prove who approved)

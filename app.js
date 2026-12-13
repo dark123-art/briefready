@@ -205,6 +205,7 @@
     return u.unsupported;
   }
   function render() {
+    $('replynote').textContent = (state && state.replyNote) || ''; $('replynote').hidden = !(state && state.replyNote);
     $('results').hidden = !state;
     if (!state) return;
     renderSources();
@@ -283,11 +284,13 @@
     if (B.repeatsLast(state, t)) { say(REPEAT); showStatus(); return; }
     const cut = B.clipWarning(t);
     const n = B.applyReply(state, t); $('reply').value = cut ? t : ''; edited.message = false; update();
-    $('status').textContent += ' Reply applied: ' + n + ' new point(s). Check for conflicts at the top of the review.' + (cut ? ' Warning: ' + cut : '');
+    const note = state.replyNote;
+    $('status').textContent += ' Reply applied: ' + n + ' new point(s). Check for conflicts at the top of the review.' + (note ? ' ' + note : '') + (cut ? ' Warning: ' + cut : '');
     /* A clean approval in the reply is carried to step 8, unless a message is already waiting there. The Seal still checks it again. */
     const read = B.clip(t);
     if (S && /approv/i.test(read) && S.checkApproval(read).ok && !$('sealmsg').value.trim()) { $('sealmsg').value = read; $('status').textContent += ' The reply also contains a clear approval; it is ready in step 8 (Approval Seal).'; }
-    if (cut) showStatus(); else $('h-rev').scrollIntoView({ behavior: 'smooth' });
+    /* With something left unused, stay beside the reply box, where the same note is shown. */
+    if (cut) showStatus(); else if (note) $('replynote').scrollIntoView({ block: 'center', behavior: 'smooth' }); else $('h-rev').scrollIntoView({ behavior: 'smooth' });
   };
   $('add').onclick = () => {
     const v = $('newval').value.trim(); if (!v) return;

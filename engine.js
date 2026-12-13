@@ -808,6 +808,62 @@
       .filter((c) => !seen.has(c.question) && seen.add(c.question));
   }
 
+  /* ---- Reply Loop answer checks ---- */
+  const plainAnswer = (v) => folded(String(v)).toLowerCase().replace(/colou?r/g, 'colour').replace(/[.!\s]+$/, '').trim();
+  const stripFiller = (v) => v.replace(/^(?:(?:(?:i|we) (?:want|like|prefer)|go with|option|please|just|only|mostly|very|more|a lot of|lots of|plenty of|a|an|the)\s+)+/, '').replace(/(?:\s+(?:please|style|look|design))+$/, '').replace(/\bwhite space\b/, 'empty space').trim();
+  /* True when the words are BriefReady's own wording for this vague point: a reading (or its client hint), part of one, or several
+     joined ("clean and minimal with lots of empty space"). Words from outside that wording make it false. */
+  function ownWording(text, claim) {
+    const t = plainAnswer(text).replace(/^(?:option\s+)?(?:\([a-c]\)|[a-c][).:])\s*(?=\S)/, '');
+    const readings = claim.readings || [];
+    if (!t || !readings.length) return false;
+    if (readings.some((r) => [r].concat(HINT_READINGS[r] || []).some((x) => plainAnswer(x) === t))) return true;
+    /* "clean" offers its own readings too, so "clean and minimal" may be narrowed with them. Same topic only. */
+    const all_ = readings.slice();
+    for (const p of Object.keys(VAGUE)) if (VAGUE[p][0] === claim.topic && p !== 'similar' && readings.some((r) => all(re(p), r).length)) all_.push(...VAGUE[p][2]);
+    const parts = new Set(all_.flatMap((r) => [r, ...r.split(/\s+(?:and|or|but)\s+|,\s*/)]).map((r) => stripFiller(plainAnswer(r))));
+    if (parts.has(stripFiller(t))) return true;
+    const said = t.split(/\s*(?:,|\+|&|;|\band\b|\bwith\b|\bbut\b|\bplus\b)\s*/).map(stripFiller).filter(Boolean);
+    return said.length > 0 && said.every((x) => parts.has(x));
+  }
+  /* Questions that ask who, what or how. A bare yes, no or ok does not answer them. */
+  const OPEN_ASK = {
+    'm:text': 'say who writes the text', 'm:images': 'say who provides the photos, logo and images', approver: 'name who gives final approval',
+    done: 'say how you will both know the work is finished', 'm:hosting': 'say who has or pays for the domain and hosting', 'm:revisions': 'give a number of rounds of changes'
+  };
+  const BARE = new Set('yes yeah yep yup no nope ok okay k sure fine done haan haa han hanji ha ji nahi nahin nhi please sir thanks theek thik hai हाँ हां जी नहीं नही ठीक है'.split(' ').map((w) => folded(w)));
+  const tokens = (v) => folded(String(v)).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+  const isBare = (quote) => tokens(quote).every((w) => BARE.has(w)); /* also true for an emoji on its own */
+  function isCount(quote) {
+    /* "do" is also Hindi for two; it counts only on its own or before a counting word. */
+    const t = tokens(quote).join(' ').replace(/\bdo (?!(?:baar|bar|rounds?|times|changes?|edits?|revisions?)\b)/g, '');
+    return countOf(t) !== null || /\d|\b(?:unlimited|infinite|zero|once|twice|thrice|couple|eleven|twelve)\b|^(?:no|none|nahi|koi nahi)$|\b(?:no|none) (?:more )?(?:limit|revisions?|changes?|rounds?|edits?)\b/.test(t);
+  }
+  const HOSTING_ANSWER = /(?:^| )(?:owner|client|me|my|mine|i|we|us|our|you|your|freelancer|developer|agency|team|company|already|have|has|got|need|buy|bought|pay|pays|paid|purchased?|arranged?|handled?|manages?|managed|take care|domain|hosting|server|godaddy|hostinger|bluehost|namecheap|aws|vercel|netlify|cloudflare|wix|shopify|wordpress|squarespace|hum|ham|hamara|humara|hamare|humare|mera|mere|meri|aap|tum|paas|sambhal\S*|lenge|lega|legi|denge|dega|हम|हमारा|हमारे|मेरा|मेरे|आप|तुम|पास)(?= |$)/;
+  const isHosting = (quote, inner) => inner.some((c) => c.key === 'm:hosting' || c.category === 'Responsibility') || /\w\.(?:com|in|org|net|co)\b/i.test(quote) || HOSTING_ANSWER.test(tokens(quote).join(' '));
+  /* In a who/how answer, a feature is only new scope when the client asks for it: "discord or whatsapp" names a channel. */
+  const ASKS_FOR = /\b(?:add|also|need|want|include|plus|remove|without|no|not|don'?t)\b|chahiye|चाहिए|जोड़/i;
+  /* Why this answer cannot settle the question; '' when it can. */
+  function nonAnswer(target, quote, inner) {
+    const what = OPEN_ASK[target.key] || (target.category === 'Vague wording' ? 'say which meaning you want' : '');
+    const letter = /^\(?([a-f])\)?[.)]?$/i.exec(quote);
+    if (letter && !(target.readings || [])[letter[1].toLowerCase().charCodeAt(0) - 97]) return 'does not match a choice for this question';
+    if (what && isBare(quote) && !(target.key === 'm:revisions' && isCount(quote))) return 'does not ' + what;
+    if (target.key === 'm:revisions' && !isCount(quote)) return 'does not ' + what;
+    if (target.key === 'm:hosting' && !isHosting(quote, inner)) return 'does not ' + what;
+    return '';
+  }
+  /* What Apply reply could not use, in plain words; '' when every line was used. */
+  function replyNote(unnumbered, letters, stale, open) {
+    const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);
+    const out = [];
+    if (unnumbered) out.push('Note: ' + n(unnumbered, 'line', 'lines') + ' had no question number (1., 2., ...), so BriefReady could not match ' + (unnumbered === 1 ? 'it to a specific question' : 'them to specific questions') + '. Use the question numbers now shown in Step 3, or use Copy client link.');
+    if (letters) out.push('A letter on its own, such as "a)", does not say which question it answers. For a question that offers (a), (b), (c), put its number first, for example "2. a".');
+    if (stale) out.push('Note: ' + n(stale, 'line', 'lines') + ' used a number that matches no open question, so nothing was applied from ' + (stale === 1 ? 'it' : 'them') + '.');
+    if (open) out.push('Note: ' + n(open, 'answer', 'answers') + ' did not settle the question. See the note under each open point.');
+    return out.join(' ');
+  }
+
   /* Reply Loop: numbered lines answer the numbered questions; other lines are read like a request. */
   function applyReply(state, reply, opts) {
     const before = snapshot(state);
@@ -816,30 +872,33 @@
     const asked = state.sent || questions(state).map((c) => c.id);
     state.sources.push(text);
     const fresh = [];
-    const lineRx = /[^\n]+/g; let m; const answered = [];
+    const lineRx = /[^\n]+/g; let m; const answered = [], stale = new Set(); let stillOpen = 0;
     while ((m = lineRx.exec(text))) {
       /* The space after the number is optional. "1.5 lakh" is not answer 1, but "2.20 November" is answer 2. */
       const digits = m[0].replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966));
       const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)|(?=\\d+(?![\\d.]|\\s*(?:lakhs?|k|crores?|%|rupees|dollars)\\b))))(.*\\S)\\s*$', 'i').exec(digits);
       if (!n || STAMP_AT.test(m[0])) continue;
       const target = state.claims.find((c) => c.id === asked[Number(n[2]) - 1]);
-      if (!target || target.dropped) continue;
+      if (!target || target.dropped) { stale.add(m.index); continue; }
       const start = m.index + n[1].length, end = start + n[3].length, quote = text.slice(start, end);
       answered.push([m.index, m.index + m[0].length]);
       const plain = (v) => v.toLowerCase().replace(/[.!]+$/, '').trim();
-      const offered = target.readings.some((r) => plain(r) === plain(quote)) && target.topic !== 'deadline';
+      const stays = (why) => { target.note = why; stillOpen++; };
+      const offered = target.topic !== 'deadline' && (target.readings.some((r) => plain(r) === plain(quote)) || ownWording(quote, target));
       const inner = offered ? [] : extract(quote, src);
       const weak = hedgy(quote) || WEAK_HI.test(folded(quote)) || /\?\s*$|\b(?:don'?t know|no idea|will (?:tell|confirm|let you know)|tbd|to be (?:decided|confirmed))\b/i.test(folded(quote)) || inner.some((c) => c.category === 'Vague wording' || c.key === 'looseDate');
       const loose = inner.find((c) => c.key === 'looseDate');
       if (loose && target.topic === 'deadline' && !hedgy(quote)) { target.dropped = true; fresh.push(Object.assign(loose, { start: loose.start + start, end: loose.end + start })); continue; }
-      if (weak) { target.note = 'Client replied "' + quote + '" but this is still open.'; continue; }
+      if (weak) { stays('Client replied "' + quote + '" but this is still open.'); continue; }
+      const why = nonAnswer(target, quote, inner);
+      if (why) { stays('Reply "' + quote + '" ' + why + ', so this is still open.'); continue; }
       /* A date, budget or page question is only settled by an answer of that kind. */
       const kind = target.topic === 'deadline' ? 'date' : target.topic === 'budget' ? 'budget' : target.key;
       const isDate = inner.some((c) => c.key === 'date');
       const wrong = (kind === 'date' && !isDate) || (kind === 'budget' && (isDate || !/\d/.test(quote))) || (kind === 'pagecount' && (isDate || !/\d|\bpages?\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b|home|about|contact/i.test(quote)));
-      if (wrong) { target.note = 'Reply "' + quote + '" does not look like an answer to this question, so it is still open.'; for (const c of inner) if (c.category !== 'Vague wording') fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start })); continue; }
+      if (wrong) { stays('Reply "' + quote + '" does not look like an answer to this question, so it is still open.'); for (const c of inner) if (c.category !== 'Vague wording') fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start })); continue; }
       const same = inner.filter((c) => c.key === target.key);
-      const letter = /^\(?([abc])\)?\.?$/i.exec(quote);
+      const letter = /^\(?([abc])\)?[.)]?$/i.exec(quote);
       const picked = letter && target.readings[letter[1].toLowerCase().charCodeAt(0) - 97];
       if (target.conflict) for (const c of state.claims) if (c.conflict === target.conflict) { c.dropped = true; }
       target.dropped = true;
@@ -847,9 +906,34 @@
         key: target.category === 'Vague wording' ? (target.topic === 'deadline' ? 'date' : target.topic === 'budget' ? 'budget' : 'answer:' + target.key) : target.key,
         field: target.topic === 'deadline' ? 'Deadline' : target.topic === 'budget' ? 'Budget' : target.field, value: picked || (same.length === 1 && SINGLE.includes(target.key) ? same[0].value : quote),
         label: 'Confirmed', source: src, start, end, quote, origin: 'tool', readings: [], priority: target.priority, question: '', answers: target.question, excluded: (same.length === 1 && !!same[0].excluded) || (['Feature', 'Deliverable'].includes(target.category) && NO_ANSWER.test(folded(quote))) });
-      for (const c of inner) if (c.key !== target.key && c.category !== 'Vague wording' && !(target.category === 'Pages' && c.category === 'Pages')) fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start }));
+      const channel = (c) => OPEN_ASK[target.key] && ['Feature', 'Deliverable'].includes(c.category) && !ASKS_FOR.test(quote);
+      for (const c of inner) if (c.key !== target.key && c.category !== 'Vague wording' && !channel(c) && !(target.category === 'Pages' && c.category === 'Pages')) fresh.push(Object.assign(c, { start: c.start + start, end: c.end + start }));
     }
-    for (const c of threadExtract(text, src, state)) if (!answered.some(([a, b]) => c.start >= a && c.start < b)) fresh.push(c);
+    /* Every other line: keep what the rules find in it, and count the lines that gave nothing so they are never dropped silently. */
+    const found = threadExtract(text, src, state), asks = state.claims.filter((c) => (c.readings || []).length);
+    const parsed = parseThread(text), roles = parsed.isThread ? Object.assign(defaultRoles(parsed.speakers), (state.thread && state.thread.roles) || {}) : {};
+    const masked = maskHeaders(text), approval = /^\s*(?:CHANGE )?APPROVAL:/im.test(text);
+    const COURTESY = /^(?:(?:hi|hello|hey|thanks|thank you|regards|good (?:morning|afternoon|evening))[\s!.,]*)+$|^(?:(?:looks good|ok|okay|yes)[,.!]?\s*)?(?:i )?approved?\b/i;
+    const FORM = /^(?:(?:CHANGE )?APPROVAL:|Name:|Note:|Changes:|I approve these scope changes|Agreed (?:cost|timeline):)/i;
+    let unnumbered = 0, letters = 0, unmatched = 0, row;
+    const used = new Set(); /* found claims that are kept */
+    lineRx.lastIndex = 0;
+    while ((row = lineRx.exec(masked))) {
+      const a = row.index, b = a + row[0].length, line = row[0].trim();
+      if (!line || answered.some(([x]) => x === a)) continue;
+      /* BriefReady's own option wording typed back must not raise a new vague question. */
+      const bare = line.replace(/^(?:q\s*)?\d{1,2}\s*[.):\-]\s*/i, '');
+      const echo = asks.some((c) => ownWording(bare, c));
+      const here = found.filter((c) => c.start >= a && c.start < b && !(echo && c.category === 'Vague wording'));
+      for (const c of here) used.add(c);
+      if (here.length || COURTESY.test(line) || (approval && FORM.test(line))) continue;
+      if (parsed.turns.some((t) => roles[t.speaker] === 'self' && a < t.end && b > t.start)) continue;
+      if (stale.has(a)) { unmatched++; continue; }
+      unnumbered++;
+      if (/^\(?[a-c]\)?[.)]?$/i.test(line)) letters++;
+    }
+    for (const c of found) if (used.has(c)) fresh.push(c);
+    state.replyNote = opts && opts.kind === 'change' ? '' : replyNote(unnumbered, letters, unmatched, stillOpen);
     /* A reply that settles a missing item removes the placeholder. A suggestion of your own never settles it. */
     for (const f of fresh) if (f.origin !== 'self') for (const c of state.claims) if (c.label === 'Missing' && (c.key === f.key || (c.key === 'm:features' && f.category === 'Feature') || (c.key === 'm:deliverable' && f.category === 'Deliverable') || (c.key === 'm:payment' && f.key === 'Online payment') || (c.key === 'pagecount' && f.category === 'Pages'))) c.dropped = true;
     const added = number(dedupe(fresh).filter((f) => !state.claims.some((c) => !c.dropped && c.key === f.key && c.label === f.label && c.value.toLowerCase() === f.value.toLowerCase())));
