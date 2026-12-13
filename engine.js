@@ -159,9 +159,12 @@
     + '|' + NUM_HI + '\\s?' + RUPEE_WORD + '(?:\\s+' + CAP_WORD + ')?'
     + '|' + NUM_HI + '\\s?k?\\s?(?:-|–|to)\\s?' + NUM_HI + '\\s?k(?:\\s+' + CAP_WORD + ')?';
   const CAP_AFTER = '^\\s*(?:' + RUPEE_WORD + '\\s+)?(?:' + CAP_WORD + '|ke\\s+aaspaas|के\\s+आसपास|ke\\s+around|lagbhag|ke\\s+karib)';
+  /* "12k se upar nahi jayega", "12k se zyada nahi", "not above 12k": a limit, not an agreed figure. */
+  const OVER_AFTER = '^\\s*(?:' + RUPEE_WORD + '\\s+)?(?:se|ke|से|के)\\s+(?:upar|uper|oopar|zyada|jyada|zyaada|jyaada|jada|bahar|ऊपर|ज्यादा|बाहर)|^[\\s,]*(?:(?:is\\s+)?(?:the\\s+)?(?:upper\\s+)?(?:limit|cap|ceiling)\\b|(?:and\\s+)?(?:not|no)\\s+(?:above|over|more\\s+than|beyond)\\b)';
+  const OVER_BEFORE = '(?:(?:not|never|no)\\s+(?:(?:go|going)\\s+)?(?:above|over|beyond|more\\s+than|higher\\s+than)|(?:not|can\'?t|cannot)\\s+(?:exceed(?:ing)?|cross)|at\\s+most|less\\s+than|below|within|ceiling(?:\\s+is|\\s+of)?|cap(?:\\s+is|\\s+of))\\s*(?:₹|rs\\.?)?\\s*$';
   const CAP_BEFORE = '(?:lagbhag|takriban|karib\\s+karib|karib|qareeb|aaspaas|aas\\s+paas|zyada\\s+se\\s+zyada|jyada\\s+se\\s+jyada|kam\\s+se\\s+kam|maximum|minimum|max|min|at\\s+least|adhiktam|लगभग|करीब|ज्यादा\\s+से\\s+ज्यादा|कम\\s+से\\s+कम|अधिकतम|न्यूनतम)\\s*$';
   const UNIT_B = '(?:k|hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|crores?|cr)\\b';
-  const MONEY = new RegExp('(?:(?:₹|\\$|€|£|\\brs\\.?|\\binr\\b|\\busd\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:rupees|dollars|inr|usd)\\b|\\bbudget(?:\\s+(?:is|of|now|will be|should be|around|about|under|up to|max(?:imum)?|only|just|at|to)|:)*\\s?(?:₹|rs\\.?\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT_B + ')?)', 'gi');
+  const MONEY = new RegExp('(?:(?:₹|\\$|€|£|\\brs\\.?|\\binr\\b|\\busd\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:rupees|dollars|inr|usd)\\b|\\bbudget(?:\\s+(?:is|of|now|will be|should be|around|about|under|up to|max(?:imum)?|only|just|at|to|not above|not over|not more than|no more than|below|within)|:)*\\s?(?:₹|rs\\.?\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT_B + ')?)', 'gi');
   /* Amounts compare by value, so "Rs 40,000" and "₹40000" are the same and "1.5 lakh" is 150000. */
   /* A range such as "15-20 hazaar" is returned as the text "15000-20000", so it never equals a single amount. */
   const mult = (u) => !u ? 1 : u === 'k' || /^(?:haz|haj|thou|हज)/.test(u) ? 1e3 : /^(?:lakh|lac|लाख)/.test(u) ? 1e5 : /^(?:cr|करोड)/.test(u) ? 1e7 : 1;
@@ -294,6 +297,12 @@
   const ANAPH_NEG = '(?:(?:iski|iske|isko|ise|isse|inki|inko|unki|uski|इसकी|इसके|इसको|इसे|इनकी|इनको|उसकी)|(?:ye|yeh|wo|woh|यह|ये|वो|वह)(?:\\s+sab)?)\\s+' + NEG_PHRASE;
   const RESP_HI = '(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो|डोमेन|होस्टिंग)\\s+(?:bhi\\s+|भी\\s+)?(?:sab\\s+|sara\\s+|saara\\s+|सब\\s+)?(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|mein|aap|tum|client|हम|मैं|मै|आप|तुम)\\s+(?:khud\\s+|hi\\s+|खुद\\s+)?(?:de(?!kh)|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे(?!ख)|भेज|लिख)[\\p{L}\\p{M}]*|(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|aap|हम|मैं|आप)\\s+(?:khud\\s+|hi\\s+)?(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|कंटेंट|टेक्स्ट|लोगो|वीडियो)\\s+(?:de|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे|भेज|लिख)[\\p{L}\\p{M}]*';
 
+  /* "logo bhej dunga", "photos de denge", "content supply karenge": the client supplies it, with or without "hum". Only listed
+     filler words may sit between the thing and the verb, so "logo aap banao, content bhej dunga" leaves the logo as work for you. */
+  const ASSET = '(?:content|text|matter|photos?|images?|pictures?|logo|videos?|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो)';
+  const SUPPLY = '(?:bhej\\s*(?:d[uo]+ng[ai]|denge|dengi)|bhej(?:u|oo)ng[ai]|bhejenge|de\\s*(?:d[uo]+ng[ai]|denge|dengi)|supply\\s+(?:karenge|karung[ai]|kar\\s*(?:d[uo]+ng[ai]|denge))|भेज\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|भेजूंगा|भेजूंगी|भेजेंगे|दे\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|सप्लाई\\s+करेंगे)';
+  const SUPPLY_HI = ASSET + '(?:\\s*(?:,|aur|and|&|और)\\s*' + ASSET + ')*\\s+(?:(?:bhi|sab|sara|saara|main|mai|mein|hum|hum\\s+log|khud|hi|aapko|apko|apna|apni|kal|jaldi|baad\\s+(?:mein|me)|whatsapp\\s+(?:pe|par)|भी|सब|मैं|हम|खुद|आपको|कल)\\s+){0,4}' + SUPPLY;
+
   /* Hosting and domain: "my own domain", "hosting and the domain", "Hosting aur domain aap dekh lena", "होस्टिंग और डोमेन आप देख लेना".
      The trailing "you handle it" phrase is part of the hit, so "dekh lena" is read as WHO handles it, never as vague wording. */
   const HOST_HANDLER = '(?:\\s+(?:hum\\s+log|ham\\s+log|hum|ham|हम\\s+लोग|हम)\\s+(?:denge|dengi|karenge|dekh\\s+lenge|sambhal\\s+lenge|sambhaal\\s+lenge|handle\\s+karenge|arrange\\s+karenge|देंगे|करेंगे|देख\\s+लेंगे|संभाल\\s+लेंगे)|\\s+(?:aap|tum|aap\\s+log|you|आप|तुम)\\s+(?:dekh\\s+lena|dekh\\s+lo|dekh\\s+lijiye|dekh\\s+lijiyega|sambhal\\s+lena|sambhaal\\s+lena|handle\\s+kar\\s+lena|handle\\s+karna|देख\\s+लेना|देख\\s+लो|देख\\s+लीजिए|संभाल\\s+लेना|हैंडल\\s+कर\\s+लेना))?';
@@ -359,6 +368,19 @@
     }
     return null;
   }
+  /* "Abhi tak koi website nahi hai" and "we don't have a website yet" describe today, not what to leave out. Such a mention adds no
+     point at all: it is neither wanted nor "Not wanted". "nahi chahiye", "mat daalo", "hata do", "bina ... ke" and "don't want" are untouched. */
+  const ABSENT_AFTER_HI = ure('^(?:\\s+(?:abhi|filhaal|filhal|bhi|अभी|भी)(?:\\s+(?:tak|तक))?)?\\s+(?:nahi|nahin|nhi|नहीं?)\\s+(?:hai|hain|tha|thi|है|हैं|था|थी)', 'iu');
+  const NOW_HI = ure('abhi|ab\\s+tak|filhaal|filhal|koi|proper|paas|pehle\\s+se|hamari|humari|meri|apni|अभी|कोई|प्रॉपर|पास|हमारी|मेरी', 'iu');
+  const ABSENT_BEFORE_EN = /\b(?:(?:do\s?n[o'’]?t|does\s?n[o'’]?t|do not|does not)\s+(?:(?:currently|yet|even|actually)\s+)?have|(?:haven|hasn)['’]?t\s+got|(?:currently|right now|as of now)\b[^,;]{0,20}?\b(?:have|has|there(?:'s| is))\s+no)\s+(?:(?:a|an|any|our own)\s+)?(?:(?:proper|real|working)\s+)?$/i;
+  function absent(sentence, from, to) {
+    const c = clauseAround(sentence, from, to);
+    const before = folded(c.before), after = folded(c.after);
+    if (ABSENT_BEFORE_EN.test(before)) return true;
+    if (/\bno\s+(?:(?:proper|real|working)\s+)?$/i.test(before) && /^\s+yet\b/i.test(after)) return true;
+    const m = ABSENT_AFTER_HI.exec(after);
+    return !!m && (NOW_HI.test(before) || NOW_HI.test(after.slice(0, m[0].length + 12)));
+  }
   function polarity(sentence, from, to) {
     const c = clauseAround(sentence, from, to);
     const whole = folded(c.whole), after = folded(c.after), before = folded(c.before);
@@ -401,9 +423,10 @@
       };
       const cont = all(RESP_CONT, s.text).filter((h) => RESP_SUBJECT.test(s.text.slice(0, h.i)));
       const contAt = new Set(cont.map((h) => h.i));
-      for (const h of merge(all(RESP, s.text), all(ure(RESP_HI), s.text), cont)) {
+      const supply = all(ure(SUPPLY_HI), s.text);
+      for (const h of merge(all(RESP, s.text), all(ure(RESP_HI), s.text), supply, cont)) {
         const p = polarity(s.text, h.i, h.i + h.t.length);
-        if (contAt.has(h.i) || /^(?:we|i|our team|the client)\b/i.test(h.t) || ure('hum|ham|main|mai|हम|मैं|मै').test(folded(h.t))) respSpans.push([h.i, h.i + h.t.length]);
+        if (contAt.has(h.i) || supply.some((x) => x.i < h.i + h.t.length && h.i < x.i + x.t.length) || /^(?:we|i|our team|the client)\b/i.test(h.t) || ure('hum|ham|main|mai|हम|मैं|मै').test(folded(h.t))) respSpans.push([h.i, h.i + h.t.length]);
         add(Object.assign({ category: 'Responsibility', key: 'resp:' + h.t.toLowerCase(), field: 'Responsibility', value: h.t, priority: 40 }, at(h),
           p === 'plain' ? {} : { label: 'Unclear', question: 'Please confirm who is responsible here: "' + s.text + '"' }));
       }
@@ -419,7 +442,7 @@
         polarity(s.text, h.i, h.i + h.t.length) === 'plain' ? {} : { label: 'Unclear', question: 'Please confirm: "' + s.text + '"' }));
       /* Hosting and domain that the old patterns did not cover. A "no hosting" is a Confirmed exclusion, like "no blog". */
       for (const h of all(ure(HOSTING), s.text)) {
-        if (hostSpans.some(([a, b]) => h.i < b && h.i + h.t.length > a)) continue;
+        if (hostSpans.some(([a, b]) => h.i < b && h.i + h.t.length > a) || absent(s.text, h.i, h.i + h.t.length)) continue;
         hostSpans.push([h.i, h.i + h.t.length]);
         const p = polarity(s.text, h.i, h.i + h.t.length);
         const base = Object.assign({ category: 'Hosting and domain', key: 'm:hosting', field: 'Hosting and domain', priority: 44 }, at(h));
@@ -457,7 +480,7 @@
       }
       for (const list of [[DELIVERABLES, 'Deliverable', 10], [FEATURES, 'Feature', 15], [PLATFORMS, 'Platform', 26]]) {
         for (const [name, pat, hi] of list[0]) {
-          const hits = merge(all(re(pat), s.text), hi ? all(ure(hi), s.text) : []).filter((h) => free(h.i, h.t.length) && !(name === 'Logo' && respSpans.some(([a, b]) => h.i < b && h.i + h.t.length > a)));
+          const hits = merge(all(re(pat), s.text), hi ? all(ure(hi), s.text) : []).filter((h) => free(h.i, h.t.length) && !absent(s.text, h.i, h.i + h.t.length) && !(name === 'Logo' && respSpans.some(([a, b]) => h.i < b && h.i + h.t.length > a)));
           if (!hits.length) continue;
           const h = hits[0];
           if (list[1] === 'Deliverable') taken.push([h.i, h.i + h.t.length]);
@@ -487,7 +510,7 @@
         /* "20k tak" is a ceiling and "15-20 hazaar" a range, so neither is a firm budget. The cap word must touch the amount:
            in "kal tak 20000" the "tak" belongs to the date. */
         const soft = /\b(?:around|about|roughly|approx\w*|under|up to|max\w*)\b|\d\s?(?:k|hazaar|hazar|hajar|thousand|lakhs?|lacs?)?\s?(?:-|–|to|se)\s?(?:₹|\$|rs\.?)?\s?\d/i.test(folded(s.text))
-          || ure(CAP_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(CAP_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(CAP_WORD, 'iu').test(folded(h.t)) || typeof amount(h.t) === 'string';
+          || ure(CAP_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(OVER_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(OVER_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(OVER_BEFORE, 'iu').test(folded(h.t).replace(/[\d].*$/, '')) || ure(CAP_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(CAP_WORD, 'iu').test(folded(h.t)) || typeof amount(h.t) === 'string';
         const firm = polarity(s.text, h.i, h.i + h.t.length) === 'plain' && !soft;
         add(Object.assign({ category: 'Budget', key: 'budget', field: 'Budget', value: h.t, priority: 22 }, at(h),
           firm ? {} : { label: 'Unclear', question: 'What is the firm budget? You wrote "' + s.text + '"' }));
@@ -604,7 +627,8 @@
   const SELF_SPEAKER = /^(?:me|you|freelancer|self|developer|designer|agency|team|us|our team|my self|myself|main|hum|मैं|हम)$/i;
   /* A WhatsApp timestamp header: Android "d/m/y, h:mm pm - ", iOS "[d/m/y, h:mm:ss PM] " or a copied "[h:mm pm, d/m/y] ", with an
      optional left-to-right mark in front. */
-  const DAY = '\\d{1,4}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4}', CLOCK = '\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?[ap]\\.?\\s?m\\.?)?';
+  /* The day may be numeric or name the month ("12 Dec 2026", "Dec 12, 2026"). Only the header pattern uses this, and only at the start of a line. */
+  const DAY = '(?:\\d{1,4}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4}|\\d{1,2}[ -]' + MONTH + '\\.?,?[ -]\\d{2,4}|' + MONTH + '\\.? \\d{1,2},? \\d{4})', CLOCK = '\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?[ap]\\.?\\s?m\\.?)?';
   const STAMP = '[\\u200e\\u200f\\ufeff]*(?:\\[(?:' + DAY + ',?\\s+' + CLOCK + '|' + CLOCK + ',\\s*' + DAY + ')\\]\\s*|' + DAY + ',?\\s+' + CLOCK + '\\s+[-\\u2013]\\s+)';
   const STAMP_AT = new RegExp('^' + STAMP, 'i'), TS_CHAT = new RegExp('^(' + STAMP + ')([^:\\n]{1,40}):\\s*', 'i');
   /* What WhatsApp itself writes after a timestamp: nobody said it, so the whole line is ignored. */
@@ -1076,7 +1100,9 @@
     /* 2. Hosting and domain surprise bill */
     {
       const atk = 'Client assumes hosting is included', host = live.filter((c) => c.key === 'm:hosting' && c.label !== 'Missing');
-      const sentenceOf = (c) => { const t = sources[c.source]; if (typeof t !== 'string') return c.quote || ''; const x = sentences(t).find((z) => z.start <= c.start && c.start < z.end); return x ? x.text : c.quote; };
+      /* The sender label is not part of the message: "Our team: hosting" says nothing about who owns the hosting. */
+      const unlabelled = (t) => t.replace(/^([^\s:\n][^:\n]{0,39}):\s+/, (all_, label) => label.trim().split(/\s+/).length <= 4 && !/hosting|domain|होस्टिंग|डोमेन/i.test(label) ? '' : all_);
+      const sentenceOf = (c) => { const t = sources[c.source]; if (typeof t !== 'string') return c.quote || ''; const x = sentences(maskHeaders(t)).find((z) => z.start <= c.start && c.start < z.end); return x ? unlabelled(x.text) : c.quote; };
       const owned = (c) => c.excluded || ure(HOST_OWNER, 'iu').test(folded(sentenceOf(c)));
       const good = host.find((c) => proof(c) && owned(c)), bare = host.find((c) => proof(c));
       if (good) add('hosting', atk, 'shielded', good.excluded ? 'The client said hosting and domain are not wanted: ' + said(good) : 'Who handles hosting and the domain is on record: ' + said(good), ev(good));

@@ -30,7 +30,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 764 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 775 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -42,7 +42,7 @@ node tests/render-check.js ./shots
 
 Start with "Try an example" at the top of the page: a full review appears in about 10 seconds, with no login. If you have only a `.bundle` file, run `git clone briefready.bundle briefready` first.
 
-Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, tour 6.
+Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, freeze_fixes 11, tour 6.
 
 `tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
 
@@ -138,8 +138,16 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - The unit tests were written alongside the rules, so they prove behaviour, not accuracy. The only accuracy numbers are the benchmark's, and they come from 50 requests labelled by one author (the AI assistant, see below), not from real client messages or several independent labellers
 - Approval Seal is an unkeyed checksum: anyone with the text can edit and re-seal it, so the seal number must be kept separately by the other party; it does not prove who sent the approval or when
 - AI Second Read has been tested only with a mocked `fetch` (offline unit tests). It has not been run against the live Groq API, so the model name (`openai/gpt-oss-120b`, Groq's recommended replacement for the Llama 3.3 70B model it retired on 16 August 2026) and Groq's browser (CORS) access must be checked once with a real key before relying on it. It is a reasoning model and the request still caps the reply at `max_tokens: 2000`, so a long request could be cut off; the page would then report an error and use nothing
-- Chat timestamp headers are removed from quoted explanations and "Sentences not used", but the original wording is shown as pasted. A chat is not detected from a single forwarded line, and a header that writes the month as a name ("12 Dec 2026") is not recognised, so its date can be read as a deadline
-- The check for who handles hosting can still read the sender name in a chat header: a sender called "Our ..." can make a bare "hosting" count as settled
+- Chat timestamp headers are removed from quoted explanations and "Sentences not used", but the original wording is shown as pasted. A chat is not detected from a single forwarded line. A chat header needs a year: one without it can be read as a deadline. A typed line that looks exactly like a header ("12 Dec 2026, 5:00 pm - Launch: ...") is treated as one, so its date is not read
+- Some friendly wording is read as a refusal and marked Confirmed "Not wanted": "don't forget the contact form", "don't miss the gallery", "we can't launch without online payment", "why not add a blog", "blog nahi bhoolna". Check every "Not wanted" point against its sentence
+- If you change a self-proposed or "(not decided)" point to Confirmed by hand, the print view still shows its quote under "Client wrote" even though the client did not confirm it
+- A sentence that says the client has nothing yet ("abhi tak website nahi hai", "no website yet") adds no point, even if it goes on to ask for it in other words ("add karna hai"); check "Sentences not used"
+- "A website with no login and a blog" marks both login and blog "Not wanted", and the unusual order "blog hai nahi chahiye" is read as wanting a blog
+- "We don't have a blog" (without "currently" or "yet") and "website nahi hai" (without a word such as "abhi" or "koi") are still read as "Not wanted"
+- A change approval pasted into step 4 reads "Agreed cost" as a second budget. Paste it into step 8 instead
+- An approval whose cost or timeline says "not", "after", "until" or "if" can be refused by the Seal. Use wording such as "5 days" and try again
+- Dates are not checked against the calendar ("31 February" is accepted), and any full date in the request can be read as the deadline, including a meeting date
+- Flipping a chat speaker after sealing restarts the review and drops the seal chain held on the page; export the case file first
 - AI Second Read checks the first request only, not later replies. The gate keeps wrong suggestions out of the brief, but it cannot make the AI find everything
 - Approval Seal reads hold and withdrawal wording from a fixed word list, so an unusual way of withdrawing approval can be missed; read the client's message yourself before sealing
 
@@ -182,7 +190,7 @@ BriefReady's promise is "no quote, no claim": every Confirmed point must be an e
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
 ## Git timeline
-Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 41 commits: 25 under the author name "Sanjeev", 16 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 42 commits: 25 under the author name "Sanjeev", 17 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
 
 | Date (as recorded) | Commits | What happened |
 | --- | --- | --- |
@@ -193,6 +201,7 @@ Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 41 co
 | 2026-12-10 | `79e8706`, `3a43ced`, `f20149b`, `41222d8`, `516f68e` | 50-case benchmark; Phase 2 fixes, Scope Change Guard v2, Client Answer Link v2; Phase 3; Phase 4 |
 | 2026-12-11 | `ac34e3c` to `5b47fea` | Phase 5: Dispute Stress-Test, spoken-number budgets, hints and Timeline, integration test, README and one wording fix |
 | 2026-12-12 | `774399a`, `e3ea399`, `b215985`, `1483b06`, `d76840d`, `fbaa9f2` and the branch head after them | Round 3 polish, 60-second Guided Tour, Thread-Aware Speaker Lock on follow-ups, Link Length Guard, and Portable Case Export/Import; then the reliability and honesty fixes above, and fixes for chat timestamps being read as dates, AI suggestions ignoring Speaker Lock and headers showing in quoted lines |
+| 2026-12-13 | branch head | Code-freeze fixes: month-name chat headers, sender labels in the hosting check, "nothing yet" versus "not wanted", Hinglish and English budget ceilings, "bhej dunga" as a client responsibility |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 
