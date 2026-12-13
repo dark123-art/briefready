@@ -843,9 +843,10 @@
     record(state, 'resolve', before);
   }
 
+  /* Chat headers are masked (same length), so a listed line shows only the message and its offsets still fit the original. */
   function unused(state) {
     const out = [];
-    state.sources.forEach((text, i) => { for (const s of sentences(text)) if (!state.claims.some((c) => c.source === i && c.start < s.end && c.end > s.start)) out.push(Object.assign({ source: i }, s)); });
+    state.sources.forEach((text, i) => { for (const s of sentences(maskHeaders(text))) if (!state.claims.some((c) => c.source === i && c.start < s.end && c.end > s.start)) out.push(Object.assign({ source: i }, s)); });
     return out;
   }
 
@@ -995,8 +996,9 @@
   /* Safe to Quote? Five common traps to check BEFORE a price is given. It never estimates a cost or a timeline. */
   const LOOKALIKE = /\b(?:like|similar to|same as)\s+(?:the\s+)?[A-Z][\p{L}\p{N}]+|\b[A-Z][\w]+\s+(?:jaisa|jaise|jaisi)\b|[\p{L}\p{M}]+\s+(?:जैसा|जैसी|जैसे)(?![\p{L}\p{M}])/u;
   function snippet(state, c) {
-    const src = state.sources[c.source];
-    if (typeof src !== 'string' || typeof c.start !== 'number') return flat(c.quote, 120);
+    const raw = state.sources[c.source];
+    if (typeof raw !== 'string' || typeof c.start !== 'number') return flat(c.quote, 120);
+    const src = maskHeaders(raw); /* display only: same length, so c.start and c.end still apply */
     let a = c.start, b = c.end;
     while (a > 0 && !/[.!?\n।]/.test(src[a - 1])) a--;
     while (b < src.length && !/[.!?\n।]/.test(src[b])) b++;

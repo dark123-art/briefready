@@ -64,7 +64,7 @@
     rm.onclick = () => { logged('edit', () => { c.dropped = true; }); update(); };
     box.append(el('div', { className: 'head' }, el('span', { className: 'badge', textContent: icon + ' ' + c.label }), el('strong', { textContent: c.field }), el('small', { textContent: c.category })), el('div', { className: 'row' }, val, sel, rm));
     if (c.quote) { const q = el('button', { className: 'quote', textContent: (c.source ? 'Reply ' + c.source : 'Request') + ': "' + c.quote + '"' }); q.onclick = () => show(c.source, c.start, c.end); box.append(q); }
-    if (c.origin === 'ai') box.append(el('p', { className: 'fine aitag', textContent: '🤖 ' + (c.aiNote || 'AI-suggested. Read it yourself.') }));
+    if (c.origin === 'ai' || (c.origin === 'self' && c.aiNote)) box.append(el('p', { className: 'fine aitag', textContent: '🤖 ' + (c.aiNote || 'AI-suggested. Read it yourself.') }));
     if (c.origin === 'self') box.append(el('p', { className: 'fine selftag', textContent: 'Speaker Lock (' + (c.speaker || 'You') + '): Proposed by you — not confirmed in the client\'s own words.' }));
     else if (c.origin === 'user') box.append(el('p', { className: 'fine', textContent: 'Added or edited by you. Not confirmed by the client.' }));
     else if (c.byUser) box.append(el('p', { className: 'fine', textContent: 'Label changed by you.' }));

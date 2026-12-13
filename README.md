@@ -1,11 +1,22 @@
 # BriefReady: no quote, no claim
 
-Team Duo (Sanjeev, leader; Dominic). CodeAstra India 2026, Round 3.
+**[Open the live site](https://dark123-art.github.io/briefready/)** · [Repository](https://github.com/dark123-art/briefready) · Team Duo (Sanjeev, leader; Dominic) · CodeAstra India 2026, Round 3
 
-Live site: https://dark123-art.github.io/briefready/
-Repository: https://github.com/dark123-art/briefready
+> We don't ask an AI what the client meant. We prove what the client said, and show what they didn't.
 
-Paste a client's project request. BriefReady returns a draft brief that separates Confirmed, Unclear and Missing points, quotes the original wording, builds a deliverables checklist and writes numbered questions for the client. Everything can be edited and copied.
+Paste a client's request. BriefReady returns a draft brief marked Confirmed, Unclear or Missing, quotes the client's own words for what it found, and writes the questions to send back. It runs in the browser, with no account or API key.
+
+**Try it:** click "Try an example", then click any quote to see it highlighted in the original.
+
+**Round 3, the three improvements named in Round 2** (details in [Round 2 -> Round 3 improvements](#round-2---round-3-improvements)):
+
+| Improvement | Try it |
+| --- | --- |
+| Client Answer Link v2, with an optional client approval | Step 3: copy the client link and open it on a phone |
+| Hindi, Romanized Hinglish and Devanagari requests | Step 1: "Hinglish example" or "Hindi example" |
+| Scope Change Guard v2 and Change Approval Link | Step 7: "Load Hinglish scope change" |
+
+Testing with real clients and freelancers is not recorded in this repository. See [Known limitations](#known-limitations).
 
 ## Run it
 Everything below works on a fresh clone. No install, build step, account or API key is needed for the app itself.
@@ -19,7 +30,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 755 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 764 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -31,7 +42,7 @@ node tests/render-check.js ./shots
 
 Start with "Try an example" at the top of the page: a full review appears in about 10 seconds, with no login. If you have only a `.bundle` file, run `git clone briefready.bundle briefready` first.
 
-Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, phase4 11, tour 6.
+Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, tour 6.
 
 `tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
 
@@ -94,7 +105,7 @@ Text is processed in the browser by rules, and nothing is sent anywhere by defau
 
 The Content Security Policy of `index.html` is `connect-src https://api.groq.com` and nothing else, so scripts on that page can contact only that one outside origin. `client.html` (the client's answer form) keeps `connect-src 'none'` and loads none of the AI code.
 
-The AI can only suggest. The rules find each suggested quote in the client's text themselves (the AI never supplies positions), and a suggestion is blocked if the quote is not an exact copy on word edges, contains a number that is not in the quote, contradicts the client's own yes/no, looks like an instruction or secret, or is flagged by the Invention Detector. Blocked suggestions are listed under "AI Guesses Blocked by Invention Detector" and never enter the brief. Suggestions that pass are marked "AI-suggested" and are Confirmed only when the quote is verified and nothing is vague, hedged or reworded; otherwise they stay Unclear.
+The AI can only suggest. The rules find each suggested quote in the client's text themselves (the AI never supplies positions), and a suggestion is blocked if the quote is not an exact copy on word edges, contains a number that is not in the quote, contradicts the client's own yes/no, looks like an instruction or secret, or is flagged by the Invention Detector. Blocked suggestions are listed under "AI Guesses Blocked by Invention Detector" and never enter the brief. In a chat where a sender is you, a suggestion quoted from your own message stays `Unclear` as your proposal, and words found only in a message header are blocked (`tests/lock_display.test.js`). Suggestions that pass are marked "AI-suggested" and are Confirmed only when the quote is verified and nothing is vague, hedged or reworded; otherwise they stay Unclear.
 
 ## Changes from the Round 1 plan
 The technology matches the plan: HTML, CSS and JavaScript with a rules engine in the browser.
@@ -127,6 +138,8 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - The unit tests were written alongside the rules, so they prove behaviour, not accuracy. The only accuracy numbers are the benchmark's, and they come from 50 requests labelled by one author (the AI assistant, see below), not from real client messages or several independent labellers
 - Approval Seal is an unkeyed checksum: anyone with the text can edit and re-seal it, so the seal number must be kept separately by the other party; it does not prove who sent the approval or when
 - AI Second Read has been tested only with a mocked `fetch` (offline unit tests). It has not been run against the live Groq API, so the model name (`openai/gpt-oss-120b`, Groq's recommended replacement for the Llama 3.3 70B model it retired on 16 August 2026) and Groq's browser (CORS) access must be checked once with a real key before relying on it. It is a reasoning model and the request still caps the reply at `max_tokens: 2000`, so a long request could be cut off; the page would then report an error and use nothing
+- Chat timestamp headers are removed from quoted explanations and "Sentences not used", but the original wording is shown as pasted. A chat is not detected from a single forwarded line, and a header that writes the month as a name ("12 Dec 2026") is not recognised, so its date can be read as a deadline
+- The check for who handles hosting can still read the sender name in a chat header: a sender called "Our ..." can make a bare "hosting" count as settled
 - AI Second Read checks the first request only, not later replies. The gate keeps wrong suggestions out of the brief, but it cannot make the AI find everything
 - Approval Seal reads hold and withdrawal wording from a fixed word list, so an unusual way of withdrawing approval can be missed; read the client's message yourself before sealing
 
@@ -169,7 +182,7 @@ BriefReady's promise is "no quote, no claim": every Confirmed point must be an e
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
 ## Git timeline
-Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 40 commits: 25 under the author name "Sanjeev", 15 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 41 commits: 25 under the author name "Sanjeev", 16 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
 
 | Date (as recorded) | Commits | What happened |
 | --- | --- | --- |
@@ -179,7 +192,7 @@ Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 40 co
 | 2026-12-09 | `f095d22`, `7a6d498`, `49b758f` | Round 3 Phase 1: Hindi, Hinglish and Devanagari engine; opt-in AI Second Read |
 | 2026-12-10 | `79e8706`, `3a43ced`, `f20149b`, `41222d8`, `516f68e` | 50-case benchmark; Phase 2 fixes, Scope Change Guard v2, Client Answer Link v2; Phase 3; Phase 4 |
 | 2026-12-11 | `ac34e3c` to `5b47fea` | Phase 5: Dispute Stress-Test, spoken-number budgets, hints and Timeline, integration test, README and one wording fix |
-| 2026-12-12 | `774399a`, `e3ea399`, `b215985`, `1483b06`, `d76840d`, `fbaa9f2` and the branch head after them | Round 3 polish, 60-second Guided Tour, Thread-Aware Speaker Lock on follow-ups, Link Length Guard, and Portable Case Export/Import; then the reliability and honesty fixes above, and a fix for chat timestamps being read as dates |
+| 2026-12-12 | `774399a`, `e3ea399`, `b215985`, `1483b06`, `d76840d`, `fbaa9f2` and the branch head after them | Round 3 polish, 60-second Guided Tour, Thread-Aware Speaker Lock on follow-ups, Link Length Guard, and Portable Case Export/Import; then the reliability and honesty fixes above, and fixes for chat timestamps being read as dates, AI suggestions ignoring Speaker Lock and headers showing in quoted lines |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 

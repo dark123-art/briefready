@@ -51,9 +51,9 @@
   /* First exact occurrence of the quote that starts and ends on word edges. A quote may not cut a word (or a Devanagari
      letter-plus-vowel-sign cluster) in half, because half a word is not what the client said. */
   const W = /[\p{L}\p{M}\p{N}]/u;
-  function locate(source, quote) {
+  function locate(source, quote, from = 0) {
     const first = quote.codePointAt(0) !== undefined ? String.fromCodePoint(quote.codePointAt(0)) : '', last = Array.from(quote).pop();
-    for (let i = source.indexOf(quote); i >= 0; i = source.indexOf(quote, i + 1)) {
+    for (let i = source.indexOf(quote, from); i >= 0; i = source.indexOf(quote, i + 1)) {
       const before = Array.from(source.slice(Math.max(0, i - 2), i)).pop(), after = Array.from(source.slice(i + quote.length, i + quote.length + 2))[0];
       if ((W.test(first) && before && W.test(before)) || (W.test(last) && after && W.test(after))) continue;
       return i;
@@ -61,9 +61,25 @@
     return -1;
   }
 
+  /* Where the quote sits in the request, under the same Speaker Lock as the rules. Chat headers are masked first, so words that exist
+     only in a timestamp or sender label are never evidence. In a chat where someone is you, the quote must sit inside one message;
+     a client's message is preferred over your own when both use the same words. */
+  function place(state, source, masked, quote) {
+    const spots = [];
+    for (let i = locate(masked, quote); i >= 0; i = locate(masked, quote, i + 1)) spots.push(i);
+    if (!spots.length) return { start: -1, header: locate(source, quote) >= 0 };
+    const chat = E.parseThread(source);
+    if (!chat.isThread) return { start: spots[0] };
+    const roles = Object.assign(E.defaultRoles(chat.speakers), (state.thread && state.thread.roles) || {});
+    if (!chat.turns.some((t) => roles[t.speaker] === 'self')) return { start: spots[0] };
+    const inside = spots.map((start) => ({ start, turn: chat.turns.find((t) => start >= t.start && start + quote.length <= t.end) })).filter((x) => x.turn);
+    const hit = inside.find((x) => roles[x.turn.speaker] !== 'self') || inside[0];
+    return hit ? { start: hit.start, speaker: hit.turn.speaker, role: roles[hit.turn.speaker] || 'client' } : { start: -1, split: true };
+  }
+
   /* The gate. Returns what may be added (accepted) and what was quarantined (blocked). It changes nothing itself. */
   function gate(state, claims) {
-    const source = state.sources[0];
+    const source = state.sources[0], masked = E.maskHeaders(source);
     const accepted = [], blocked = [], skipped = [];
     const block = (c, reason) => blocked.push({ category: c.category || '', field: c.field || '', value: c.value || '', quote: c.quote || '', reason });
     for (const c of claims) {
@@ -72,13 +88,15 @@
       if (!c.field || !c.value) { block(c, 'The suggestion has no field or no value.'); continue; }
       if (!c.quote || c.quote.trim().length < 2) { block(c, 'No quote. No quote, no claim.'); continue; }
       if (INJECT.test(c.quote + ' ' + c.value + ' ' + c.field)) { block(c, 'This reads like an instruction or a secret, not a project requirement.'); continue; }
-      const start = locate(source, c.quote);
+      const at = place(state, source, masked, c.quote), start = at.start;
+      if (at.header) { block(c, 'The quote comes from a chat header (time or sender name), not from anything the client wrote.'); continue; }
+      if (at.split) { block(c, 'The quote is not inside a single chat message, so nobody can be named as having said it.'); continue; }
       if (start < 0) { block(c, 'The quote is not an exact copy of the client\'s words (paraphrased, translated, tidied or invented), or it cuts a word in half.'); continue; }
       const cand = { source: 0, start, end: start + c.quote.length, quote: c.quote };
       if (!E.verify(cand, state.sources)) { block(c, 'Evidence Lock failed: the characters at that position do not match the quote.'); continue; }
       const qn = nums(c.quote), extra = nums(c.value).filter((n) => !qn.includes(n));
       if (extra.length) { block(c, 'The value contains number(s) that are not in the quote: ' + extra.join(', ') + '.'); continue; }
-      const pol = E.polarityAt(source, cand.start, cand.end);
+      const pol = E.polarityAt(masked, cand.start, cand.end);
       if (pol === 'negated' && !c.excluded) { block(c, 'Contradicts the client: the client\'s own clause says they do NOT want this, but the AI listed it as wanted.'); continue; }
       if (pol === 'plain' && c.excluded) { block(c, 'Nothing in the client\'s clause says no, but the AI listed it as excluded.'); continue; }
       const draft = (c.excluded ? 'Not wanted: ' : '') + c.value;
@@ -91,13 +109,17 @@
       if (E.isVague(c.quote) || E.isVague(c.value)) why.push('the wording is vague');
       const inQuote = E.fold(c.quote).toLowerCase().includes(E.fold(c.value).toLowerCase());
       if (!(a && a.verdict === 'backed') && !inQuote) why.push('the AI\'s wording is not the client\'s own');
-      const label = why.length ? 'Unclear' : 'Confirmed';
-      accepted.push({
+      const mine = at.role === 'self', label = why.length || mine ? 'Unclear' : 'Confirmed';
+      const claim = {
         category: c.category, key: 'ai:' + c.category + ':' + E.fold(c.value).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ''), field: c.field,
         value: (c.excluded ? 'Not wanted: ' : '') + c.value, label, origin: 'ai', source: 0, start: cand.start, end: cand.end, quote: c.quote, readings: [], priority: 45,
         question: label === 'Unclear' ? 'Please confirm. You wrote "' + c.quote + '"' : '', excluded: c.excluded || undefined,
         aiNote: label === 'Confirmed' ? 'AI-suggested. The quote was found exactly in the request. Read it yourself.' : 'AI-suggested, not confirmed: ' + why.join(', ') + '.'
-      });
+      };
+      if (at.speaker) { claim.speaker = at.speaker; claim.speakerRole = at.role; }
+      /* Your own words stay your proposal, exactly as the rules treat them. */
+      if (mine) Object.assign(claim, { origin: 'self', selfProposed: true, excluded: undefined, priority: 15, question: 'We suggested "' + c.quote + '" in chat \u2014 do you want to include ' + c.field.toLowerCase() + '?', aiNote: 'AI-suggested from your own message, so the client has not confirmed it.' });
+      accepted.push(claim);
     }
     return { accepted, blocked, skipped };
   }
