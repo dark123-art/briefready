@@ -864,6 +864,32 @@
     return out.join(' ');
   }
 
+  /* A line that starts with a question number. The space after the number is optional. "1.5 lakh" is not answer 1, but "2.20 November"
+     is answer 2. Devanagari digits read like Western ones (same length, so offsets hold). */
+  const NUMBERED = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)|(?=\\d+(?![\\d.]|\\s*(?:lakhs?|k|crores?|%|rupees|dollars)\\b))))(.*\\S)\\s*$', 'i');
+  const numberedLine = (line) => NUMBERED.exec(line.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966)));
+  const COURTESY = /^(?:(?:hi|hello|hey|thanks|thank you|regards|good (?:morning|afternoon|evening))[\s!.,]*)+$|^(?:(?:looks good|ok|okay|yes)[,.!]?\s*)?(?:i )?approved?\b/i;
+
+  /* Short answers pasted one per line with no question numbers. Returns { lines, text } when there are 2 to `max` such lines (max is the
+     number of questions Step 3 lists), else null. `text` is the same message with 1., 2., ... added in order. Nothing is applied here:
+     the pairing is a proposal the user has to check. Chat threads, approval forms and anything already numbered are left alone. */
+  function bareAnswers(reply, max) {
+    const text = String(reply == null ? '' : reply).trim();
+    if (parseThread(text).isThread || /^\s*(?:CHANGE )?APPROVAL:/im.test(text)) return null;
+    const lines = [];
+    let numbered = false;
+    const out = text.split(/\r?\n/).map((raw) => {
+      const line = raw.trim();
+      if (!line || COURTESY.test(line)) return raw;
+      /* "2-3 weeks" is a range, not answer 2. */
+      if (numberedLine(line) && !/^\d{1,2}\s*-\s*\d/.test(line)) numbered = true;
+      const answer = line.replace(/^[-*•–]\s+/, '');
+      lines.push(answer);
+      return lines.length + '. ' + answer;
+    });
+    return !numbered && lines.length >= 2 && lines.length <= max ? { lines, text: out.join('\n') } : null;
+  }
+
   /* Reply Loop: numbered lines answer the numbered questions; other lines are read like a request. */
   function applyReply(state, reply, opts) {
     const before = snapshot(state);
@@ -874,9 +900,7 @@
     const fresh = [];
     const lineRx = /[^\n]+/g; let m; const answered = [], stale = new Set(); let stillOpen = 0;
     while ((m = lineRx.exec(text))) {
-      /* The space after the number is optional. "1.5 lakh" is not answer 1, but "2.20 November" is answer 2. */
-      const digits = m[0].replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966));
-      const n = new RegExp('^(\\s*(?:q\\s*)?(\\d{1,2})\\s*[.):\\-](?:\\s+|(?=[^\\d\\s])|(?=\\d{1,2}(?:st|nd|rd|th)?\\s*' + MONTH + '\\b)|(?=\\d+(?![\\d.]|\\s*(?:lakhs?|k|crores?|%|rupees|dollars)\\b))))(.*\\S)\\s*$', 'i').exec(digits);
+      const n = numberedLine(m[0]);
       if (!n || STAMP_AT.test(m[0])) continue;
       const target = state.claims.find((c) => c.id === asked[Number(n[2]) - 1]);
       if (!target || target.dropped) { stale.add(m.index); continue; }
@@ -913,7 +937,6 @@
     const found = threadExtract(text, src, state), asks = state.claims.filter((c) => (c.readings || []).length);
     const parsed = parseThread(text), roles = parsed.isThread ? Object.assign(defaultRoles(parsed.speakers), (state.thread && state.thread.roles) || {}) : {};
     const masked = maskHeaders(text), approval = /^\s*(?:CHANGE )?APPROVAL:/im.test(text);
-    const COURTESY = /^(?:(?:hi|hello|hey|thanks|thank you|regards|good (?:morning|afternoon|evening))[\s!.,]*)+$|^(?:(?:looks good|ok|okay|yes)[,.!]?\s*)?(?:i )?approved?\b/i;
     const FORM = /^(?:(?:CHANGE )?APPROVAL:|Name:|Note:|Changes:|I approve these scope changes|Agreed (?:cost|timeline):)/i;
     let unnumbered = 0, letters = 0, unmatched = 0, row;
     const used = new Set(); /* found claims that are kept */
@@ -1739,6 +1762,6 @@
     }
     return none;
   }
-  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, maskHeaders, noClient, NO_CLIENT_WARNING, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, maskHeaders, noClient, NO_CLIENT_WARNING, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, bareAnswers, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

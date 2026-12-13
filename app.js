@@ -197,6 +197,53 @@
     }));
   }
 
+  /* The questions in the order Apply reply numbers them: the ones last copied for the client, else the Step 3 list. */
+  const numberedAsks = () => state.sent ? state.sent.map((id) => state.claims.find((c) => c.id === id)) : asked();
+  const stillOpen = (c) => !!c && !c.dropped;
+  const hideNumberBox = () => { $('numberbox').hidden = true; };
+
+  /* Step 4 quick answers: one box per question, so nobody types 1., 2., ... by hand. They only fill the reply box; Apply reply is still the user's click. */
+  const quick = new Map(); let quickFor = null, quickPut = '';
+  function renderQuick() {
+    if (quickFor !== state) { quickFor = state; quick.clear(); quickPut = ''; }
+    const rows = numberedAsks().map((c, i) => {
+      if (!stillOpen(c)) return null;
+      const input = el('input', { id: 'quick' + i, value: quick.get(c.question) || '', maxLength: 500, autocomplete: 'off' });
+      const opts = B.parseChoices(c.question);
+      const pills = opts.map((o) => el('button', { type: 'button', className: 'choice', textContent: '(' + o.key + ') ' + o.text }));
+      const sync = () => { quick.set(c.question, input.value); pills.forEach((b, k) => b.setAttribute('aria-pressed', String(input.value.trim() === opts[k].text))); };
+      pills.forEach((b, k) => { b.onclick = () => { input.value = input.value.trim() === opts[k].text ? '' : opts[k].text; sync(); }; });
+      input.oninput = sync; sync();
+      return el('div', { className: 'ask' }, el('label', { htmlFor: 'quick' + i, textContent: (i + 1) + '. ' + c.question }), ...(pills.length ? [el('div', { className: 'pills' }, ...pills)] : []), input);
+    }).filter(Boolean);
+    $('quicklist').replaceChildren(...rows);
+    $('quickbox').hidden = !rows.length;
+  }
+  $('quickfill').onclick = () => {
+    const list = numberedAsks(), text = B.formatAnswers(list, list.map((c) => (stillOpen(c) ? quick.get(c.question) : '')));
+    if (!text) { say('Type at least one answer first.'); return; }
+    /* A second fill replaces the first; anything you pasted yourself is kept. */
+    const box = $('reply'), cur = box.value.trim(), kept = quickPut && cur.endsWith(quickPut) ? cur.slice(0, -quickPut.length).trim() : cur;
+    box.value = kept ? kept + '\n' + text : text; quickPut = text;
+    hideNumberBox(); say('Numbered answers are in the reply box. Check them, then click Apply reply.'); box.focus();
+  };
+
+  /* Bare lines: show which line would answer which question, before anything is applied. */
+  function offerNumbers(bare, list) {
+    const n = bare.lines.length;
+    $('replynote').hidden = true;
+    $('numbermsg').textContent = 'Nothing has been applied yet. These ' + n + ' lines have no question numbers. In order, they would answer:';
+    $('numberlist').replaceChildren(...bare.lines.map((line, i) => el('li', {}, el('span', { textContent: stillOpen(list[i]) ? list[i].question : '(this question is already settled)' }), ' ', el('strong', { textContent: '→ ' + line }))));
+    $('numberlines').textContent = 'Number these ' + n + ' lines as 1–' + n + ' to match Step 3\'s questions';
+    $('numberlines').onclick = () => {
+      $('reply').value = bare.text; hideNumberBox();
+      $('replynote').textContent = 'Numbered, not applied yet. Check each line against its question, change any wrong number, then click Apply reply.'; $('replynote').hidden = false;
+    };
+    $('numberbox').hidden = false;
+    $('numberbox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  $('reply').oninput = hideNumberBox;
+
   /* "Language not recognised": the rules found nothing in a request that is clearly in another script or language. Text only. */
   function renderLangNotice() {
     const u = state ? B.unsupportedLang(state) : { unsupported: false, message: '' };
@@ -205,6 +252,7 @@
     return u.unsupported;
   }
   function render() {
+    hideNumberBox();
     $('replynote').textContent = (state && state.replyNote) || ''; $('replynote').hidden = !(state && state.replyNote);
     $('results').hidden = !state;
     if (!state) return;
@@ -213,6 +261,7 @@
     const live = state.claims.filter((c) => !c.dropped);
     const order = { Unclear: 1, Missing: 2, Confirmed: 0 };
     renderThreadBar();
+    renderQuick();
     renderRisk();
     $('counts').textContent = ['Confirmed', 'Unclear', 'Missing'].map((l) => live.filter((c) => c.label === l).length + ' ' + l.toLowerCase()).join(' · ');
     claimNodes.clear();
@@ -277,11 +326,16 @@
   $('save').onchange = () => { if (demoSession) { say('The tour demo is never saved, and your saved copy was not changed. Review your own request to save it.'); return; } persist(); say($('save').checked ? 'Saved on this device.' : 'Saved copy removed.'); };
   const showStatus = () => $('status').scrollIntoView({ block: 'center', behavior: 'smooth' });
   const REPEAT = 'Nothing added: this is the same message as the last one you added, so no duplicate was made.';
-  $('apply').onclick = (ev) => {
+  const applyBox = (asWritten, ev) => {
     const t = $('reply').value.trim();
     /* The second half of a double click finds the box already emptied; keep the first click's message. */
     if (!t) { if (!(ev && ev.detail > 1)) say('Paste the reply first.'); return; }
     if (B.repeatsLast(state, t)) { say(REPEAT); showStatus(); return; }
+    hideNumberBox();
+    if (!asWritten) {
+      const list = numberedAsks(), bare = B.bareAnswers(B.clip(t), list.length);
+      if (bare) { offerNumbers(bare, list); return; }
+    }
     const cut = B.clipWarning(t);
     const n = B.applyReply(state, t); $('reply').value = cut ? t : ''; edited.message = false; update();
     const note = state.replyNote;
@@ -292,6 +346,8 @@
     /* With something left unused, stay beside the reply box, where the same note is shown. */
     if (cut) showStatus(); else if (note) $('replynote').scrollIntoView({ block: 'center', behavior: 'smooth' }); else $('h-rev').scrollIntoView({ behavior: 'smooth' });
   };
+  $('apply').onclick = (ev) => applyBox(false, ev);
+  $('applyasis').onclick = () => applyBox(true);
   $('add').onclick = () => {
     const v = $('newval').value.trim(); if (!v) return;
     logged('edit', () => state.claims.push({ id: 'u' + Date.now(), category: $('newcat').value, key: 'user:' + Date.now(), field: $('newcat').value, value: v, label: 'Confirmed', origin: 'user', source: null, start: -1, end: -1, quote: '', readings: [], priority: 50, question: '' }));

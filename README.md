@@ -30,7 +30,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 816 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 825 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -62,6 +62,7 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Negation ("we don't need a blog") and hedging ("maybe later") handling
 - Editable points, brief, checklist and questions; copy buttons
 - Reply Loop: numbered client replies update points and cite the reply; contradictions are shown for the user to resolve. Lines that cannot be used (no question number, or a number that matches no question) are reported in the status line and under the reply box. BriefReady's own choice wording (or part of it) settles that question. A bare yes / ok, a letter where there are no choices, a revisions answer with no count, or a hosting answer that names no owner or provider stays open with a note saying what is missing (`tests/reply_ux.test.js`)
+- Answering without typing numbers: step 4 has a drawer with one box per question (and the same (a)/(b)/(c) pills as the client form) that writes the numbered lines into the reply box. If short lines are pasted with no numbers (at least 2, and no more than the questions step 3 lists), nothing is applied: each line is shown beside the question it would answer, and one tap adds the numbers for you to check before Apply. "Apply as written" reads them as an ordinary message instead. Longer pastes and single lines behave as before (`bareAnswers` in `engine.js`, `tests/reply_ux2.test.js`)
 - Client Answer Link: copy a link that opens the questions as a simple phone form (`client.html`); the questions travel inside the link and nothing is stored. The client sends their answers back as a numbered message (copy, WhatsApp or email), and you paste it into Apply reply
 - Scope Change Guard: paste a later client message; each point is marked added, changed, removed from scope, not settled or already in the brief, with the client's quote, and a change note is drafted for approval. Nothing changes until you add it to the brief
 - Approval Seal: freeze an approved brief with the client's approval quote, any still-open items, a date and a SHA-256 seal number so any later character change fails verification (does not prove who approved)
@@ -189,7 +190,7 @@ BriefReady's promise is "no quote, no claim": every Confirmed point must be an e
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
 ## Git timeline
-Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 44 commits: 25 under the author name "Sanjeev", 19 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 46 commits: 25 under the author name "Sanjeev", 21 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
 
 | Date (as recorded) | Commits | What happened |
 | --- | --- | --- |
@@ -202,6 +203,7 @@ Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 44 co
 | 2026-12-12 | `774399a`, `e3ea399`, `b215985`, `1483b06`, `d76840d`, `fbaa9f2` and the branch head after them | Round 3 polish, 60-second Guided Tour, Thread-Aware Speaker Lock on follow-ups, Link Length Guard, and Portable Case Export/Import; then the reliability and honesty fixes above, and fixes for chat timestamps being read as dates, AI suggestions ignoring Speaker Lock and headers showing in quoted lines |
 | 2026-12-13 | branch head | Code-freeze fixes: month-name chat headers, sender labels in the hosting check, "nothing yet" versus "not wanted", Hinglish and English budget ceilings, "bhej dunga" as a client responsibility |
 | 2026-12-13 | branch head | Curly apostrophes, "do not forget" wording, manually confirmed self-proposals, "for 10k", "sharing photos", "look good" |
+| 2026-12-13 | branch head | Reply Loop fixes found by testers (ignored lines, own-choice loops, non-answers), then step 4 answers without typed numbers: quick-answer drawer and checked pairing of bare lines |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 
