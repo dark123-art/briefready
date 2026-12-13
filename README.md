@@ -190,7 +190,7 @@ BriefReady's promise is "no quote, no claim": every Confirmed point must be an e
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
 ## Git timeline
-Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 47 commits: 25 under the author name "Sanjeev", 22 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 48 commits: 26 under the author name "Sanjeev", 22 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
 
 | Date (as recorded) | Commits | What happened |
 | --- | --- | --- |
