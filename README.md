@@ -30,7 +30,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 828 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 836 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -42,7 +42,7 @@ node tests/render-check.js ./shots
 
 Start with "Try an example" at the top of the page: a full review appears in about 10 seconds, with no login. If you have only a `.bundle` file, run `git clone briefready.bundle briefready` first.
 
-Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, freeze_fixes 11, freeze_final 6, curly_apostrophe 2, tour 6, reply_ux 33, reply_ux2 9, pagecount_conflict 3.
+Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, freeze_fixes 11, freeze_final 6, curly_apostrophe 2, tour 6, reply_ux 33, reply_ux2 9, pagecount_conflict 3, chat_export 8.
 
 `tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
 
@@ -52,6 +52,7 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 
 ## Completed features
 - One pasted request, shown beside the review
+- Offline WhatsApp import: **Import WhatsApp .txt** (step 1) reads an exported chat in the browser, removes invisible direction marks and English system lines (encryption notice, omitted media, deleted messages, missed calls, subject changes), and for a long chat keeps the newest whole messages that fit in 5,000 characters. Empty files, files over 2 MB and files with no messages change nothing
 - Extraction of deliverables, features, pages, dates, budget, responsibilities, approver and definition of done
 - Confirmed / Unclear / Missing labels; confirmed words stay highlighted in the original
 - Evidence Lock: a tool-made Confirmed point must match the exact source characters; click a quote to highlight it
@@ -123,6 +124,7 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 | Not in the plan | Added possible readings for vague words; none enters the brief until the client answers |
 
 ## Known limitations
+- WhatsApp import: system lines are removed only in their English wording; a `.zip` export must be unzipped first; older messages beyond 5,000 characters are not reviewed; and a chat that uses your own name is not locked until you mark that name as You
 - Invention Detector compares recognised items, numbers and words; reworded points can be flagged or marked for manual reading, and it is not proof a line is right
 - Reference detection is pattern-based: a domain or phrase can be misread as a reference, and file names such as logo.ai may be mistaken for domains
 - Tuned for website requests. English, Romanized Hinglish and Devanagari Hindi are supported by fixed word lists, so other words and number words such as Hindi "बीस" are not read as budgets
@@ -190,7 +192,7 @@ BriefReady's promise is "no quote, no claim": every Confirmed point must be an e
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
 ## Git timeline
-Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 48 commits: 26 under the author name "Sanjeev", 22 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 49 commits: 26 under the author name "Sanjeev", 23 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
 
 | Date (as recorded) | Commits | What happened |
 | --- | --- | --- |
@@ -205,6 +207,7 @@ Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 48 co
 | 2026-12-13 | branch head | Curly apostrophes, "do not forget" wording, manually confirmed self-proposals, "for 10k", "sharing photos", "look good" |
 | 2026-12-13 | branch head | Reply Loop fixes found by testers (ignored lines, own-choice loops, non-answers), then step 4 answers without typed numbers: quick-answer drawer and checked pairing of bare lines |
 | 2026-12-13 | branch head | Equal page counts in digits and words no longer conflict; one plain-words sentence in step 8 |
+| 2026-12-13 | branch head | Offline WhatsApp .txt import with system-line cleanup |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 

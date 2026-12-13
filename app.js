@@ -709,6 +709,30 @@
     const note = 'Exported case files are not encrypted and may hold client messages. Store and share them securely.', box = $('sealstatus');
     if (!box.textContent.includes(note)) box.textContent = (box.textContent ? box.textContent + ' ' : '') + note;
   };
+  /* WhatsApp chat export. The file is read in this browser only; nothing is changed unless it has usable messages. */
+  $('chatbtn').onclick = () => $('chatfile').click();
+  $('chatfile').onchange = async () => {
+    const input = $('chatfile'), file = input.files && input.files[0];
+    if (!file) return;
+    let raw = null;
+    const big = file.size > B.CHAT_MAX_BYTES;
+    if (!big) { try { raw = await file.text(); } catch (e) { raw = null; } }
+    try { input.value = ''; } catch (e) { /* some browsers refuse; harmless */ }
+    if (big) { say('That file is over 2 MB, so it was not read. Export the chat without media and try again.'); return; }
+    if (raw === null) { say('That file could not be read. Your current work was not changed.'); return; }
+    const chat = B.cleanChatExport(raw);
+    if (!chat.text) { say('No usable messages were found in that file. Your current work was not changed.'); return; }
+    if (tour.on) tourStop('', true);
+    $('request').value = chat.text; $('reply').value = '';
+    $('go').click();
+    const parts = [];
+    if (chat.removedNoise) parts.push('removed ' + chat.removedNoise + ' system/media line(s)');
+    if (chat.droppedLines) parts.push('kept the latest 5,000 characters; skipped ' + chat.droppedLines + ' older line(s)');
+    const language = B.unsupportedLang(state).unsupported ? ' The language was not recognised: see the amber notice at the top of step 2.' : '';
+    say('WhatsApp export loaded' + (parts.length ? ' (' + parts.join('; ') + ')' : '') + '.' + language);
+    if (chat.droppedLines) $('status').scrollIntoView({ behavior: 'smooth' });
+  };
+
   $('importcase').onclick = () => $('importfile').click();
   $('importfile').onchange = async () => {
     const input = $('importfile'), file = input.files && input.files[0];

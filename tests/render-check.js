@@ -242,6 +242,26 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     await page.waitForFunction(() => /could not be opened/.test(document.getElementById('status').textContent));
     ok(/ceramics class/.test(await page.locator('#request').inputValue()) && await page.locator('#results').isVisible(), 'a bad file leaves the review alone');
     await overflow('index after case import');
+    /* WhatsApp .txt import: a tour is running, the file has noise, the same file can be picked twice, bad files change nothing. */
+    await page.locator('#clear').click(); await page.locator('#tourbtn').click();
+    const chatFile = { name: 'WhatsApp Chat.txt', mimeType: 'text/plain', buffer: Buffer.from('\ufeff04/03/2027, 6:00 pm - Messages and calls are end-to-end encrypted.\n\u200e04/03/2027, 6:01 pm - Farah: Website for a pottery studio.\n04/03/2027, 6:02 pm - Farah: <Media omitted>\n04/03/2027, 6:03 pm - Me: Should I add a blog?\n04/03/2027, 6:04 pm - Farah: Budget is Rs 27,000.\n') };
+    for (let k = 0; k < 2; k++) {
+      await page.locator('#status').evaluate((n) => { n.textContent = ''; });
+      await page.locator('#chatfile').setInputFiles(chatFile);
+      await page.locator('#status', { hasText: 'WhatsApp export loaded (removed 2 system/media line(s)).' }).waitFor({ timeout: 5000 });
+    }
+    ok(await page.locator('#threadbar').isVisible() && await page.locator('#tourbar').isHidden(), 'chat import shows Speaker Lock and ends the tour');
+    ok(!/omitted|encrypted/.test(await page.locator('#request').inputValue()), 'system lines are not in the request');
+    await overflow('index after chat import');
+    const before = await page.locator('#request').inputValue();
+    for (const [buffer, message] of [[Buffer.from('  \n\n'), 'No usable messages'], [Buffer.alloc(2 * 1024 * 1024 + 1, 97), 'over 2 MB']]) {
+      await page.locator('#chatfile').setInputFiles({ name: 'bad.txt', mimeType: 'text/plain', buffer });
+      await page.locator('#status', { hasText: message }).waitFor({ timeout: 5000 });
+      ok(await page.locator('#request').inputValue() === before && await page.locator('#results').isVisible(), 'a rejected chat file leaves the review alone');
+    }
+    await page.locator('#chatfile').setInputFiles({ name: 'long.txt', mimeType: 'text/plain', buffer: Buffer.from('04/03/2027, 6:00 pm - Farah: older small talk\n'.repeat(300) + '04/03/2027, 7:00 pm - Me: Noted.\n04/03/2027, 7:01 pm - Farah: Budget is Rs 27,000.\n') });
+    await page.locator('#status', { hasText: 'kept the latest 5,000 characters; skipped' }).waitFor({ timeout: 5000 });
+    await overflow('index after long chat import');
     report.push(name + ' index: case file export and import checked');
 
     /* Saved copy on this device: a good one comes back, a damaged one is cleared without an error */

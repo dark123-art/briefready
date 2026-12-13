@@ -1765,6 +1765,77 @@
     }
     return none;
   }
-  const api = { unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, maskHeaders, noClient, NO_CLIENT_WARNING, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, bareAnswers, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  /* WhatsApp .txt export cleanup. It only prepares the text that goes into the request box; the review then reads that text as if it
+     had been pasted, so every quote is checked against it. */
+  const CHAT_MAX_BYTES = 2 * 1024 * 1024;
+  const INVISIBLE = /[\ufeff\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+  /* A whole message that WhatsApp wrote in place of words. A person's sentence that only mentions one of these is kept. */
+  const CHAT_NOISE = [
+    /^messages (?:and calls )?are end-to-end encrypted(?:\.(?:\s+(?:no one|only people|nobody|tap|click|learn)\b.*)?)?$/i,
+    /^<?(?:media|image|video|audio|sticker|document|gif|contact card) omitted>?$/i,
+    /^.*\.[a-z0-9]{2,5}\b.*\bdocument omitted$/i,
+    /^(?:this message was deleted|you deleted this message)\.?$/i,
+    /^missed (?:group )?(?:voice|video) call(?:[.,].*)?$/i
+  ];
+  /* "Asha changed the subject ..." has no "name:" in front on Android. iOS puts the group name there and marks the text with U+200E. */
+  const CHAT_RENAMED = /^[^:]{0,60}?\bchanged (?:the|this) (?:subject|group description)\b/i;
+  function cleanChatExport(raw, maxLen) {
+    const limit = maxLen || MAX;
+    const lines = String(raw == null ? '' : raw).replace(/\r\n?/g, '\n').split('\n');
+    const stamped = lines.some((l) => TS_CHAT.test(l.replace(INVISIBLE, '')));
+    const messages = [];
+    let removedNoise = 0;
+    for (const original of lines) {
+      const line = original.replace(INVISIBLE, '').replace(/\s+$/, '');
+      const stamp = STAMP_AT.exec(line), sender = TS_CHAT.exec(line);
+      let head = sender ? sender[0] : stamp ? stamp[0] : '';
+      if (!stamped) {
+        const plain = PLAIN_CHAT.exec(line);
+        if (plain && !NON_SPEAKER.test(plain[1].trim())) head = plain[0];
+      }
+      const body = line.slice(head.length).trim();
+      const marked = /[:\]-]\s*\u200e[^:]*$/.test(original);
+      const noise = CHAT_NOISE.some((re) => re.test(body)) || (CHAT_RENAMED.test(body) && !!stamp && (!sender || marked));
+      if (noise) removedNoise++;
+      if (head || (noise && !messages.length)) messages.push({ head: noise && !sender ? '' : head, lines: noise ? [] : [line], noise });
+      else if (noise) continue;
+      else if (!messages.length) messages.push({ head: '', lines: [line], noise: false });
+      else {
+        const last = messages[messages.length - 1];
+        /* A caption under "<Media omitted>" keeps its own sender, so it is never credited to the person who spoke before. */
+        if (last.noise && line.trim()) { last.lines.push(last.head + line); last.noise = false; }
+        else if (!last.noise) last.lines.push(line);
+      }
+    }
+    const kept = messages.filter((m) => !m.noise && m.lines.join('').slice(m.head.length).trim() && !isSystem(m.lines[0]));
+    const whole = kept.map((m) => m.lines.join('\n')).join('\n').trim();
+    const usable = /[\p{L}\p{N}]/u.test(whole) && whole.indexOf('\u0000') === -1;
+    if (!usable) return { text: '', droppedLines: 0, removedNoise, totalChars: 0 };
+    if (whole.length <= limit) return { text: whole, droppedLines: 0, removedNoise, totalChars: whole.length };
+    /* Too long: keep the newest whole messages, because final decisions are at the bottom of a chat. */
+    const out = [];
+    let size = 0, i = kept.length - 1;
+    for (; i >= 0; i--) {
+      const block = kept[i].lines.join('\n'), add = block.length + (out.length ? 1 : 0);
+      if (size + add > limit) break;
+      out.unshift(block); size += add;
+    }
+    if (!out.length) {
+      /* The newest message alone is too long: keep its sender and as many of its last lines, or last words, as fit. */
+      const m = kept[i], room = limit - m.head.length, tail = [];
+      const body = [m.lines[0].slice(m.head.length)].concat(m.lines.slice(1));
+      let used = 0;
+      for (let k = body.length - 1; k >= 0 && used + body[k].length + (tail.length ? 1 : 0) <= room; k--) { used += body[k].length + (tail.length ? 1 : 0); tail.unshift(body[k]); }
+      if (!tail.join('').trim() && room > 0) {
+        const end = body[body.length - 1].slice(-room), space = end.indexOf(' ');
+        tail.length = 0; tail.push(space > -1 && space < end.length - 1 ? end.slice(space + 1) : end.replace(/^[\udc00-\udfff]/, ''));
+      }
+      out.push(m.head + tail.join('\n').replace(/^\n+/, ''));
+    }
+    const text = out.join('\n').trim();
+    return { text, droppedLines: Math.max(0, whole.split('\n').length - text.split('\n').length), removedNoise, totalChars: whole.length };
+  }
+
+  const api = { cleanChatExport, CHAT_MAX_BYTES, unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, maskHeaders, noClient, NO_CLIENT_WARNING, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, bareAnswers, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);
