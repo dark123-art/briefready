@@ -607,6 +607,8 @@
   const norm = (v) => folded(String(v)).toLowerCase().replace(/\(.*?\)|[,\s]|(?:st|nd|rd|th)\b/g, '');
   const conflictKey = (c) => {
     if (c.key === 'm:revisions') { const n = countOf(c.value); if (n !== null) return 'n:' + n; }
+    /* "5 pages", "five pages" and "paanch pages" are one count. A value with two numbers ("twenty five") is left as written. */
+    if (c.key === 'pagecount' && numbersIn(c.value) === 1) return 'n:' + countOf(c.value);
     if (c.key === 'budget' && amount(c.value) !== null) return 'a:' + amount(c.value);
     return SINGLE.includes(c.key) ? norm(c.value) : String(!!c.excluded);
   };
@@ -1387,6 +1389,7 @@
      "15 मार्च 2027" equals "15 March 2027", "50 hazaar" equals "50k". */
   const showClaim = (c) => c.excluded ? c.value : (c.value === c.field || c.category === 'Vague wording' ? c.field : c.field + ': ' + c.value);
   const NUMWORD = { one: 1, ek: 1, 'एक': 1, two: 2, do: 2, 'दो': 2, three: 3, teen: 3, 'तीन': 3, four: 4, char: 4, chaar: 4, 'चार': 4, five: 5, paanch: 5, panch: 5, 'पांच': 5, six: 6, chhe: 6, chhah: 6, 'छह': 6, 'छः': 6, seven: 7, saat: 7, 'सात': 7, eight: 8, aath: 8, 'आठ': 8, nine: 9, nau: 9, 'नौ': 9, ten: 10, das: 10, 'दस': 10 };
+  const numbersIn = (v) => (folded(String(v)).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).filter((w) => /^\d+$/.test(w) || Object.prototype.hasOwnProperty.call(NUMWORD, w)).length;
   const countOf = (v) => {
     for (const w of folded(String(v)).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []) {
       if (/^\d+$/.test(w)) return Number(w);

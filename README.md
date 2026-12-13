@@ -30,7 +30,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 825 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 828 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -42,7 +42,7 @@ node tests/render-check.js ./shots
 
 Start with "Try an example" at the top of the page: a full review appears in about 10 seconds, with no login. If you have only a `.bundle` file, run `git clone briefready.bundle briefready` first.
 
-Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, freeze_fixes 11, freeze_final 6, curly_apostrophe 2, tour 6.
+Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, freeze_fixes 11, freeze_final 6, curly_apostrophe 2, tour 6, reply_ux 33, reply_ux2 9, pagecount_conflict 3.
 
 `tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
 
@@ -190,7 +190,7 @@ BriefReady's promise is "no quote, no claim": every Confirmed point must be an e
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
 ## Git timeline
-Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 46 commits: 25 under the author name "Sanjeev", 21 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 47 commits: 25 under the author name "Sanjeev", 22 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
 
 | Date (as recorded) | Commits | What happened |
 | --- | --- | --- |
@@ -204,6 +204,7 @@ Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 46 co
 | 2026-12-13 | branch head | Code-freeze fixes: month-name chat headers, sender labels in the hosting check, "nothing yet" versus "not wanted", Hinglish and English budget ceilings, "bhej dunga" as a client responsibility |
 | 2026-12-13 | branch head | Curly apostrophes, "do not forget" wording, manually confirmed self-proposals, "for 10k", "sharing photos", "look good" |
 | 2026-12-13 | branch head | Reply Loop fixes found by testers (ignored lines, own-choice loops, non-answers), then step 4 answers without typed numbers: quick-answer drawer and checked pairing of bare lines |
+| 2026-12-13 | branch head | Equal page counts in digits and words no longer conflict; one plain-words sentence in step 8 |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 
