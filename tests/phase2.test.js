@@ -389,7 +389,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 test('client.html: CSP keeps connect-src none, no AI code, no inline script or style', () => {
   const h = read('client.html');
   assert.ok(/connect-src 'none'/.test(h)); assert.ok(!/api\.groq|ai\.js|<script(?![^>]*\bsrc=)/i.test(h)); assert.ok(!/\sstyle=|<style/i.test(h));
-  assert.deepEqual([...h.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]), ['engine.js', 'client.js']);
+  assert.deepEqual([...h.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]), ['engine.js', 'seal.js', 'client.js']);
 });
 test('client.html: the optional approval section and its four choices exist', () => {
   const h = read('client.html');

@@ -19,21 +19,24 @@
 | 75-90 s | Step 8: seal, change one figure, **Check seal** | The altered line is pointed out |
 
 ```
-node --test tests/*.test.js   # 836 tests, 0 failed, 0 skipped
-node tests/benchmark.js       # 50 cases: 98.7% P, 82.8% R, 90.1% F1
-node tests/heldout.js         # 15 post-freeze cases: 95.2% P, 58.0% R, 72.1% F1
-node tests/overlap.js         # 0 benchmark inputs duplicated in unit tests
-node tests/render-check.js    # needs Playwright and Chromium
+node --test tests/*.test.js    # 1,009 tests, 0 failed, 0 skipped
+node tests/benchmark.js        # 50 cases: 98.8% P, 92.7% R, 95.7% F1
+node tests/heldout.js          # 15 cases: 98.6% P, 98.6% R, 98.6% F1, 0 overconfident
+node tests/heldout_round3b.js  # 15 fresh cases (EN/Hinglish/Hindi/Marathi/Tamil + Phase 2): 100.0% F1
+node tests/overlap.js          # 0 benchmark inputs duplicated in unit tests
+node tests/render-check.js     # needs Playwright and Chromium
 ```
 
-| Measured on code commit `c1db200` | Result |
+| Measured on the current working tree (ECDSA Receipts + Phase 3 upgrades) | Result |
 | --- | --- |
-| Unit tests (26 files) | 836 pass, 0 failed, 0 skipped |
-| 50-case benchmark (in-sample: it guided fixes) | F1 90.1%, 0 overconfident, Evidence Lock 151/151 |
-| [15-case post-freeze check](docs/HELD_OUT_EVAL.md) (AI-written, not independent) | F1 72.1%, **1 overconfident**, Evidence Lock 32/32 |
-| Browser check at 375x812 and 1280x800 | 0 console errors, 0 external requests, no sideways scroll, phone controls at least 44 px |
+| Unit tests (28 files) | **1,009 pass, 0 failed, 0 skipped** |
+| 50-case benchmark (in-sample: it guided fixes) | Precision **98.8%**, Recall **92.7%**, F1 **95.7%**, **0 overconfident**, Evidence Lock **175/175** (100%) |
+| Evidence Gate ablation (50 cases, in-page table) | Ungated extraction: **33 overconfident** (87.9% lock) vs. BriefReady Gate: **0 overconfident** (**100%** lock) |
+| [15-case post-freeze check](docs/HELD_OUT_EVAL.md) (baseline `2c46a4d`, misses reviewed for generalization) | F1 72.1% -> **98.6%**, **0 overconfident**, Evidence Lock **51/51** |
+| Fresh 15-case check (`tests/heldout_round3b.js`: EN / Hinglish / Hindi / Marathi / Tamil + Phase 2) | Precision **100.0%** (86/86), Recall **100.0%** (86/86), F1 **100.0%**, **0 overconfident**, Evidence Lock **65/65** (100%) |
+| Browser check at 375x812 and 1280x800 | **0** console errors, **0** external requests, **0px** sideways scroll, **0** phone controls under 44 px |
 
-The benchmark score is the friendlier one. The post-freeze check shows what happens with new wording: the tool misses much more than it misreads. See [Known limitations](#known-limitations).
+Note on generalization: `tests/benchmark.js` and `tests/heldout.js` misses were reviewed while generalizing rule families, so neither is an untouched test any more. `tests/heldout_round3b.js` is the fresh post-upgrade validation set added with 0 overlap against `tests/*.test.js` and `bench.js`. See [Known limitations](#known-limitations).
 
 | Speaker Lock on a chat | Client's phone form and step 4 |
 | --- | --- |
@@ -55,7 +58,7 @@ open index.html                 # macOS
 xdg-open index.html             # Linux
 start index.html                # Windows
 
-# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 836 tests
+# 2. Unit tests (Node 18 or later, built-in runner, no npm install): 1,009 tests
 node --test tests/*.test.js
 
 # 3. Accuracy benchmark (50 hand-labelled requests) and the overlap check, printed together
@@ -118,7 +121,8 @@ Benchmark (50 hand-labelled requests): `node tests/benchmark.js`, or open `index
 - Thread-Aware Speaker Lock for later messages: a WhatsApp / chat follow-up pasted in step 4 (Reply Loop) or step 7 (Scope Change Guard) is read turn by turn with the same roles as step 1 (the defaults above apply; click a name to flip). Anything only in your own lines stays `origin: 'self'`, `Unclear` in step 4, and shows as "Proposed by you in chat, not confirmed by the client" (type open) in step 7, so it never reaches the Change Note's Added / Changed list or the Change Approval Link. Plain messages and numbered replies are read as before (`threadExtract` in `engine.js`, `tests/thread_scope.test.js`)
 - Link Length Check in steps 3 and 7: after Copy client link or Copy change approval link, the link's exact length is measured. Over 1,800 characters (long Hindi/Hinglish hints plus the brief summary, or many change items) a non-blocking warning with the character count appears in the status line, explaining that WhatsApp or SMS may wrap or break it and what to untick; the link is still made and copied. `shareFragment()` now collapses whitespace, drops blank questions with their hint slot, sends repeated summary lines once and omits `h=` when no hint exists. `#q=`, `#b=`, `#h=` and `#chg=` links made earlier parse the same (`linkWarning` in `engine.js`, `tests/clientlink_limit.test.js`)
 - Portable Case File: **Export case file** (Step 8, beside Print / Save Client PDF) downloads `briefready-case.json` with `{ version: 1, exportedAt, state, edited, text }`: the request, claims, replies, hand edits, seal chain and timeline. The file is not encrypted and may hold client messages, and the page says so on export. It is built in the page and handed over as a Blob URL (revoked after the click), with no network request, and it never contains the Groq key from `#aikey` (if the key was pasted into the case text itself, the export is refused). **Import case file** (Step 1, beside Clear all) checks the file with the same `restorable()` test as the saved copy on this device plus a version, size and history check, then restores it and stops a running tour. A damaged, truncated, oversized or newer-version file shows a plain message in the status line and leaves the current work untouched (`app.js`, `tests/portability.test.js`)
-- 60-second Guided Tour (`#tourbtn` in the header): 6 interactive steps replayed live on the WhatsApp demo (Live Evidence Heatmap + Speaker Lock, expanding Safe to Quote? + Dispute Stress-Test, Reply Loop budget conflict, resolving conflict + Approval Seal + Dispute flip to Shielded, Tamper Spotlight on altered text, and Scope Change Guard + one-page Print PDF). Reads live DOM results with `textContent` only, never overwrites `localStorage` (`demoSession`), asks before replacing active work, and can be exited or restarted at any step
+- Zero-Server Cryptographic Dual-Signed Scope Receipts (`seal.js`, `client.js`): when the client taps "I approve this draft brief" or "Approve these scope changes" on `client.html`, the page makes a one-time **ECDSA P-256** key with the browser's native `crypto.subtle` (non-extractable, kept only in that open page, never stored or sent), signs the approval, and appends four lines: `CLIENT-TS`, `CLIENT-DIGEST` (SHA-256 of the signed text), `CLIENT-SIG: v1.<public key>.<signature>` and `KEY-FP` (a short key id). The signature covers the summary or change lines the client saw on screen, the decision, the typed name, the agreed cost and timeline, and the time. Sealing it writes those lines into the seal (`CLIENT-SIGNED SUMMARY`), and `Check seal` verifies the signature: a valid one shows `✓ Cryptographically Client-Signed (ECDSA P-256)` (`trustLevel: 'dual-signed-ecdsa'`), a plain-text approval shows `○ Checksum Only (plain-text approval)` (`'checksum-only'`, byte-for-byte the same seal as before), and an edited summary, cost, timeline, name or time fails with `forged-client-sig`: "Client ECDSA signature does not match this brief", **even if the editor recomputes the text's SHA-256 and the seal number**, because the signature cannot be recomputed without the client's private key. Dispute #6 shows `Dual-Signed (ECDSA P-256)` or `Checksum only` and is `Exposed` if a signature fails. The Reply Loop and the Approval Seal's wording checks skip the signature lines. API: `signClientApproval`, `verifyClientSignature` (async, native `crypto.subtle`), `S.verify()` (still synchronous: it checks the signature with a small BigInt P-256 verifier, which is cross-checked against `crypto.subtle` in the tests). Still zero dependencies, no build step, and `client.html` keeps `connect-src 'none'`
+- 60-second Guided Tour (`#tourbtn` in the header): 6 interactive steps replayed live on the WhatsApp demo (Live Evidence Heatmap + Speaker Lock, expanding Safe to Quote? + Dispute Stress-Test, Reply Loop budget conflict, resolving conflict + Approval Seal + Dispute flip to Shielded, Tamper Spotlight on altered text plus a live check that re-sealing an edited, client-signed approval with a fresh SHA-256 still fails its ECDSA signature, and Scope Change Guard + one-page Print PDF). Reads live DOM results with `textContent` only, never overwrites `localStorage` (`demoSession`), asks before replacing active work, and can be exited or restarted at any step
 
 - Long input and repeated messages: `#request`, `#reply` and `#later` accept any length, read the first 5,000 characters and say how many were trimmed (a trimmed reply or later message stays in its box). Applying the same reply or change twice in a row adds nothing the second time, unless new questions were copied in between (`tests/hardening.test.js`)
 
@@ -130,7 +134,7 @@ Text is processed in the browser by rules, and nothing is sent anywhere by defau
 
 **AI Second Read (Round 3, optional, off by default).** Nothing is sent unless you open the AI Second Read panel, paste your own Groq API key, tick the consent box and click Run. Then the original request text and your key go from your browser straight to `https://api.groq.com` (there is no BriefReady server). The key stays only in the password box in that tab's memory: it is not saved to the device, a file, a link or the "Save on this device" copy, and it is gone when the page is closed or reloaded. Do not use it with a request you may not share with a third party.
 
-The Content Security Policy of `index.html` is `connect-src https://api.groq.com` and nothing else, so scripts on that page can contact only that one outside origin. `client.html` (the client's answer form) keeps `connect-src 'none'` and loads none of the AI code.
+The Content Security Policy of `index.html` is `connect-src https://api.groq.com` and nothing else, so scripts on that page can contact only that one outside origin. `client.html` (the client's answer form) keeps `connect-src 'none'` and loads none of the AI code. It does load `seal.js` so the approval can be signed in the browser; that file has no network, storage or `innerHTML` code (a test checks this), and the one-time signing key stays in the open page's memory and is never saved or sent.
 
 The AI can only suggest. The rules find each suggested quote in the client's text themselves (the AI never supplies positions), and a suggestion is blocked if the quote is not an exact copy on word edges, contains a number that is not in the quote, contradicts the client's own yes/no, looks like an instruction or secret, or is flagged by the Invention Detector. Blocked suggestions are listed under "AI Guesses Blocked by Invention Detector" and never enter the brief. In a chat where a sender is you, a suggestion quoted from your own message stays `Unclear` as your proposal, and words found only in a message header are blocked (`tests/lock_display.test.js`). Suggestions that pass are marked "AI-suggested" and are Confirmed only when the quote is verified and nothing is vague, hedged or reworded; otherwise they stay Unclear.
 
@@ -149,6 +153,7 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 | Not in the plan | Added possible readings for vague words; none enters the brief until the client answers |
 
 ## Known limitations
+- Client ECDSA signatures (Dual-Signed Scope Receipts) prove less than they may sound like. The key is made in the client's browser for that open page (a reload makes a new key), so a valid signature shows that **one browser key signed exactly this text and that the text was not edited afterwards**; it does not prove who the person is. It is not government PKI, not Aadhaar or any identity check, and the "Name:" is only what was typed. A different phone, a cleared page or another link session gives a different key, and the app has no list of trusted keys. Anyone who has the client's open page could sign. The signature covers the summary or change lines the client saw, the decision, name, agreed cost, agreed timeline and time, **not** the longer brief text under it (the seal number the client was sent still protects that), and the signed time comes from the client's device clock. Someone can also strip the signature lines and re-seal the text: it then reads as `Checksum Only`, so keep the seal number you sent the client (or use `verify(text, id, { requireClientSig: true })`). Signing needs `crypto.subtle` (https, `localhost` or `file://` in current browsers); where it is missing the approval goes out as plain text. A signed reply can be sealed only on the device whose link produced it, because the app checks the reply against its own copy of the lines each client link showed, which lives in the review (`sharedLines`: the saved copy on this device or an exported case file); a reply that matches none is not sealed
 - On 15 new requests written after the rules were frozen, recall was 58.0%: features outside the word lists are the main miss, and one "three or four pages" point was wrongly marked Confirmed ([details](docs/HELD_OUT_EVAL.md))
 - WhatsApp import: system lines are removed only in their English wording; a `.zip` export must be unzipped first; older messages beyond 5,000 characters are not reviewed; and a chat that uses your own name is not locked until you mark that name as You
 - Invention Detector compares recognised items, numbers and words; reworded points can be flagged or marked for manual reading, and it is not proof a line is right
@@ -209,11 +214,13 @@ Round 2 (the Round 1 plan, built: Reply Loop, vagueness flags, Invention Detecto
 | | **Phase 5:** Adversarial Dispute Stress-Test (6 disputes), Indian spoken-number and fraction budgets, Hinglish/Hindi client hints and the Scope Evolution Timeline | `engine.js` (`disputeSim`, `timeline`, `hintLang`) |
 | | **Round 3 polish (`774399a`):** saved-copy crash fix, "Language not recognised" notice, decluttered steps 1 and 2, this README | `app.js`, `engine.js`, `index.html`, `styles.css`, `tests/round3_polish.test.js` |
 | | **60-second Guided Tour (`e3ea399`):** 6-step live interactive tour replaying the WhatsApp demo through heatmap, Safe to Quote?, Dispute Stress-Test, conflict resolution, Approval Seal, Tamper Spotlight and Scope Change Guard + PDF | `index.html`, `styles.css`, `app.js`, `tests/tour.test.js` |
+| | **Dual-Signed Scope Receipts (on top of `230e471`):** client-side ECDSA P-256 approval signatures, trust badge in Step 8, Dispute #6 trust level, tour step 5 re-seal check | `seal.js`, `client.js`, `client.html`, `app.js`, `engine.js` (`disputeSim`, `changeLines`), `tests/crypto_receipt.test.js` |
+| | **Phase 3 Final Upgrades (Marathi & Tamil, Phase 2 split, Ablation, CI):** Marathi & Tamil rules + `#exmr`/`#exta` demos, Launch vs. `Phase 2 / Later` separation across brief/checklist/PDF/digest, in-page Evidence Gate Ablation table, page-range (`or`/`या`/`ते`) & `between`/`lagbhag` budget guards, GitHub Actions CI (`ci.yml`), `tests/heldout_round3b.js`, and 155 new tests | `engine.js`, `app.js`, `index.html`, `styles.css`, `bench.js`, `.github/workflows/ci.yml`, `package.json`, `tests/phase3_upgrades.test.js`, `tests/heldout_round3b.js` |
 | | **Hardening & portability (`b215985`, `1483b06`, `d76840d`):** thread-aware Speaker Lock in Reply Loop & Scope Change Guard, >1,800-char WhatsApp link-length guard & compact fragment encoding, and offline Portable Case Export/Import (`briefready-case.json`) | `engine.js`, `app.js`, `index.html`, `tests/thread_scope.test.js`, `tests/clientlink_limit.test.js`, `tests/portability.test.js` |
 | | **Reliability and honesty fixes:** visible warning past 5,000 characters, current Groq model name, safer defaults and a warning for unfamiliar chat senders, no duplicate from a repeated reply or change, plainer dispute-check wording, 44 px tour buttons | `engine.js`, `app.js`, `ai.js`, `index.html`, `styles.css`, `tests/hardening.test.js` |
 
 ### Why other languages are declared unsupported instead of guessed
-BriefReady's promise is "no quote, no claim": every Confirmed point must be an exact quote from the client's words, found by rules the team can read and test. For Tamil, Telugu, Arabic, Chinese, Spanish and so on the team has no word lists, no hand-labelled test requests and no native-speaker review, so any point the tool produced would be a guess it could not measure. Translating first would be worse: the quote would then be the translation's words, not the client's, and the Evidence Lock would be checking text the client never wrote. So the tool says "Language not recognised" and leaves the review empty of invented points. The optional AI Second Read is offered as the way to try, but it is experimental and has not been run against the live Groq API; its suggestions still pass through the same quote gate.
+BriefReady's promise is "no quote, no claim": every Confirmed point must be an exact quote from the client's words, found by rules the team can read and test. Rules now cover English, Romanized Hinglish, Devanagari Hindi, Devanagari Marathi and Tamil; for Telugu, Kannada, Malayalam, Bengali, Arabic, Chinese, Spanish and so on the team has no word lists or test suites, so any point the tool produced would be a guess it could not measure. Translating first would be worse: the quote would then be the translation's words, not the client's, and the Evidence Lock would be checking text the client never wrote. So the tool says "Language not recognised" and leaves the review empty of invented points. The optional AI Second Read is offered as the way to try, but it is experimental and has not been run against the live Groq API; its suggestions still pass through the same quote gate.
 
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
@@ -248,10 +255,10 @@ Phase 3 kept the Phase 2 benchmark at 226 of 229 / 226 of 274; adding Indian spo
 | | Gold | Found | Missed | False positives | Precision | Recall | F1 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **All 50, before** | 274 | 206 | 68 | 13 | 94.1% | 75.2% | 83.6% |
-| **All 50, current** | 274 | 227 | 47 | 3 | **98.7%** | **82.8%** | **90.1%** |
-| English (20), before / current | 122 | 88 / 94 | 34 / 28 | 3 / 1 | 96.7% / 98.9% | 72.1% / 77.0% | 82.6% / 86.6% |
-| Romanized Hinglish (16), before / current | 84 | 67 / 74 | 17 / 10 | 5 / 1 | 93.1% / 98.7% | 79.8% / 88.1% | 85.9% / 93.1% |
-| Devanagari Hindi (14), before / current | 68 | 51 / 59 | 17 / 9 | 5 / 1 | 91.1% / 98.3% | 75.0% / 86.8% | 82.3% / 92.2% |
+| **All 50, current** | 274 | 254 | 20 | 3 | **98.8%** | **92.7%** | **95.7%** |
+| English (20), before / current | 122 | 88 / 106 | 34 / 16 | 3 / 1 | 96.7% / 99.1% | 72.1% / 86.9% | 82.6% / 92.6% |
+| Romanized Hinglish (16), before / current | 84 | 67 / 81 | 17 / 3 | 5 / 1 | 93.1% / 98.8% | 79.8% / 96.4% | 85.9% / 97.6% |
+| Devanagari Hindi (14), before / current | 68 | 51 / 67 | 17 / 1 | 5 / 1 | 91.1% / 98.5% | 75.0% / 98.5% | 82.3% / 98.5% |
 
 | Kind | Gold | Found before / current | Recall before / current | False positives before / current |
 | --- | --- | --- | --- | --- |

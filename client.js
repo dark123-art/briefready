@@ -2,7 +2,7 @@
    Nothing is stored or sent from this page. Every piece of text is inserted with textContent or .value only. */
 (function () {
   'use strict';
-  const B = window.BriefReady, $ = (id) => document.getElementById(id);
+  const B = window.BriefReady, S = window.BriefSeal, $ = (id) => document.getElementById(id);
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
   const hints = B.parseShareHints(location.hash);
   const questions = B.parseShare(location.hash), brief = B.parseShareBrief(location.hash), chg = B.parseChange(location.hash);
@@ -32,16 +32,42 @@
     area.addEventListener('input', sync);
     return row;
   }
+  /* Show a reply. While a signature is being made the buttons stay off, so an unsigned copy of a signed approval cannot be sent by accident. */
+  function publish(text, pending) {
+    const ok = !!text && !pending;
+    $('out').value = text;
+    $('wa').href = ok ? 'https://wa.me/?text=' + encodeURIComponent(text) : '#';
+    $('mail').href = ok ? 'mailto:?subject=' + encodeURIComponent('My reply') + '&body=' + encodeURIComponent(text) : '#';
+    for (const id of ['wa', 'mail']) $(id).setAttribute('aria-disabled', ok ? 'false' : 'true');
+    $('copy').disabled = !ok;
+  }
+  /* The one-time ECDSA P-256 key lives only in this page's memory (non-extractable, never stored or sent). A reload makes a new key. */
+  let keyPair = null, signSeq = 0;
+  const getKey = () => keyPair || (keyPair = S.generateClientKeyPair());
+  /* The lines the client is approving, exactly as shown on screen. */
+  const signedLines = () => [...(decision() === 'yes' ? brief : []), ...(chg && chgDecision === 'yes' ? B.changeLines(chg) : [])];
+  async function sign(text) {
+    const seq = ++signSeq, lines = signedLines(), f = S && S.clientFields(text);
+    $('sigline').textContent = '';
+    if (!f || !f.decision || !lines.length) { publish(text, false); return; }
+    publish(text, true);
+    try {
+      const r = await S.signClientApproval({ reply: text, brief: lines }, await getKey());
+      if (seq !== signSeq) return;
+      publish(text + '\n\n' + r.block, false);
+      $('sigline').textContent = 'Signed on this device (key ' + r.keyFp + '). The lines at the bottom of your reply are the digital signature: send them along with it.';
+    } catch (e) {
+      if (seq !== signSeq) return;
+      publish(text, false);
+      $('sigline').textContent = 'This browser cannot make a digital signature here, so your approval will be sent as plain text. It still works.';
+    }
+  }
   function refresh() {
     const d = decision();
     $('apextra').hidden = !d;
     $('apnotelabel').textContent = d === 'changes' ? 'What should change? (required for a clear reply)' : 'Note (optional)';
     const text = reply();
-    $('out').value = text;
-    $('wa').href = text ? 'https://wa.me/?text=' + encodeURIComponent(text) : '#';
-    $('mail').href = text ? 'mailto:?subject=' + encodeURIComponent('My reply') + '&body=' + encodeURIComponent(text) : '#';
-    for (const id of ['wa', 'mail']) $(id).setAttribute('aria-disabled', text ? 'false' : 'true');
-    $('copy').disabled = !text;
+    sign(text);
     if (questions.length) { const n = boxes.filter((b) => b.value.trim()).length; $('progress').textContent = n + ' of ' + questions.length + ' answered'; }
   }
 

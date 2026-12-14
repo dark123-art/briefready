@@ -58,12 +58,25 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     report.push(name + ' client: change card ' + (await page.locator('#chgcard').isVisible()) + ', ' + chgItems + ' items, impact "' + impact + '"');
     ok(chgItems === 3 && /\+Rs 12,000/.test(impact) && /\+5 days/.test(impact), 'change card content');
     await page.locator('#chgyes').click();
+    await page.waitForFunction(() => /CLIENT-SIG: v1\./.test(document.getElementById('out').value));
     let out = await page.locator('#out').inputValue();
     ok(/CHANGE APPROVAL: Approved\./.test(out) && /Agreed cost: \+Rs 12,000\./.test(out) && out.includes(label), 'approved reply text: ' + out);
+    /* the client page signs the approval in the browser: ECDSA P-256 lines, buttons usable, no network, and the signature verifies over the lines on screen */
+    ok(/^CLIENT-TS: \S+\nCLIENT-DIGEST: [0-9a-f]{64}\nCLIENT-SIG: v1\.[\w-]+\.[\w-]+\nKEY-FP: [0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/m.test(out), 'signature block shape: ' + out);
+    ok(/Signed on this device \(key [0-9A-F-]+\)/.test(await page.locator('#sigline').textContent()) && await page.locator('#copy').isEnabled(), 'signed: status line shown and Copy enabled');
+    ok((await page.locator('#wa').getAttribute('href')).includes(encodeURIComponent('CLIENT-SIG: v1.')) && (await page.locator('#wa').getAttribute('aria-disabled')) === 'false', 'WhatsApp link carries the signature');
+    const lineCheck = await page.evaluate((o) => { const B = window.BriefReady, S = window.BriefSeal, c = B.parseChange(location.hash); const r = S.checkClientSig(o, B.changeLines(c)), bad = S.checkClientSig(o.replace('+Rs 12,000', '+Rs 1,200'), B.changeLines(c)); return { ok: r.ok, trust: r.trustLevel, bad: bad.ok, verdict: bad.verdict }; }, out);
+    ok(lineCheck.ok === true && lineCheck.trust === 'dual-signed-ecdsa' && lineCheck.bad === false && /does not match this brief/.test(lineCheck.verdict), 'in-browser signature verifies and an edited cost does not: ' + JSON.stringify(lineCheck));
+    await page.locator('input[name="decision"][value="yes"]').check();
+    await page.waitForFunction(() => /APPROVAL: I approve this draft brief\./.test(document.getElementById('out').value) && /CLIENT-SIG: v1\./.test(document.getElementById('out').value));
+    const both = await page.locator('#out').inputValue();
+    ok((both.match(/CLIENT-SIG:/g) || []).length === 1 && /KEY-FP: /.test(both), 'a combined brief + change approval carries exactly one signature');
+    await page.locator('input[name="decision"][value=""]').check();
     ok((await page.locator('#chgyes').getAttribute('aria-pressed')) === 'true' && (await page.locator('#chgno').getAttribute('aria-pressed')) === 'false', 'approve pill state');
     await page.locator('#chgno').click();
     out = await page.locator('#out').inputValue();
     ok(/CHANGE APPROVAL: Not approved\./.test(out) && !/Approved\.\n/.test(out), 'keep-original reply text: ' + out);
+    ok(!/CLIENT-SIG/.test(out) && (await page.locator('#sigline').textContent()) === '', 'a refusal is never signed');
     await taps('client form after taps');
     if (shots) await page.screenshot({ path: path.join(shots, 'client-' + name + '.png'), fullPage: true });
     await page.goto('about:blank'); await page.goto(chgOnly);
@@ -108,13 +121,23 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     await page.locator('#exhi').click();
 
     /* Unsupported language: a visible amber notice and no invented Confirmed point */
-    await page.locator('#request').fill('\u0B8E\u0B99\u0BCD\u0B95\u0BB3\u0BC1\u0B95\u0BCD\u0B95\u0BC1 \u0B92\u0BB0\u0BC1 \u0BAA\u0BC7\u0B95\u0BCD\u0B95\u0BB0\u0BBF \u0B87\u0BA3\u0BC8\u0BAF\u0BA4\u0BB3\u0BAE\u0BCD \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD. \u0BAA\u0B9F\u0BCD\u0B9C\u0BC6\u0B9F\u0BCD 30000 \u0BB0\u0BC2\u0BAA\u0BBE\u0BAF\u0BCD.');
+    await page.locator('#request').fill('\u0C2E\u0C3E\u0C15\u0C41 \u0C2C\u0C47\u0C15\u0C30\u0C40 \u0C15\u0C4B\u0C38\u0C02 \u0C35\u0C46\u0C2C\u0C4D\u200C\u0C38\u0C48\u0C1F\u0C4D \u0C15\u0C3E\u0C35\u0C3E\u0C32\u0C3F. \u0C2C\u0C21\u0C4D\u0C1C\u0C46\u0C1F\u0C4D 30000.');
     await page.locator('#go').click();
-    ok(await page.locator('#langnotice').isVisible() && /^Language not recognised\. Rules support English, Romanized Hinglish and Devanagari Hindi only/.test((await page.locator('#langnotice').textContent()).trim()), 'Tamil request shows the language notice');
+    ok(await page.locator('#langnotice').isVisible() && /^Language not recognised\. Rules support English, Romanized Hinglish, Devanagari Hindi, Marathi and Tamil only/.test((await page.locator('#langnotice').textContent()).trim()), 'Telugu request shows the language notice');
     ok((await page.locator('#points article.confirmed').count()) === 0, 'no invented Confirmed point for an unsupported language');
     await overflow('index with language notice');
     await page.locator('#exhi').click();
     ok(await page.locator('#langnotice').isHidden(), 'the notice goes away for a Hinglish request');
+
+    /* Marathi, Tamil demos and in-page Evidence Gate Ablation table */
+    await page.locator('#exmr').click();
+    ok(await page.locator('#langnotice').isHidden() && (await page.locator('#points article.confirmed').count()) >= 4, 'Marathi demo runs without language notice');
+    await page.locator('#exta').click();
+    ok(await page.locator('#langnotice').isHidden() && (await page.locator('#points article.confirmed').count()) >= 4, 'Tamil demo runs without language notice');
+    await page.locator('#benchrun').click();
+    ok(await page.locator('#benchablation').isVisible() && (await page.locator('#benchablation table tr').count()) === 3, 'Evidence Gate ablation table renders inside Benchmark');
+    await overflow('index with ablation table');
+    await page.locator('#exhi').click();
 
     /* Client hints: suggested for Hinglish and Hindi, off until ticked, and carried to client.html without touching the pills */
     for (const [demo, word, script] of [['#exhi', 'Hinglish', 'hi-Latn'], ['#exhn', 'Hindi', 'hi'], ['#example', '', '']]) {
@@ -169,6 +192,7 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     const lp = await ctx.newPage(); lp.on('request', (r) => { if (!/^(file|data|about|blob):/.test(r.url())) external.push(name + ' ' + r.url()); });
     lp.on('console', (m) => { if (m.type() === 'error') problems.push(name + ' linked page console: ' + m.text()); });
     await lp.goto(link); await lp.locator('#chgyes').click();
+    await lp.waitForFunction(() => /CLIENT-SIG: v1\./.test(document.getElementById('out').value));
     const approval = await lp.locator('#out').inputValue(); await lp.close();
     ok(/CHANGE APPROVAL: Approved\./.test(approval) && /Agreed cost: \+Rs 9,000\./.test(approval), 'approval from the generated link');
 
@@ -179,6 +203,7 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     const id1 = (/BR-[A-F0-9-]+/.exec(seal1) || [''])[0];
     ok(!!id1, 'first seal made: ' + seal1);
     ok(/Shielded/.test(await page.locator('#disputelist li').nth(5).textContent()) && /^Dispute checks: \d \/ 6 backed$/.test((await page.locator('#disputescore').textContent()).trim()), 'post-approval dispute is shielded once the brief is sealed');
+    ok(/Checksum Only \(plain-text approval\)/.test(await page.locator('#trustbadge').textContent()) && /Checksum only \(plain-text approval\)/.test(await page.locator('#disputelist li').nth(5).textContent()), 'plain seal: badge and dispute #6 say checksum only');
     await overflow('index with a sealed brief');
     await page.locator('#adopt').click();
     await page.locator('#sealmsg').fill(approval);
@@ -189,6 +214,23 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     ok((/\nSEAL (BR-[A-F0-9-]+)/.exec(sealed2) || [])[1] !== id1, 'the new seal must have a different number');
     ok(sealed2.includes('Replaces seal: ' + id1), 'second seal must replace ' + id1);
     ok(sealed2.includes('"CHANGE APPROVAL: Approved."'), 'approval sentence stored in the seal');
+    /* The chained seal carries the client's ECDSA signature: badge, dispute #6, Check seal, and a re-seal attack. */
+    ok(/CLIENT-SIG: v1\./.test(sealed2) && /CLIENT-SIGNED SUMMARY/.test(sealed2), 'the signed approval is sealed with its signed summary');
+    ok(/Cryptographically Client-Signed \(ECDSA P-256\)/.test(await page.locator('#trustbadge').textContent()) && await page.locator('#trustbadge').isVisible(), 'trust badge: ' + await page.locator('#trustbadge').textContent());
+    ok(/Shielded/.test(await page.locator('#disputelist li').nth(5).textContent()) && /Dual-Signed \(ECDSA P-256\)/.test(await page.locator('#disputelist li').nth(5).textContent()), 'dispute #6 says dual-signed');
+    await page.locator('#sealcheck').fill(sealed2); await page.locator('#verify').click();
+    ok(/Seal intact/.test(await page.locator('#verdict .badge').first().textContent()) && /Client ECDSA P-256 Verified/.test(await page.locator('#verdict').textContent()), 'Check seal shows the verified client signature: ' + await page.locator('#verdict').textContent());
+    const attack = await page.evaluate((t) => {
+      const S = window.BriefSeal, rows = t.replace('+Rs 9,000', '+Rs 90').split('\n'), end = rows.findIndex((l) => /^SEAL BR-/.test(l));
+      const body = S.canon(rows.slice(0, end).join('\n')), h = S.sha256(body);
+      return body + '\n\nSEAL ' + S.sealId(h) + '\nSHA-256 ' + h;
+    }, sealed2);
+    ok(attack !== sealed2, 'attack text differs');
+    await page.locator('#sealcheck').fill(attack); await page.locator('#verify').click();
+    const forgedText = await page.locator('#verdict').textContent();
+    ok(/Client signature does not match/.test(await page.locator('#verdict .badge').first().textContent()) && /Client ECDSA signature does not match this brief/.test(forgedText) && !/Seal intact/.test(forgedText), 'a re-sealed edit fails the client signature: ' + forgedText);
+    await overflow('index with a forged-signature verdict');
+    report.push(name + ' index: dual-signed seal verified in page; re-sealed edit rejected');
     await page.locator('#sealmsg').fill(await (async () => { const c = await ctx.newPage(); await c.goto(link); await c.locator('#chgno').click(); const t = await c.locator('#out').inputValue(); await c.close(); return t; })());
     await page.locator('#seal').click();
     ok(/refuses or cancels approval/.test(await page.locator('#sealstatus').textContent()), 'the keep-original reply must be refused by the Seal');
@@ -331,6 +373,11 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
       await page.locator('#tournext').click();
       ok((await stepText()) === 'Step ' + n + ' of 6', 'tour reaches Step ' + n + ': ' + await stepText());
       ok(tourWant[n].test(await bodyText()), 'tour step ' + n + ' text: ' + await bodyText());
+      if (n === 5) {
+        await page.waitForFunction(() => /Client ECDSA signature does not match this brief/.test(document.getElementById('tourtext').textContent), null, { timeout: 15000 });
+        const t5 = await bodyText();
+        ok(/Tamper Spotlight/.test(t5) && /Re-sealing/.test(t5) && /Client ECDSA P-256 Verified/.test(t5), 'tour step 5 shows Tamper Spotlight and the ECDSA re-seal failure: ' + t5);
+      }
       await overflow('tour step ' + n);
     }
     ok(await page.locator('#tournext').isDisabled(), 'Next is disabled on step 6');

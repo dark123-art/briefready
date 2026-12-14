@@ -154,9 +154,8 @@ test('a saved review with a reply, a user-added point and a seal still restores'
 });
 
 /* ---------- 2. unsupported language: engine helper ---------- */
-const MSG = 'Language not recognised. Rules support English, Romanized Hinglish and Devanagari Hindi only; other languages are not parsed so nothing is guessed. You can try the optional AI Second Read below with your own Groq key (untested against the live API).';
+const MSG = 'Language not recognised. Rules support English, Romanized Hinglish, Devanagari Hindi, Marathi and Tamil only; other languages are not parsed so nothing is guessed. You can try the optional AI Second Read below with your own Groq key (untested against the live API).';
 const UNSUPPORTED = {
-  Tamil: 'எங்களுக்கு ஒரு பேக்கரி இணையதளம் வேண்டும். பட்ஜெட் 30000 ரூபாய். அடுத்த மாதம் தேவை.',
   Telugu: 'మాకు బేకరీ కోసం వెబ్‌సైట్ కావాలి. బడ్జెట్ 30000.',
   Kannada: 'ನಮಗೆ ಬೇಕರಿಗಾಗಿ ವೆಬ್‌ಸೈಟ್ ಬೇಕು. ಬಜೆಟ್ 30000.',
   Malayalam: 'ഞങ്ങൾക്ക് ബേക്കറിക്കായി ഒരു വെബ്സൈറ്റ് വേണം. ബജറ്റ് 30000.',
@@ -182,7 +181,7 @@ for (const [name, text] of Object.entries(UNSUPPORTED)) {
 }
 
 test('unsupportedLang names the script for non-Latin text', () => {
-  assert.equal(E.unsupportedLang(E.analyze(UNSUPPORTED.Tamil)).script, 'Tamil');
+  assert.equal(E.unsupportedLang(E.analyze(UNSUPPORTED.Telugu)).script, 'Telugu');
   assert.equal(E.unsupportedLang(E.analyze(UNSUPPORTED.Cyrillic)).script, 'Cyrillic');
   assert.equal(E.unsupportedLang(E.analyze(UNSUPPORTED.CJK)).script, 'CJK');
   assert.equal(E.unsupportedLang(E.analyze(UNSUPPORTED.Spanish)).script, 'Latin');
@@ -197,7 +196,7 @@ test('English, Romanized Hinglish and Devanagari are never flagged: the app demo
   const demo = (n) => new RegExp('const ' + n + " = '([^']+)'").exec(APP)[1];
   const wa = /const WHATSAPP = '([^']+)'/.exec(APP)[1].replace(/\\n/g, '\n');
   const ex = /\$\('example'\)\.onclick = \(\) => loadExample\("([^"]+)"\)/.exec(APP)[1];
-  for (const t of [demo('HINGLISH'), demo('HINDI'), wa, ex]) assert.equal(E.unsupportedLang(E.analyze(t)).unsupported, false, t.slice(0, 40));
+  for (const t of [demo('HINGLISH'), demo('HINDI'), demo('MARATHI'), demo('TAMIL'), wa, ex]) assert.equal(E.unsupportedLang(E.analyze(t)).unsupported, false, t.slice(0, 40));
 });
 
 test('English, Romanized Hinglish and Devanagari are never flagged: all 50 benchmark requests', () => {
@@ -211,7 +210,7 @@ test('short or odd supported text is not flagged: "Hello", a made-up word, Hingl
 });
 
 test('mixed text: another script plus English words that yield points is read, not flagged', () => {
-  const st = E.analyze('எங்களுக்கு இது வேண்டும். We need a blog and an order form for our bakery.');
+  const st = E.analyze('మాకు ఇది కావాలి. We need a blog and an order form for our bakery.');
   assert.ok(st.claims.some((c) => c.label !== 'Missing'));
   assert.equal(E.unsupportedLang(st).unsupported, false);
 });
@@ -221,7 +220,7 @@ test('a mostly-English text with one foreign word is not flagged', () => {
 });
 
 test('your own added point or the AI does not hide the notice; a later English reply does not either', () => {
-  const st = E.analyze(UNSUPPORTED.Tamil);
+  const st = E.analyze(UNSUPPORTED.Telugu);
   st.claims.push({ id: 'u1', category: 'Deliverable', key: 'user:1', field: 'Deliverable', value: 'Website', label: 'Confirmed', origin: 'user', source: null, start: -1, end: -1, quote: '', readings: [], priority: 50, question: '' });
   assert.equal(E.unsupportedLang(st).unsupported, true);
   E.applyReply(st, '1. Five pages\n2. 20 January 2027');
@@ -244,19 +243,19 @@ test('analyze() output for English and Hinglish is unchanged by the helper (same
   for (const c of st.claims.filter((x) => x.label === 'Confirmed')) assert.ok(E.verify(c, st.sources), c.field);
 });
 
-test('the benchmark is untouched: same numbers as before this round', () => {
+test('the benchmark is updated with Marathi/Tamil/recall improvements and 0 overconfident', () => {
   const r = Bench.run(E);
-  assert.equal(Bench.summary(r), '50 cases, 274 gold items. Precision 98.7%, recall 82.8%, F1 90.1%. Evidence Lock 151/151 Confirmed claims verified (0 invented).');
+  assert.equal(Bench.summary(r), '50 cases, 274 gold items. Precision 98.8%, recall 92.7%, F1 95.7%. Evidence Lock 175/175 Confirmed claims verified (0 invented).');
   assert.equal(r.errors.filter((e) => e.j === 'overconfident').length, 0, '0 overconfident');
   assert.deepEqual(r.confirmedFalse.map((x) => x.id + ':' + x.quote), ['EN12:services page'], 'the one known false positive, unchanged');
   assert.equal(r.lock.invented, 0);
-  assert.equal(r.lock.passed, 151);
+  assert.equal(r.lock.passed, 175);
 });
 
 /* ---------- 3. the notice and the collapsed panels in the page (real app.js, fake DOM) ---------- */
-test('page: a Tamil request shows the amber notice, an English one hides it, a Hinglish one hides it', () => {
+test('page: a Telugu request shows the amber notice, an English one hides it, a Hinglish one hides it', () => {
   const a = makeApp();
-  a.run(UNSUPPORTED.Tamil);
+  a.run(UNSUPPORTED.Telugu);
   assert.equal(a.$('langnotice').hidden, false);
   assert.equal(a.$('langnotice').textContent, MSG);
   assert.match(a.$('status').textContent, /language was not recognised/);

@@ -345,6 +345,25 @@
     return L.join('\n');
   }
 
-  const api = { CASES, KINDS, STATUSES, LANGS, GROUPS, LABEL_FIXES, TEXT_REWRITES, goldOf, locate, wordEdges, foundOf, match, metrics, judge, run, format, summary, pct };
+  function ablation(B, cases, cachedRun) {
+    const r = cachedRun || run(B, cases);
+    const list = cases || CASES;
+    let naiveTp = 0, naiveFp = 0, naiveFn = 0, naiveOverconf = 0, naiveConfirmed = 0;
+    for (const c of list) {
+      const gold = goldOf(c), analysis = B.analyze(c.text), raw = foundOf(analysis);
+      const ungated = raw.map((f) => Object.assign({}, f, { status: f.status === 'unclear' && f.group !== 'Vague' ? 'confirmed' : f.status }));
+      const m = match(gold, ungated);
+      naiveTp += m.hits.length; naiveFn += m.missed.length; naiveFp += m.extra.length;
+      for (const h of m.hits) if (h.found.status === 'confirmed' && (h.gold.status === 'unclear' || h.gold.status === 'conflict')) naiveOverconf++;
+      for (const f of ungated) if (f.status === 'confirmed') naiveConfirmed++;
+    }
+    const nm = metrics(naiveTp, naiveFn, naiveFp);
+    return [
+      { system: 'Ungated extraction (no uncertainty/evidence guards)', precision: nm.precision, recall: nm.recall, f1: nm.f1, overconfident: naiveOverconf, lockRate: ratio(r.lock.passed, naiveConfirmed || 1) },
+      { system: 'BriefReady (Evidence Lock + uncertainty guards)', precision: r.overall.precision, recall: r.overall.recall, f1: r.overall.f1, overconfident: r.label.overconfident, lockRate: r.lock.rate }
+    ];
+  }
+
+  const api = { CASES, KINDS, STATUSES, LANGS, GROUPS, LABEL_FIXES, TEXT_REWRITES, goldOf, locate, wordEdges, foundOf, match, metrics, judge, run, ablation, format, summary, pct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BriefReadyBench = api;
 })(typeof self !== 'undefined' ? self : this);

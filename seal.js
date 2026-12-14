@@ -2,6 +2,13 @@
 (function (root) {
   'use strict';
   const MAX = 5000;
+  /* Client signature vocabulary (see the "Client ECDSA P-256 signature" block below). */
+  const SIG_LINE = /^\s*(?:CLIENT-(?:TS|DIGEST|SIG)|KEY-FP):/i;
+  const SUMMARY_TITLE = 'CLIENT-SIGNED SUMMARY (lines the client saw when signing)';
+  const SUMMARY_HEAD = /^CLIENT-SIGNED SUMMARY \(lines the client saw when signing\)$/;
+  const TRUST_PLAIN = 'checksum-only', TRUST_SIGNED = 'dual-signed-ecdsa', TRUST_FORGED = 'forged-client-sig';
+  const LABEL_PLAIN = 'Checksum only (plain-text approval)', LABEL_SIGNED = 'Client ECDSA P-256 Verified ✓', LABEL_FORGED = 'Client ECDSA signature does not match this brief';
+  const VERDICT_FORGED = 'Client ECDSA signature does not match this brief';
 
   const K = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -114,7 +121,8 @@
   function checkApproval(message) {
     if (typeof message !== 'string' || !message.trim()) return { ok: false, reason: 'Paste the client\'s approval message first.' };
     if (message.length > MAX) return { ok: false, reason: 'The approval message is longer than 5,000 characters.' };
-    const all = sentences(message);
+    /* Signature lines (random base64 and hex) are not wording, so they must never count as a hold or a condition. */
+    const all = sentences(message).filter((x) => !SIG_LINE.test(x.text));
     let clean = null, sawNeg = false, sawCond = false;
     for (const s of all) {
       if (!isApprove(s.text)) continue;
@@ -155,7 +163,7 @@
   };
   const idFromHash = (h) => { const u = h.slice(0, 16).toUpperCase(); return 'BR-' + u.slice(0, 4) + '-' + u.slice(4, 8) + '-' + u.slice(8, 12) + '-' + u.slice(12, 16); };
 
-  const SEC_NAME = { D: 'Sealed date', R: 'Replaces seal', B: 'Brief', Q: 'Approval sentence', F: 'Full approval message', O: 'Open items', C: 'Check instruction' };
+  const SEC_NAME = { D: 'Sealed date', R: 'Replaces seal', B: 'Brief', Q: 'Approval sentence', F: 'Full approval message', O: 'Open items', C: 'Check instruction', S: 'Client-signed summary' };
   function extractEntries(lines, stopAt) {
     const out = []; let sec = 'B', inMeta = true;
     for (let i = 1; i < stopAt; i++) {
@@ -166,6 +174,7 @@
       inMeta = false;
       if (/^APPROVAL SENTENCE \(from the message pasted by the sender\)$/i.test(l)) { sec = 'Q'; continue; }
       if (/^FULL MESSAGE AS PASTED \(by the sender\)$/i.test(l)) { sec = 'F'; continue; }
+      if (SUMMARY_HEAD.test(l)) { sec = 'S'; continue; }
       if (/^STILL OPEN WHEN APPROVED$/i.test(l)) { sec = 'O'; continue; }
       if (/^To check:/i.test(l)) { sec = 'C'; out.push({ code: 'C', section: SEC_NAME.C, text: l }); continue; }
       out.push({ code: sec, section: SEC_NAME[sec], text: l });
@@ -207,7 +216,7 @@
     return out.slice(0, 20);
   }
 
-  function build({ brief, approval, open, date, supersedes } = {}) {
+  function build({ brief, approval, open, date, supersedes, clientLines } = {}) {
     const chk = checkApproval(approval);
     if (!chk.ok) return { ok: false, reason: chk.reason };
     const cleanBrief = canon(brief);
@@ -215,6 +224,13 @@
     if (!validDate(date)) return { ok: false, reason: 'Date must be YYYY-MM-DD.' };
 
     const fullMessage = canon(approval);
+    /* A message that carries a CLIENT-SIG must verify against the summary lines the client saw, or no seal is made. */
+    let client = null, summary = [];
+    if (hasClientSig(fullMessage)) {
+      summary = normSummary(clientLines);
+      client = checkClientSig(fullMessage, summary);
+      if (!client.ok) return { ok: false, reason: client.verdict + '. ' + (client.reason || '') + ' Ask the client to approve again from your link, or delete the CLIENT-TS, CLIENT-DIGEST, CLIENT-SIG and KEY-FP lines to seal it as a plain-text approval.', clientSig: client };
+    }
     const lines = [
       'BRIEFREADY APPROVAL SEAL',
       'Sealed on: ' + date + ' (date from the sender\'s computer clock, not proven)'
@@ -228,10 +244,10 @@
       '"' + chk.quote + '"',
       '',
       'FULL MESSAGE AS PASTED (by the sender)',
-      fullMessage,
-      '',
-      'STILL OPEN WHEN APPROVED'
+      fullMessage
     );
+    if (client) lines.push('', SUMMARY_TITLE, ...summary.map((l) => '- ' + l));
+    lines.push('', 'STILL OPEN WHEN APPROVED');
     const openList = Array.isArray(open) ? open.map((x) => canon(x)).filter(Boolean) : [];
     if (openList.length) for (const item of openList) lines.push('- ' + item);
     else lines.push('- Nothing: every point was Confirmed.');
@@ -247,7 +263,7 @@
       'SEAL ' + id,
       'SHA-256 ' + hash
     ].join('\n');
-    return { ok: true, text, id, hash, quote: chk.quote };
+    return { ok: true, text, id, hash, quote: chk.quote, trustLevel: client ? TRUST_SIGNED : TRUST_PLAIN, trustLabel: client ? LABEL_SIGNED : LABEL_PLAIN, clientSig: client };
   }
 
   function normLines(text) {
@@ -258,7 +274,7 @@
     return lines;
   }
 
-  function verify(sealedText, expectedId) {
+  function verify(sealedText, expectedId, opts) {
     const lines = normLines(sealedText);
     if (!lines.length || lines[0] !== 'BRIEFREADY APPROVAL SEAL') return { status: 'malformed', reason: 'Not a readable BriefReady seal.' };
     let sealIdx = -1;
@@ -292,8 +308,13 @@
       return { status: 'altered', id: claimedId, actualId, claimedHash, hash: actualHash, tamperLines };
     }
     const exp = String(expectedId || '').trim().toUpperCase();
-    if (exp && claimedId !== exp) return { status: 'different', id: claimedId, expectedId: exp, hash: actualHash, matched: false };
-    return { status: 'intact', id: claimedId, hash: actualHash, matched: Boolean(exp) };
+    /* The text matches its own SHA-256. Anyone can recompute that, so a client ECDSA signature (if any) is checked next. */
+    const cs = hasClientSig(clientRegion(lines).join('\n')) ? checkClientSig(lines.join('\n'), undefined) : null;
+    if (cs && !cs.ok) return { status: 'forged-client-sig', id: claimedId, hash: actualHash, matched: Boolean(exp) && claimedId === exp, expectedId: exp, trustLevel: TRUST_FORGED, trustLabel: LABEL_FORGED, verdict: cs.verdict, reason: cs.reason, clientSig: cs };
+    if (!cs && opts && opts.requireClientSig) return { status: 'forged-client-sig', id: claimedId, hash: actualHash, matched: Boolean(exp) && claimedId === exp, expectedId: exp, trustLevel: TRUST_FORGED, trustLabel: LABEL_FORGED, verdict: VERDICT_FORGED, reason: 'This seal was expected to carry the client\'s ECDSA signature, but it has none.', clientSig: null };
+    const trust = { trustLevel: cs ? TRUST_SIGNED : TRUST_PLAIN, trustLabel: cs ? LABEL_SIGNED : LABEL_PLAIN, clientSig: cs };
+    if (exp && claimedId !== exp) return Object.assign({ status: 'different', id: claimedId, expectedId: exp, hash: actualHash, matched: false }, trust);
+    return Object.assign({ status: 'intact', id: claimedId, hash: actualHash, matched: Boolean(exp) }, trust);
   }
 
   function sealedBriefLines(sealedText) {
@@ -335,6 +356,215 @@
     return out;
   }
 
-  const api = { sha256, canon, checkApproval, openPoints, build, verify, drift };
+  /* ---- Client ECDSA P-256 signature (Zero-Server Dual-Signed Scope Receipt) ----
+     The client's browser signs its approval with a one-time ECDSA P-256 key (crypto.subtle). Only the PUBLIC key travels with the reply:
+       CLIENT-TS: <UTC time>   CLIENT-DIGEST: <sha256 of the signed text>   CLIENT-SIG: v1.<public key>.<signature>   KEY-FP: <short key id>
+     What is signed: the summary lines the client saw, the decision, the client's name, the agreed cost and timeline, and the time.
+     It is NOT a government identity: it shows the same browser key signed this exact text and that the text was not edited later.
+     Signing needs crypto.subtle (async). Verifying is also available synchronously through a small BigInt P-256 check, so the
+     existing synchronous S.verify() keeps its contract and a seal can be checked even on a page where crypto.subtle is missing. */
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  function b64uEnc(bytes) {
+    let o = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
+      o += B64[a >> 2] + B64[((a & 3) << 4) | ((b || 0) >> 4)];
+      if (i + 1 < bytes.length) o += B64[((b & 15) << 2) | ((c || 0) >> 6)];
+      if (i + 2 < bytes.length) o += B64[c & 63];
+    }
+    return o;
+  }
+  function b64uDec(s) {
+    if (typeof s !== 'string' || !/^[A-Za-z0-9_-]+$/.test(s) || s.length % 4 === 1) return null;
+    const out = []; let acc = 0, bits = 0;
+    for (const ch of s) { acc = (acc << 6) | B64.indexOf(ch); bits += 6; if (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); acc &= (1 << bits) - 1; } }
+    return b64uEnc(out) === s ? out : null;
+  }
+  const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  function keyFingerprint(pubBytes) {
+    const h = sha256(b64uEnc(pubBytes)).slice(0, 12).toUpperCase();
+    return h.slice(0, 4) + '-' + h.slice(4, 8) + '-' + h.slice(8, 12);
+  }
+
+  const normLine = (l) => String(l == null ? '' : l).replace(/\s+/g, ' ').trim();
+  const normSummary = (arr) => (Array.isArray(arr) ? arr : []).map(normLine).filter(Boolean);
+  const hasClientSig = (text) => /^\s*CLIENT-SIG:/im.test(String(text == null ? '' : text));
+  const isSealText = (text) => normLines(text)[0] === 'BRIEFREADY APPROVAL SEAL';
+
+  /* Fields are read from the approval text itself, with the same function when signing and when checking, so they cannot drift apart. */
+  function clientFields(text) {
+    let brief = false, change = false, name = '', cost = '', time = '';
+    for (const raw of String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n')) {
+      const l = raw.trim();
+      if (l === 'APPROVAL: I approve this draft brief.') brief = true;
+      else if (l === 'CHANGE APPROVAL: Approved.') change = true;
+      else if (!name && /^Name: /.test(l)) name = normLine(l.slice(6));
+      else if (!cost && /^Agreed cost: .*\.$/.test(l)) cost = normLine(l.slice(13, -1));
+      else if (!time && /^Agreed timeline: .*\.$/.test(l)) time = normLine(l.slice(17, -1));
+    }
+    return { decision: brief && change ? 'brief+change' : brief ? 'brief' : change ? 'change' : '', name, cost, time };
+  }
+  /* For a sealed text, only the "FULL MESSAGE AS PASTED" part is the client's message. */
+  function clientRegion(lines) {
+    if (!lines.length || lines[0] !== 'BRIEFREADY APPROVAL SEAL') return lines;
+    const a = lines.findIndex((l) => /^FULL MESSAGE AS PASTED \(by the sender\)$/i.test(l));
+    if (a < 0) return [];
+    let b = lines.length;
+    for (let i = a + 1; i < lines.length; i++) if (SUMMARY_HEAD.test(lines[i]) || /^STILL OPEN WHEN APPROVED$/i.test(lines[i])) { b = i; break; }
+    return lines.slice(a + 1, b);
+  }
+  function sealSummaryLines(lines) {
+    const h = lines.findIndex((l) => SUMMARY_HEAD.test(l));
+    if (h < 0) return null;
+    const out = [];
+    for (let i = h + 1; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      const m = /^- (.*)$/.exec(lines[i]);
+      if (!m) break;
+      out.push(m[1]);
+    }
+    return out;
+  }
+  function clientCanonical(p) {
+    const lines = normSummary(p.lines);
+    return ['BRIEFREADY-CLIENT-APPROVAL v1', 'signed-at: ' + p.ts, 'decision: ' + p.decision, 'name: ' + normLine(p.name), 'cost: ' + normLine(p.cost), 'timeline: ' + normLine(p.time), 'lines: ' + lines.length]
+      .concat(lines.map((l, i) => (i + 1) + '. ' + l)).join('\n');
+  }
+  const isoTs = (d) => new Date(d == null ? Date.now() : d).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+  /* ---- Pure-JS ECDSA P-256 + SHA-256 verification (BigInt; public data only, so no side-channel concern) ---- */
+  const P_ = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn, N_ = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+  const A_ = P_ - 3n, B_ = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+  const G_ = [0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n];
+  const mod_ = (a, m) => { const r = a % m; return r >= 0n ? r : r + m; };
+  function inv_(a, m) {
+    let r0 = mod_(a, m), r1 = m, s0 = 1n, s1 = 0n;
+    while (r1) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; }
+    return mod_(s0, m);
+  }
+  function dbl_(a) {
+    if (!a || a[1] === 0n) return null;
+    const l = mod_((3n * a[0] * a[0] + A_) * inv_(2n * a[1], P_), P_), x = mod_(l * l - 2n * a[0], P_);
+    return [x, mod_(l * (a[0] - x) - a[1], P_)];
+  }
+  function add_(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    if (a[0] === b[0]) return a[1] === b[1] ? dbl_(a) : null;
+    const l = mod_((b[1] - a[1]) * inv_(b[0] - a[0], P_), P_), x = mod_(l * l - a[0] - b[0], P_);
+    return [x, mod_(l * (a[0] - x) - a[1], P_)];
+  }
+  function mul_(k, pt) { let r = null, q = pt; while (k > 0n) { if (k & 1n) r = add_(r, q); q = dbl_(q); k >>= 1n; } return r; }
+  const big_ = (bytes) => BigInt('0x' + (hex(bytes) || '0'));
+  function p256Verify(pub, sig, message) {
+    try {
+      if (!pub || !sig || pub.length !== 65 || pub[0] !== 4 || sig.length !== 64) return false;
+      const x = big_(pub.slice(1, 33)), y = big_(pub.slice(33)), r = big_(sig.slice(0, 32)), s = big_(sig.slice(32));
+      if (x >= P_ || y >= P_ || r < 1n || r >= N_ || s < 1n || s >= N_) return false;
+      if (mod_(y * y, P_) !== mod_(x * x * x + A_ * x + B_, P_)) return false;
+      const e = BigInt('0x' + sha256(message)), w = inv_(s, N_);
+      const R = add_(mul_(mod_(e * w, N_), G_), mul_(mod_(r * w, N_), [x, y]));
+      return !!R && mod_(R[0], N_) === r;
+    } catch (e) { return false; }
+  }
+
+  /* Reads and validates every CLIENT-* line and rebuilds the signed text. ok:false means it is already known to be wrong. */
+  function prepClient(text, expected) {
+    const lines = normLines(text), region = clientRegion(lines).map((l) => l.trim());
+    const bad = (reason) => ({ present: true, ok: false, trustLevel: TRUST_FORGED, trustLabel: LABEL_FORGED, verdict: VERDICT_FORGED, reason });
+    const one = (rx) => region.filter((l) => rx.test(l));
+    const sigs = one(/^CLIENT-SIG:/i);
+    if (!sigs.length) return { present: false };
+    if (sigs.length > 1) return bad('The message has more than one CLIENT-SIG line.');
+    const m = /^CLIENT-SIG: v1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(sigs[0]);
+    if (!m) return bad('The CLIENT-SIG line is damaged.');
+    const pub = b64uDec(m[1]), sig = b64uDec(m[2]);
+    if (!pub || !sig || pub.length !== 65 || sig.length !== 64) return bad('The CLIENT-SIG key or signature is damaged.');
+    const tsL = one(/^CLIENT-TS:/i), dgL = one(/^CLIENT-DIGEST:/i), fpL = one(/^KEY-FP:/i);
+    const ts = tsL.length === 1 ? /^CLIENT-TS: (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/.exec(tsL[0]) : null;
+    const dg = dgL.length === 1 ? /^CLIENT-DIGEST: ([0-9a-f]{64})$/.exec(dgL[0]) : null;
+    if (!ts) return bad('The CLIENT-TS line is missing or damaged.');
+    if (!dg) return bad('The CLIENT-DIGEST line is missing or damaged.');
+    const keyFp = keyFingerprint(pub);
+    if (fpL.length > 1 || (fpL.length === 1 && fpL[0] !== 'KEY-FP: ' + keyFp)) return bad('The KEY-FP line does not belong to this public key.');
+    let summary = expected;
+    if (summary === undefined || summary === null) summary = lines[0] === 'BRIEFREADY APPROVAL SEAL' ? sealSummaryLines(lines) : null;
+    if (!Array.isArray(summary)) return bad('There are no summary lines to check the signature against.');
+    const f = clientFields(region.join('\n'));
+    if (!f.decision) return bad('The message does not contain a clear approval line that was signed.');
+    const canonical = clientCanonical({ ts: ts[1], decision: f.decision, name: f.name, cost: f.cost, time: f.time, lines: summary });
+    const digest = sha256(canonical);
+    const meta = { keyFp, signedAt: ts[1], decision: f.decision, name: f.name, cost: f.cost, time: f.time, digest };
+    if (digest !== dg[1]) return Object.assign(bad('The signed summary, decision, cost, timeline or time was changed after the client signed.'), meta);
+    return { present: true, ok: null, canonical, pub, sig, meta };
+  }
+  const finishClient = (prep, good) => {
+    if (!prep.present) return null;
+    if (prep.ok === false) return prep;
+    return good
+      ? Object.assign({ present: true, ok: true, trustLevel: TRUST_SIGNED, trustLabel: LABEL_SIGNED, verdict: LABEL_SIGNED, reason: '' }, prep.meta)
+      : Object.assign({ present: true, ok: false, trustLevel: TRUST_FORGED, trustLabel: LABEL_FORGED, verdict: VERDICT_FORGED, reason: 'The signature does not verify for this summary, decision, cost, timeline and time.' }, prep.meta);
+  };
+  /* Synchronous check. null when the text carries no CLIENT-SIG. */
+  function checkClientSig(text, expected) {
+    const prep = prepClient(text, expected);
+    return finishClient(prep, prep.present && prep.ok === null && p256Verify(prep.pub, prep.sig, prep.canonical));
+  }
+  /* The first list of summary lines that this message's signature verifies against, or null. */
+  function matchClientLines(message, candidates) {
+    for (const c of Array.isArray(candidates) ? candidates : []) {
+      const lines = normSummary(c && c.lines ? c.lines : c);
+      const r = checkClientSig(message, lines);
+      if (r && r.ok) return lines;
+    }
+    return null;
+  }
+
+  function getSubtle() {
+    try { if (typeof globalThis !== 'undefined' && globalThis.crypto && globalThis.crypto.subtle) return globalThis.crypto.subtle; } catch (e) { /* fall through */ }
+    try { if (root && root.crypto && root.crypto.subtle) return root.crypto.subtle; } catch (e) { /* fall through */ }
+    try { if (typeof require === 'function') { const w = require('node:crypto').webcrypto; if (w && w.subtle) return w.subtle; } } catch (e) { /* no Web Crypto here */ }
+    return null;
+  }
+  const canSign = () => !!getSubtle();
+  const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIGN = { name: 'ECDSA', hash: 'SHA-256' };
+  async function generateClientKeyPair() {
+    const s = getSubtle();
+    if (!s) throw new Error('This browser has no Web Crypto (crypto.subtle), so the approval cannot be signed.');
+    return s.generateKey(ALG, false, ['sign', 'verify']);
+  }
+  /* payload: { reply?, decision?, name?, cost?, time?, ts?, brief: [lines the client saw] }. Missing fields are read from `reply`. */
+  async function signClientApproval(payload, keyPair) {
+    const s = getSubtle(), p = payload || {};
+    if (!s) throw new Error('This browser has no Web Crypto (crypto.subtle), so the approval cannot be signed.');
+    const f = Object.assign(clientFields(p.reply || ''), ['decision', 'name', 'cost', 'time'].reduce((o, k) => (p[k] ? Object.assign(o, { [k]: p[k] }) : o), {}));
+    if (!['brief', 'change', 'brief+change'].includes(f.decision)) throw new Error('Only an approval can be signed (decision must be brief, change or brief+change).');
+    const kp = keyPair || await generateClientKeyPair();
+    const ts = isoTs(p.ts), lines = normSummary(p.brief || p.lines);
+    const canonical = clientCanonical({ ts, decision: f.decision, name: f.name, cost: f.cost, time: f.time, lines });
+    const sig = new Uint8Array(await s.sign(SIGN, kp.privateKey, new Uint8Array(utf8(canonical))));
+    const pub = new Uint8Array(await s.exportKey('raw', kp.publicKey));
+    const digest = sha256(canonical), keyFp = keyFingerprint(pub);
+    const out = ['CLIENT-TS: ' + ts, 'CLIENT-DIGEST: ' + digest, 'CLIENT-SIG: v1.' + b64uEnc(pub) + '.' + b64uEnc(sig), 'KEY-FP: ' + keyFp];
+    return { ok: true, block: out.join('\n'), lines: out, ts, digest, keyFp, pub: b64uEnc(pub), sig: b64uEnc(sig), canonical };
+  }
+  /* sealedOrReplyText: a sealed brief (its own signed summary is used) or a client reply (pass the lines the client saw). */
+  async function verifyClientSignature(sealedOrReplyText, expectedBriefLines) {
+    const expected = expectedBriefLines === undefined || expectedBriefLines === null ? undefined : normSummary(expectedBriefLines);
+    const prep = prepClient(sealedOrReplyText, expected);
+    if (!prep.present) return { present: false, ok: false, trustLevel: TRUST_PLAIN, trustLabel: LABEL_PLAIN, verdict: LABEL_PLAIN, reason: 'No CLIENT-SIG line: this is a plain-text approval.' };
+    if (prep.ok === false) return prep;
+    const s = getSubtle();
+    let good;
+    if (s) {
+      try {
+        const key = await s.importKey('raw', new Uint8Array(prep.pub), ALG, false, ['verify']);
+        good = await s.verify(SIGN, key, new Uint8Array(prep.sig), new Uint8Array(utf8(prep.canonical)));
+      } catch (e) { good = false; }
+    } else good = p256Verify(prep.pub, prep.sig, prep.canonical);
+    return finishClient(prep, good);
+  }
+
+  const api = { sealId: idFromHash, clientCanonical, signClientApproval, verifyClientSignature, generateClientKeyPair, canSign, checkClientSig, matchClientLines, clientFields, isClientSigLine: (l) => SIG_LINE.test(String(l)), hasClientSig, keyFingerprint, TRUST_PLAIN, TRUST_SIGNED, TRUST_FORGED, LABEL_PLAIN, LABEL_SIGNED, LABEL_FORGED, VERDICT_FORGED, sha256, canon, checkApproval, openPoints, build, verify, drift };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefSeal = api;
 })(this);

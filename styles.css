@@ -114,6 +114,8 @@ html.touring .source{top:var(--tourh,180px);max-height:calc(100vh - var(--tourh,
 #numberbox{margin-top:8px}#numberbox p{margin:0}#numberbox ol{margin:6px 0;padding-left:22px}#numberbox li{margin:4px 0;overflow-wrap:anywhere}
 #numberbox button{min-height:44px;white-space:normal}
 
+.ablation-wrap{margin:10px 0;overflow-x:auto;max-width:100%}.ablation-table{width:100%;border-collapse:collapse;font-size:.86rem}.ablation-table th,.ablation-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.ablation-table th{color:var(--mute);font-weight:700}
+
 /* Phones and narrow windows: a long link or unbroken word wraps instead of widening the page. Desktop is unchanged. */
 @media screen and (max-width:800px){
   body{overflow-wrap:anywhere}
@@ -125,3 +127,6 @@ html.touring .source{top:var(--tourh,180px);max-height:calc(100vh - var(--tourh,
   button,select,summary,a.btn,.small,.rolechip,button.quote,input:not([type=checkbox]):not([type=radio]):not([type=file]),label.check{min-height:44px}
   label.check{align-items:center}
 }
+
+.trust{margin:8px 0;padding:8px 12px;border-radius:8px;border-left:4px solid #98a2b3;font-weight:700;overflow-wrap:anywhere}.trust-signed{border-left-color:var(--ok);background:var(--okbg);color:var(--ok)}.trust-plain{border-left-color:#c98700;background:var(--warnbg);color:var(--warn)}.trust-forged{border-left-color:var(--miss);background:var(--missbg);color:var(--miss)}
+.verdict-forged-client-sig{border-left-color:var(--miss)}.verdict-forged-client-sig .badge{background:var(--missbg);color:var(--miss)}

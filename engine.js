@@ -65,34 +65,48 @@
   }
 
   const DELIVERABLES = [
-    ['Website', 'web ?sites?|web ?pages?(?= for)|site', 'वेब ?साइट|वेब ?साईट|साइट|वेब ?पेज'],
+    ['Website', 'web ?sites?|web ?pages?(?= for)|micro ?sites?|site', 'वेब ?साइट|वेब ?साईट|साइट|वेब ?पेज|संकेतस्थळ|இணையதளம்|வலைத்தளம்|வெப்சைட்'],
     ['Landing page', 'landing pages?', 'लैंडिंग ?पेज'],
-    ['Online store', 'online (?:store|shop)|e-?commerce(?: (?:site|website|store))?|web ?shop', 'online\\s+(?:dukaan|dukan)|ऑनलाइन\\s*(?:दुकान|स्टोर|शॉप)|ई-?कॉमर्स'],
-    ['Mobile app', '(?:mobile|android|ios|phone) app(?:lication)?s?', 'मोबाइल\\s*(?:ऐप्लिकेशन|एप्लीकेशन|एप्लिकेशन|ऐप्प|एप्प|ऐप|एप)'],
-    ['Web app', 'web app(?:lication)?s?', 'वेब\\s*(?:ऐप्लिकेशन|एप्लीकेशन|एप्लिकेशन|ऐप|एप)'],
-    ['Logo', 'logo(?: design)?', 'लोगो'],
+    ['Online store', 'online (?:store|shop)|e-?commerce(?: (?:site|website|store))?|web ?shop', 'online\\s+(?:dukaan|dukan)|ऑनलाइन\\s*(?:दुकान|स्टोर|शॉप)|ई-?कॉमर्स|इ-?कॉमर्स|ஆன்லைன்\\s*(?:கடை|ஸ்டோர்)'],
+    ['Mobile app', '(?:mobile|android|ios|phone) app(?:lication)?s?', 'मोबाइल\\s*(?:ऐप्लिकेशन|एप्लीकेशन|ऐप्प|एप्प|ऐप|एप|अॅप|ॲप|अँप)|மொபைல்\\s*(?:ஆப்|செயலி)'],
+    ['Web app', 'web app(?:lication)?s?', 'वेब\\s*(?:ऐप्लिकेशन|एप्लीकेशन|ऐप|एप|अॅप|ॲप)'],
+    ['Portal', '(?:web |client |member |student |e-?learning |coaching |training )?(?:portals?|platforms?)', 'पोर्टल|(?:ऑनलाइन\\s*)?कोचिंग\\s*प्लेट[फ़फ]?ॉर्म|போர்ட்டல்'],
+    ['Logo', 'logo(?: design)?', 'लोगो|லோகோ'],
     /* "app chahiye" does not say mobile or web, so it stays plain "App" and missing() asks which. */
-    ['App', '(?!)', 'app(?:lication)?(?=\\s+(?:chahiye|chahie|chaiye|banana|banwana|banwani|banani|bana|banao|banwao|banane|develop|ki\\s+zaroorat))|ऐप्लिकेशन|एप्लीकेशन|एप्लिकेशन|ऐप्प|एप्प|ऐप|एप']
+    ['App', '(?!)', 'app(?:lication)?(?=\\s+(?:chahiye|chahie|chaiye|banana|banwana|banwani|banani|bana|banao|banwao|banane|develop|ki\\s+zaroorat|pahije|hava|havi|have))|ऐप्लिकेशन|एप्लीकेशन|ऐप्प|एप्प|ऐप|एप|अॅप|ॲप|अँप']
   ];
   const FEATURES = [
-    ['Order form', 'order(?:ing)? forms?|online order(?:s|ing)?', 'order\\s+(?:lene\\s+ka\\s+|karne\\s+ka\\s+)?form|order\\s+lene\\s+(?:ka|ki)\\s+(?:option|facility|system|suvidha)|ऑर्डर\\s*फॉर्म|ऑनलाइन\\s*ऑर्डर(?:िंग)?|ऑर्डर\\s*लेने\\s*(?:का|की)\\s*(?:फॉर्म|सुविधा|ऑप्शन)'],
-    ['Contact form', 'contact forms?|enquiry forms?|inquiry forms?', 'contact\\s+karne\\s+ka\\s+form|sampark\\s+form|कॉन्टैक्ट\\s*फॉर्म|कांटेक्ट\\s*फॉर्म|संपर्क\\s*फॉर्म'],
-    ['Booking', 'booking(?: (?:form|system|page))?s?|appointments?(?: (?:form|system|booking))?|reservations?', 'बुकिंग(?:्स)?|अपॉइंटमेंट|अपॉयंटमेंट|रिज़र्वेशन|appointments?\\s+lene?'],
-    ['Online payment', '(?:online )?payments?(?: gateway)?|pay online|razorpay|stripe|upi', 'online\\s+(?:paise|paisa)|paise\\s+(?:lene|dene)|payment\\s+(?:lena|lene|dena|karna)|paytm|phonepe|gpay|google\\s?pay|bhim|ऑनलाइन\\s*(?:पेमेंट|पेमेन्ट|भुगतान|पैसे)|पेमेंट|पेमेन्ट|भुगतान|यूपीआई|रेज़रपे|पेटीएम|फोनपे|गूगल\\s*पे'],
-    ['Photo gallery', '(?:photo |image )?gallery', '(?:फोटो\\s*|इमेज\\s*)?गैलरी'],
-    ['Blog', 'blog', 'ब्लॉग|ब्लोग'],
-    ['User login', 'log ?in|sign ?in|(?<!newsletter )sign ?up|user accounts?', 'लॉगिन|लॉग\\s?इन|साइन\\s?(?:अप|इन)|यूज़र\\s*अकाउंट|अकाउंट\\s*बनाने'],
-    ['Search', 'search(?: (?:bar|feature|option))?', 'सर्च(?:\\s*(?:बार|ऑप्शन|फीचर))?'],
+    ['Order form', 'order(?:ing)? (?:forms?|[a-z]+ online)|online order(?:s|ing)?', 'order\\s+(?:lene\\s+ka\\s+|karne\\s+ka\\s+)?form|order\\s+lene\\s+(?:ka|ki)\\s+(?:option|facility|system|suvidha)|ऑर्डर\\s*फॉर्म|ऑनलाइन\\s*ऑर्डर(?:िंग)?|ऑर्डर\\s*लेने\\s*(?:का|की)\\s*(?:फॉर्म|सुविधा|ऑप्शन)|ஆர்டர்\\s*(?:படிவம்|ஃபார்ம்)'],
+    ['Contact form', 'contact forms?|enquiry forms?|inquiry forms?|lead forms?', 'contact\\s+karne\\s+ka\\s+form|sampark\\s+form|कॉन्टैक्ट\\s*फॉर्म|कांटेक्ट\\s*फॉर्म|संपर्क\\s*फॉर्म|தொடர்பு\\s*(?:படிவம்|ஃபார்ம்)'],
+    ['Booking', 'booking(?: (?:form|system|page))?s?|book\\s+(?:lunch|meals?|tables?|slots?|classes?|sessions?|rooms?)|appointments?(?: (?:form|system|booking))?|reservations?', 'बुकिंग(?:्स)?|आरक्षण|अपॉइंटमेंट|अपॉयंटमेंट|रिज़र्वेशन|appointments?\\s+lene?|முன்பதிவு|புக்கிங்'],
+    ['Online payment', '(?:online )?payments?(?: gateway)?|pay (?:[a-z]+ )?online|razorpay|stripe|upi', 'online\\s+(?:paise|paisa)|paise\\s+(?:lene|dene)|payment\\s+(?:lena|lene|dena|karna)|paytm|phonepe|gpay|google\\s?pay|bhim|ऑनलाइन\\s*(?:पेमेंट|पेमेन्ट|भुगतान|पैसे|देयके)|पेमेंट|पेमेन्ट|भुगतान|देयके|यूपीआई|रेज़रपे|पेटीएम|फोनपे|गूगल\\s*पे|ஆன்லைன்\\s*(?:கட்டணம்|பேமெண்ட்)|கட்டணம்'],
+    ['Photo gallery', '(?:photo |image )?gallery', '(?:फोटो\\s*|इमेज\\s*)?(?:गैलरी|गॅलरी)|புகைப்பட(?:\\s*தொகுப்பு)?|கேலரி'],
+    ['Blog', 'blog', 'ब्लॉग|ब्लोग|வலைப்பதிவு|பிளாக்'],
+    ['User login', 'log ?in|sign ?in|(?<!newsletter )sign ?up|user accounts?|members? area', 'लॉगिन|लॉग\\s?इन|साइन\\s?(?:अप|इन)|यूज़र\\s*अकाउंट|अकाउंट\\s*बनाने|नोंदणी|உள்நுழைவு|லாகின்'],
+    ['Search', 'search(?: (?:bar|feature|option))?', 'सर्च(?:\\s*(?:बार|ऑप्शन|फीचर))?|शोध|தேடல்|சர்ச்'],
     ['Product catalogue', '(?:product )?catalog(?:ue)?|product list(?:ing)?s?', 'कैटलॉग|कैटलौग|प्रोडक्ट\\s*लिस्ट(?:िंग)?'],
     ['Shopping cart', '(?:shopping )?cart|checkout', 'कार्ट|चेकआउट|चेक\\s*आउट'],
-    ['Chat or WhatsApp button', 'whats ?app(?: button)?|live chat|chat ?bot', 'व्हाट्सएप|व्हाट्सऐप|वॉट्सऐप|वाट्सएप|वॉट्सएप|व्हाट्स\\s*ऐप|लाइव\\s*चैट|चैटबॉट'],
+    ['Chat or WhatsApp button', 'whats ?app(?: button)?|live chat|chat ?bot', 'व्हाट्सएप|व्हाट्सऐप|वॉट्सऐप|वाट्सएप|वॉट्सएप|व्हाट्स\\s*ऐप|लाइव\\s*चैट|चैटबॉट|வாட்ஸ்\\s*அப்|வாட்ஸ்அப்'],
     ['Map', '(?:google )?maps?', 'गूगल\\s*मैप्?स?|मैप|नक्शा'],
     ['Newsletter signup', 'newsletter', 'न्यूज़लेटर|न्यूजलेटर'],
     ['Admin panel', 'admin (?:panel|dashboard|page)', 'एडमिन\\s*(?:पैनल|डैशबोर्ड|पेज)|admin\\s+ka\\s+(?:panel|dashboard)'],
     ['Testimonials', 'testimonials|reviews section', 'टेस्टिमोनियल्?स?|रिव्यू\\s*सेक्शन|customer\\s+reviews?'],
     ['SEO', 'seo', 'एसईओ'],
-    ['Menu', '(?<!navigation )menu', 'मेन्यू|मेनू|menu\\s+card'],
-    ['Multiple languages', 'multi-?lingual|multiple languages', 'hindi\\s+(?:aur|and)\\s+english|english\\s+(?:aur|and)\\s+hindi|dono\\s+(?:languages?|bhasha(?:on|o)?)|हिंदी\\s*(?:और|व|एवं)\\s*(?:इंग्लिश|अंग्रेजी)|दो\\s*भाषा(?:ओं)?']
+    ['Menu', '(?<!navigation |weekly )menu', 'मेन्यू|मेनू|menu\\s+card'],
+    ['Multiple languages', 'multi-?lingual|multiple languages', 'hindi\\s+(?:aur|and)\\s+english|english\\s+(?:aur|and)\\s+hindi|dono\\s+(?:languages?|bhasha(?:on|o)?)|हिंदी\\s*(?:और|व|एवं)\\s*(?:इंग्लिश|अंग्रेजी)|दो\\s*भाषा(?:ओं)?|मराठी|தமிழ்'],
+    ['Timetable or schedule', '(?:class |lesson |batch |event )?time ?tables?|(?:class |lesson |batch |event )schedules?', 'टाइम\\s*टेबल|वेळापत्रक'],
+    ['Notice board', 'notice ?boards?|announcements?', 'नोटिस\\s*बोर्ड|सूचना\\s*फलक'],
+    ['Lookbook or showcase', 'look ?books?|showcases?', 'लुकबुक'],
+    ['Volunteer or registration form', 'volunteer(?:ing)? forms?|registration forms?|rsvp', 'स्वयंसेवक\\s*फॉर्म|रजिस्ट्रेशन\\s*फॉर्म'],
+    ['Membership or pricing plans', 'membership(?: plans?)?|subscription(?: plans?)?|pricing plans?|rate (?:list|card)|fees?(?: structure)?', 'रेट\\s*लिस्ट|फीस(?:\\s*ऑनलाइन)?|ऑनलाइन\\s*फीस|शुल्क|मेंबरशिप|கட்டண\\s*விவரம்|விலை\\s*பட்டியல்'],
+    ['Donations', 'donations?|donate(?: online)?', 'डोनेशन|दान|देणगी'],
+    ['Online test or quiz', 'online (?:tests?|exams?|quiz(?:zes)?)|quiz(?:zes)?', 'ऑनलाइन\\s*(?:टेस्ट|परीक्षा|क्विज़)|online\\s+test|क्विज़'],
+    ['Directory or profiles', '(?:doctor|staff|trainer|team|member|speaker)s? (?:list|directory|profiles?)', 'डॉक्टरों\\s*की\\s*सूची|डॉक्टरांची\\s*यादी'],
+    ['Receipt or invoice download', '(?:download|print) (?:[a-z]+ )?(?:receipts?|invoices?|certificates?)|(?:receipt|invoice|certificate) downloads?', 'पावती\\s*डाउनलोड|रसीद\\s*डाउनलोड|सर्टिफिकेट'],
+    ['Countdown timer', 'countdown timers?', 'काउंटडाउन'],
+    ['Video background or lectures', 'video backgrounds?|video (?:lectures?|classes?)', 'वीडियो\\s*(?:क्लास|लेक्चर)'],
+    ['Size chart', 'size charts?', 'साइज\\s*चार्ट'],
+    ['Multi-currency pricing', 'multi-?currency(?: pricing)?', 'मल्टी[- ]?करेंसी']
   ];
   const VAGUE = {
     'modern': ['style', 'Visual style', ['clean and minimal', 'bold and colourful', 'similar to a website you can share']],
@@ -100,7 +114,7 @@
     'professional': ['style', 'Meaning of "professional"', ['formal and corporate', 'polished but friendly', 'similar to a competitor you can name']],
     'clean': ['style', 'Meaning of "clean"', ['lots of empty space', 'few colours', 'similar to a website you can share']],
     'minimal(?:ist)?': ['style', 'Meaning of "minimal"', ['black and white', 'few elements on each page', 'similar to a website you can share']],
-    'attractive|beautiful|nice|cool|good[- ]looking|catchy|look great': ['style', 'Meaning of the style wording', ['elegant and quiet', 'bright and playful', 'similar to a website you can share']],
+    'attractive|beautiful|nice|cool|good[- ]looking|catchy|look great|elegant|stylish|sleek': ['style', 'Meaning of the style wording', ['elegant and quiet', 'bright and playful', 'similar to a website you can share']],
     'look good|good (?:ui(?:\\s*(?:/|and|&)\\s*ux)?|ux)': ['style', 'Meaning of the style wording', ['elegant and quiet', 'bright and playful', 'similar to a website you can share']],
     'premium|luxury|classy': ['style', 'Meaning of "premium"', ['dark and elegant', 'light and spacious', 'similar to a brand you can name']],
     'user[- ]friendly|easy to use|intuitive': ['quality', 'Meaning of "easy to use"', ['works well on phones', 'visitors finish the main task in a few clicks', 'you can update it yourself']],
@@ -120,12 +134,12 @@
   /* Same shape as VAGUE. Hinglish and Hindi vague wording: each gets a plain-language reason and readings; none is assumed. */
   const STYLE_READINGS = ['elegant and quiet', 'bright and playful', 'similar to a website you can share'];
   const VAGUE_HI = {
-    'jaldi\\s+se\\s+jaldi|jaldi\\s+se|jaldi|jldi|jald|turant|fatafat|foran|जल्दी\\s+से\\s+जल्दी|जल्दी|जल्द|तुरंत|फटाफट|तत्काल': ['deadline', 'Deadline wording', ['within one week', 'within one month', 'tied to an event on a date you can give']],
-    '(?:zyada|jyada|zyaada|jyaada|ज्यादा)\\s+(?:mehen?g[aie]|mahen?g[aie]|mahanga|महंग[ाीे])\\s+(?:nahi|nahin|nhi|नहीं?)|(?:mehen?g[aie]|mahen?g[aie]|mahanga|महंग[ाीे])\\s+(?:nahi|nahin|nhi|नहीं?)|kam\\s+(?:budget|kharch\\w*|paise)|sasta\\s+sa|sasta|sasti|saste|सस्ता|सस्ती|सस्ते|कम\\s+बजट|कम\\s+खर्च': ['budget', 'Budget wording', ['a fixed maximum amount', 'the lowest-cost version first, extras later', 'open to quotes in a range you can give']],
-    'badhiya\\s+sa|badhiya|badiya|badhia|acchi\\s+si|achhi\\s+si|achi\\s+si|accha\\s+sa|achha\\s+sa|acha\\s+sa|acchi\\s+sa|mast|zabardast|jabardast|shandar|sundar|khubsurat|dhansu|झकास|बढ़िया\\s+सा|बढ़िया|अच्छी\\s+सी|अच्छा\\s+सा|शानदार|जबरदस्त|सुंदर|खूबसूरत|आकर्षक|akarshak': ['style', 'Meaning of the style wording', STYLE_READINGS],
-    'simple\\s+(?:sa|si|se)|saral\\s+(?:sa|si)|sada\\s+sa|sada|सिंपल\\s+(?:सा|सी)|सिम्पल\\s+(?:सा|सी)|सादा\\s+सा|सादा|सरल\\s+सा|सिंपल|सिम्पल|chhota\\s+sa|chhoti\\s+si|chhote\\s+se|छोटा\\s+सा|छोटी\\s+सी|छोटे\\s+से': ['scope', 'Meaning of \"simple\"', ['very few pages', 'a plain visual design', 'easy for you to update yourself']],
+    'jaldi\\s+se\\s+jaldi|jaldi\\s+se|jaldi|jldi|jald|turant|fatafat|foran|जल्दी\\s+से\\s+जल्दी|जल्दी|जल्द|तुरंत|फटाफट|तत्काल|लवकर(?:ात\\s+लवकर)?|तातडीने|விரைவில்|வேகமாக|உடனே': ['deadline', 'Deadline wording', ['within one week', 'within one month', 'tied to an event on a date you can give']],
+    '(?:zyada|jyada|zyaada|jyaada|ज्यादा)\\s+(?:mehen?g[aie]|mahen?g[aie]|mahanga|महंग[ाीे])\\s+(?:nahi|nahin|nhi|नहीं?)|(?:mehen?g[aie]|mahen?g[aie]|mahanga|महंग[ाीे])\\s+(?:nahi|nahin|nhi|नहीं?)|kam\\s+(?:budget|kharch\\w*|paise)|sasta\\s+sa|sasta|sasti|saste|सस्ता|सस्ती|सस्ते|कम\\s+बजट|कम\\s+खर्च|स्वस्त|कमी\\s+(?:बजेट|खर्चात)|மலிவான': ['budget', 'Budget wording', ['a fixed maximum amount', 'the lowest-cost version first, extras later', 'open to quotes in a range you can give']],
+    'badhiya\\s+sa|badhiya|badiya|badhia|acchi\\s+si|achhi\\s+si|achi\\s+si|accha\\s+sa|achha\\s+sa|acha\\s+sa|acchi\\s+sa|mast|zabardast|jabardast|shandar|sundar|khubsurat|dhansu|झकास|बढ़िया\\s+सा|बढ़िया|अच्छी\\s+सी|अच्छा\\s+सा|शानदार|जबरदस्त|सुंदर|खूबसूरत|आकर्षक|akarshak|छान|मस्त|चांगली|चांगला|அழகான|நவீன': ['style', 'Meaning of the style wording', STYLE_READINGS],
+    'simple\\s+(?:sa|si|se)|saral\\s+(?:sa|si)|sada\\s+sa|sada|सिंपल\\s+(?:सा|सी)|सिम्पल\\s+(?:सा|सी)|सादा\\s+सा|सादा|सरल\\s+सा|सरल|सिंपल|सिम्पल|साधी|सोपी|साधा|எளிமையான|chhota\\s+sa|chhoti\\s+si|chhote\\s+se|छोटा\\s+सा|छोटी\\s+सी|छोटे\\s+से': ['scope', 'Meaning of \"simple\"', ['very few pages', 'a plain visual design', 'easy for you to update yourself']],
     'wagera(?:\\s+wagera)?|waghera|vagaira|vagairah|wagairah|aadi|ityadi|aur\\s+bhi\\s+kuch|aisa\\s+kuch|वगैरह(?:\\s+वगैरह)?|वगैरा|इत्यादि|आदि': ['scope', 'Open-ended list', ['the list is complete', 'there are more items you will name']],
-    'dekh\\s+lenge|dekh\\s+lena|dekh\\s+lete\\s+hain|dekhenge|dekhte\\s+hain|देख\\s+लेंगे|देख\\s+लेना|देखते\\s+हैं|देखेंगे': ['defer', 'Decision left open', ['include it in this project', 'leave it out for now', 'decide later, on a date you can give']],
+    'dekh\\s+lenge|dekh\\s+lena|dekh\\s+lete\\s+hain|dekhenge|dekhte\\s+hain|देख\\s+लेंगे|देख\\s+लेना|देखते\\s+हैं|देखेंगे|बघू|पाहू|बघावे\\s+लागेल|பார்க்கலாம்': ['defer', 'Decision left open', ['include it in this project', 'leave it out for now', 'decide later, on a date you can give']],
     'aap\\s+samajh\\s+(?:jao|jaao|jaiye|jaiyega|jaoge|jayenge|jaenge)|samajh\\s+(?:jao|jaao|jaiye|jaiyega|jana)|aap\\s+samajhdar\\s+ho|jaise\\s+aapko\\s+theek\\s+lage|jo\\s+aapko\\s+theek\\s+lage|aap\\s+par\\s+chhod|aapki\\s+marzi|आप\\s+समझ\\s+(?:जाओ|जाइए|जाइये)|समझ\\s+(?:जाओ|जाइए|जाइये)|जैसा\\s+आपको\\s+ठीक\\s+लगे|आप\\s+पर\\s+छोड़|आपकी\\s+मर्जी': ['vision', 'Unstated expectations', ['describe the layout and style in a few sentences', 'share 1-2 example websites you like']],
     'thoda\\s+sa|thodi\\s+si|thode\\s+se|kuch\\s+ek|kuch\\s+kuch|kuch\\s+(?:pages|features|cheezein|cheeze|cheezen)|थोड़ा\\s+सा|थोड़ी\\s+सी|थोड़े\\s+से|कुछ\\s+एक|कुछ\\s+पेज|कुछ\\s+चीज़ें|कुछ\\s+चीजें': ['scope', 'Unspecified quantity', ['an exact number you can give', 'a rough range']],
     'theek[- ]?thaak|thik[- ]?thak|normal\\s+sa|kaam\\s+chalau|kuch\\s+bhi\\s+chalega|jo\\s+bhi\\s+chalega|ठीक[- ]?ठाक|काम\\s+चलाऊ|कुछ\\s+भी\\s+चलेगा': ['quality', 'Meaning of the quality wording', ['a plain version that simply works', 'a good-looking version without extras', 'similar to a website you can share']],
@@ -135,7 +149,7 @@
   };
   /* Plain-language reason shown with each vague-word flag. */
   const WHY = { defer: 'It postpones the decision without saying what was decided.', style: 'It describes taste, so two people can picture different designs.', scope: 'It does not say how much work is included.', quality: 'There is no way to test whether it has been achieved.', deadline: 'It is not a calendar date.', budget: 'It is not an amount.', vision: 'The client says a vision exists, but has not stated it.' };
-  const PLATFORMS = [['Framer', 'framer'], ['WordPress', 'word ?press'], ['Shopify', 'shopify'], ['Wix', 'wix'], ['Webflow', 'webflow'], ['React', 'react(?:\\.?js)?(?= (?:app|website|site|front|developer|native)|[.,;]|$)'], ['Android', 'android'], ['iOS', 'ios']];
+  const PLATFORMS = [['Framer', 'framer'], ['WordPress', 'word ?press', 'वर्डप्रेस'], ['Shopify', 'shopify', 'शॉपिफाई'], ['Wix', 'wix'], ['Webflow', 'webflow'], ['React', 'react(?:\\.?js)?(?= (?:(?:web |mobile )?app|website|site|front|developer|native)|[.,;]|$)'], ['Android', 'android', 'एंड्रॉयड|एंड्रॉइड|अँड्रॉइड'], ['iOS', 'ios|i ?phone', 'आईफोन|आईओएस|आयफोन']];
   const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
   const EXACT_DATE = new RegExp('\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? ' + MONTH + '(?:,? \\d{4})?|' + MONTH + ' \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})(?![\\w/])', 'gi');
   const LOOSE_DATE = re('(?:by|before|on|until) (?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|diwali|christmas|new year|month[- ]end|end of (?:the )?(?:week|month|year))|(?:in|within) (?:\\d+|a|one|two|three|four|a few) (?:days?|weeks?|months?)|next (?:week|month|year)|this (?:week|month)|tomorrow|(?:by|before|in) ' + MONTH);
@@ -145,25 +159,27 @@
   const DAYNAME = 'monday|tuesday|wednesday|thursday|friday|saturday|sunday|somvar|somwar|mangalvar|mangalwar|budhvar|budhwar|guruvar|guruwar|brihaspativar|shukravar|shukrawar|shanivar|shaniwar|ravivar|raviwar|itwar|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|इतवार';
   const FESTIVAL = 'diwali|deepawali|dipawali|दिवाली|दीवाली|दीपावली|eid|ईद|holi|होली|dussehra|dasara|दशहरा|navratri|नवरात्रि|नवरात्र|raksha\\s?bandhan|rakhi|राखी|ganesh\\s+chaturthi|गणेश\\s+चतुर्थी|durga\\s+puja|chhath|छठ|baisakhi|pongal|onam|christmas|new\\s+year|navvarsh|नया\\s+साल|shaadi|vivah|शादी|विवाह|wedding|birthday|janamdin|जन्मदिन|anniversary';
   const NUMW = '\\d+|ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|bees|kuch|एक|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|बीस|कुछ';
-  const LOOSE_HI = '(?:agle|agla|agli)\\s+(?:hafte|hafta|week|mahine|mahina|month|saal|year)(?:\\s+(?:tak|ke\\s+andar|se\\s+pehle|mein|me))?|(?:is|iss)\\s+(?:hafte|hafta|mahine|mahina|saal)(?:\\s+(?:tak|ke\\s+end\\s+tak|ke\\s+andar))?|(?:' + NUMW + ')\\s+(?:din|dino|hafte|hafta|mahine|mahina|saal|दिन|हफ्ते|महीने|साल)(?:\\s+(?:mein|me|ke\\s+andar|ke\\s+ander|tak|se\\s+pehle|में|के\\s+अंदर|तक))?|(?:aaj|kal|parso|narso|parson|आज|कल|परसों)(?:\\s+(?:raat|subah|shaam))?\\s+(?:tak|se\\s+pehle|hi|तक|से\\s+पहले)|(?:' + DAYNAME + ')\\s+(?:tak|se\\s+pehle|ko|तक|से\\s+पहले|को)|(?:mahine|month|महीने)\\s+(?:ke\\s+|के\\s+)?(?:end|aakhir|ant|अंत|आखिर)\\s*(?:tak|se\\s+pehle|तक)?|(?:' + FESTIVAL + ')\\s+(?:se\\s+pehle|se\\s+phle|se\\s+pahle|tak|ke\\s+pehle|ke\\s+baad|ke\\s+liye|ke\\s+time|ke\\s+aaspaas|ke\\s+aas\\s+paas|ke\\s+dauran|से\\s+पहले|तक|के\\s+बाद|के\\s+लिए|के\\s+आसपास)|\\d{1,2}\\s*(?:tarikh|tareekh|तारीख)(?:\\s+(?:tak|se\\s+pehle|ko|तक|से\\s+पहले|को))?|(?:अगले|अगली)\\s+(?:हफ्ते|महीने|साल|हफ़्ते)|इस\\s+(?:हफ्ते|महीने)|(?:महीने\\s+के\\s+अंत)(?:\\s+तक)?';
+  const LOOSE_HI = '(?:agle|agla|agli)\\s+(?:hafte|hafta|week|mahine|mahina|month|saal|year)(?:\\s+(?:tak|ke\\s+andar|se\\s+pehle|mein|me))?|(?:is|iss)\\s+(?:hafte|hafta|mahine|mahina|saal)(?:\\s+(?:tak|ke\\s+end\\s+tak|ke\\s+andar))?|(?:' + NUMW + ')\\s+(?:din|dino|hafte|hafta|mahine|mahina|saal|दिन|हफ्ते|महीने|साल|आठवडे|महिने)(?:\\s+(?:mein|me|ke\\s+andar|tak|se\\s+pehle|में|के\\s+अंदर|तक|मध्ये|पर्यंत))?|(?:aaj|kal|parso|narso|parson|आज|कल|परसों|उद्या)(?:\\s+(?:raat|subah|shaam))?\\s*(?:tak|se\\s+pehle|hi|तक|से\\s+पहले|पर्यंत)|(?:' + DAYNAME + ')\\s+(?:tak|se\\s+pehle|ko|तक|से\\s+पहले|को)|(?:mahine|month|महीने|महिन्या)\\s+(?:ke\\s+|के\\s+|च्या\\s+)?(?:end|aakhir|ant|अंत|आखिर|शेवट)\\s*(?:tak|se\\s+pehle|तक|पर्यंत)?|(?:' + FESTIVAL + ')\\s+(?:se\\s+pehle|se\\s+phle|se\\s+pahle|tak|ke\\s+pehle|ke\\s+baad|ke\\s+liye|ke\\s+time|ke\\s+aaspaas|ke\\s+aas\\s+paas|ke\\s+dauran|से\\s+पहले|तक|के\\s+बाद|के\\s+लिए|के\\s+आसपास|पूर्वी|पर्यंत)|\\d{1,2}\\s*(?:tarikh|tareekh|तारीख)(?:\\s+(?:tak|se\\s+pehle|ko|तक|से\\s+पहले|को))?|(?:अगले|अगली|पुढच्या)\\s+(?:हफ्ते|महीने|साल|हफ़्ते|आठवड्यात|महिन्यात|वर्षी)|इस\\s+(?:हफ्ते|महीने)|(?:महीने\\s+के\\s+अंत)(?:\\s+तक)?|அடுத்த\\s+(?:வாரம்|மாதம்|வருடம்)|நாளை|பொங்கல்(?:க்கு\\s+முன்)?|பொங்கலுக்கு(?:\\s+முன்)?';
   const UNIT = '(?:k|lakhs?|lacs?|crores?|cr)\\b';
-  const UNIT_HI = '(?:k|hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|lac|crores?|cr|हज़ार|हजार|लाख|करोड़|करोड)';
-  const CUR_HI = '(?:₹|rs\\.?|inr|रु\\.?|रुपये|रुपए)';
-  const RUPEE_WORD = '(?:rupaye|rupay|rupaiye|rupees?|rs|रुपये|रुपए|रुपया|रु)';
-  const CAP_WORD = '(?:tak|तक|ke\\s+andar|ke\\s+ander|के\\s+अंदर|se\\s+kam|से\\s+कम)';
+  const UNIT_HI = '(?:k|hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|lac|crores?|cr|हज़ार|हजार|लाख|करोड़|करोड|ஆயிரம்|லட்சம்)';
+  const CUR_HI = '(?:₹|rs\\.?|inr|रु\\.?|रुपये|रुपए|ரூ\\.?|ரூபாய்)';
+  const RUPEE_WORD = '(?:rupaye|rupay|rupaiye|rupees?|rs|रुपये|रुपए|रुपया|रु|ரூபாய்)';
+  const CAP_WORD = '(?:tak|तक|पर्यंत|ke\\s+andar|ke\\s+ander|के\\s+अंदर|se\\s+kam|से\\s+कम|च्या\\s+आत|அளவில்|உள்)';
   const NUM_HI = '\\d[\\d,]*(?:\\.\\d+)?';
   /* Bare "20k" is only read as money next to a Hinglish cue, so English "20k followers" is not a budget. */
-  const K_CUE = '(?=\\s+(?:tak|ke|ka|ki|mein|me|se|hai|ho|rupaye|rs|rupees|budget|तक|के|का|की|में|से|है)(?![\\p{L}\\p{M}\\p{N}_]))';
-  const MONEY_HI = CUR_HI + '\\s?' + NUM_HI + '(?:\\s?(?:-|–|to|se)\\s?(?:' + CUR_HI + '\\s?)?' + NUM_HI + ')?(?:\\s?' + UNIT_HI + ')?(?:\\s+' + CAP_WORD + ')?'
-    + '|' + NUM_HI + '(?:\\s?(?:-|–|to|se|से)\\s?' + NUM_HI + ')?\\s?(?:hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|lac|crores?|हज़ार|हजार|लाख|करोड़|करोड)(?:\\s+' + RUPEE_WORD + ')?(?:\\s+' + CAP_WORD + ')?'
-    + '|' + NUM_HI + '\\s?k(?:\\s?(?:-|–|to|se)\\s?' + NUM_HI + '\\s?k)?' + K_CUE + '(?:\\s+' + RUPEE_WORD + ')?(?:\\s+' + CAP_WORD + ')?'
+  const K_CUE = '(?=\\s+(?:tak|ke|ka|ki|mein|me|se|hai|ho|rupaye|rs|rupees|budget|तक|के|का|की|में|से|है|पर्यंत|but|can\\s+stretch)(?![\\p{L}\\p{M}\\p{N}_]))';
+  const MONEY_HI = CUR_HI + '\\s?' + NUM_HI + '(?:\\s?(?:-|–|to|se|ते|அல்லது)\\s?(?:' + CUR_HI + '\\s?)?' + NUM_HI + ')?(?:\\s?' + UNIT_HI + ')?(?:\\s+' + CAP_WORD + ')?'
+    + '|' + NUM_HI + '(?:\\s?(?:-|–|to|se|से|ते|அல்லது)\\s?' + NUM_HI + ')?\\s?(?:hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|lac|crores?|हज़ार|हजार|लाख|करोड़|करोड|ஆயிரம்|லட்சம்)(?:\\s+' + RUPEE_WORD + ')?(?:\\s+' + CAP_WORD + ')?'
+    + '|' + NUM_HI + '\\s?k(?:\\s?(?:-|–|to|se|ते)\\s?' + NUM_HI + '\\s?k)?' + K_CUE + '(?:\\s+' + RUPEE_WORD + ')?(?:\\s+' + CAP_WORD + ')?'
     + '|' + NUM_HI + '\\s?' + RUPEE_WORD + '(?:\\s+' + CAP_WORD + ')?'
-    + '|' + NUM_HI + '\\s?k?\\s?(?:-|–|to)\\s?' + NUM_HI + '\\s?k(?:\\s+' + CAP_WORD + ')?';
+    + '|' + NUM_HI + '\\s?k?\\s?(?:-|–|to|ते)\\s?' + NUM_HI + '\\s?k(?:\\s+' + CAP_WORD + ')?'
+    + '|(?:lagbhag|karib|qareeb|takriban|लगभग|करीब|अंदाजे|जवळपास|சுமார்)\\s+(?:' + CUR_HI + '\\s?)?\\d[\\d,]{2,}(?:\\.\\d+)?(?:\\s?' + UNIT_HI + ')?'
+    + '|\\bbetween\\s+(?:' + CUR_HI + '\\s?)?' + NUM_HI + '(?:\\s?' + UNIT_HI + ')?\\s+(?:and|to)\\s+(?:' + CUR_HI + '\\s?)?' + NUM_HI + '(?:\\s?' + UNIT_HI + ')?';
   const CAP_AFTER = '^\\s*(?:' + RUPEE_WORD + '\\s+)?(?:' + CAP_WORD + '|ke\\s+aaspaas|के\\s+आसपास|ke\\s+around|lagbhag|ke\\s+karib)';
   /* "12k se upar nahi jayega", "12k se zyada nahi", "not above 12k": a limit, not an agreed figure. */
   const OVER_AFTER = '^\\s*(?:' + RUPEE_WORD + '\\s+)?(?:se|ke|से|के)\\s+(?:upar|uper|oopar|zyada|jyada|zyaada|jyaada|jada|bahar|ऊपर|ज्यादा|बाहर)|^[\\s,]*(?:(?:is\\s+)?(?:the\\s+)?(?:upper\\s+)?(?:limit|cap|ceiling)\\b|(?:and\\s+)?(?:not|no)\\s+(?:above|over|more\\s+than|beyond)\\b)';
   const OVER_BEFORE = '(?:(?:not|never|no)\\s+(?:(?:go|going)\\s+)?(?:above|over|beyond|more\\s+than|higher\\s+than)|(?:not|can\'?t|cannot)\\s+(?:exceed(?:ing)?|cross)|at\\s+most|less\\s+than|below|within|ceiling(?:\\s+is|\\s+of)?|cap(?:\\s+is|\\s+of))\\s*(?:₹|rs\\.?)?\\s*$';
-  const CAP_BEFORE = '(?:lagbhag|takriban|karib\\s+karib|karib|qareeb|aaspaas|aas\\s+paas|zyada\\s+se\\s+zyada|jyada\\s+se\\s+jyada|kam\\s+se\\s+kam|maximum|minimum|max|min|at\\s+least|adhiktam|लगभग|करीब|ज्यादा\\s+से\\s+ज्यादा|कम\\s+से\\s+कम|अधिकतम|न्यूनतम)\\s*$';
+  const CAP_BEFORE = '(?:between|thinking|stretch\\s+to|lagbhag|takriban|karib\\s+karib|karib|qareeb|aaspaas|aas\\s+paas|zyada\\s+se\\s+zyada|jyada\\s+se\\s+jyada|kam\\s+se\\s+kam|maximum|minimum|max|min|at\\s+least|adhiktam|लगभग|करीब|अंदाजे|जवळपास|ज्यादा\\s+से\\s+ज्यादा|कम\\s+से\\s+कम|अधिकतम|न्यूनतम|சுமார்)\\s*$';
   const UNIT_B = '(?:k|hazaar|hazar|hajar|hajaar|thousand|lakhs?|lacs?|crores?|cr)\\b';
   const MONEY = new RegExp('(?:(?<=\\bfor\\s(?:(?:around|about|under)\\s)?)(?<!(?:screen|video|display|resolution|monitor|tv)[^.\\n]{0,30})\\d+(?:\\.\\d+)?k\\b(?=\\s*(?:$|[.,!?;)\\n]|only\\b|max\\b|budget\\b|/-))|(?:₹|\\$|€|£|\\brs\\.?|\\binr\\b|\\busd\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT + ')?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:k\\s)?(?:rupees|dollars|inr|usd)\\b|\\bbudget(?:\\s+(?:is|of|now|will be|should be|around|about|under|up to|max(?:imum)?|only|just|at|to|not above|not over|not more than|no more than|below|within)|:)*\\s?(?:₹|rs\\.?\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?' + UNIT_B + ')?)', 'gi');
   /* Amounts compare by value, so "Rs 40,000" and "₹40000" are the same and "1.5 lakh" is 150000. */
@@ -267,14 +283,15 @@
   };
   const PAGECOUNT = re('(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?');
   const NAMEDPAGE = re('(?:home|about(?: us)?|contact(?: us)?|pricing|services|products|faq|portfolio|team) pages?');
-  const PAGECOUNT_HI = '(?:\\d+|ek|do|teen|char|chaar|paanch|panch|chhe|chhah|saat|aath|nau|das|एक|दो|तीन|चार|पांच|पाँच|छह|छः|सात|आठ|नौ|दस)[- ]?(?:pages?|पेज(?:ेस|ों)?|पन्ने)';
+  const PAGECOUNT_HI = '(?:\\d+|ek|do|teen|char|chaar|paanch|panch|chhe|chhah|saat|aath|nau|das|एक|दो|तीन|चार|पांच|पाँच|छह|छः|सात|आठ|नौ|दस|दोन|இரண்டு|மூன்று|நான்கு|ஐந்து|ஆறு)[- ]?(?:pages?|पेज(?:ेस|ों)?|पन्ने|पाने|பக்கங்கள்|பக்கம்)';
   const NAMEDPAGE_HI = '(?:होम|अबाउट(?:\\s*अस)?|कॉन्टैक्ट(?:\\s*अस)?|कांटेक्ट|प्राइसिंग|सर्विसेज|सर्विसेस|प्रोडक्ट(?:्स)?|एफएक्यू|पोर्टफोलियो|टीम)\\s?पेज';
   const RESP = re("(?:we|i|our team|the client|you)(?:'ll| will| can| shall| need to| have to| must| should| are going to) (?:also )?(?:send|provide|share|write|give|supply|upload|create|arrange|handle|manage|host|design)(?: (?!and\\b|but\\b)[\\w'’-]+){0,5}");
-  const APPROVER = re("(?:[A-Z]?[\\w'’]+ ){0,3}(?:will|must|should|has to) (?:approve|sign off)(?: (?!and\\b|but\\b)[\\w'’]+){0,4}|(?:approval|sign[- ]off) (?:from|by) (?:the |our |my )?[\\w'’]+");
+  const APPROVER = re("(?:[A-Z]?[\\w'’]+ ){0,3}(?:will|must|should|has to) (?:approve|sign off)(?: (?!and\\b|but\\b)[\\w'’]+){0,4}|[A-Z][\\w'’-]+ signs off|(?:approval|sign[- ]off) (?:from|by) (?:the |our |my )?[\\w'’]+");
   const DONE = re("(?:definition of done|done when|complete when|success (?:means|is when))[^.!?\\n]*");
   const REF_URL = /(?:https?:\/\/[^\s<>"')]+|www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s<>"')]*)?|\b[a-z0-9-]+\.(?:com|org|net|io|co|in|dev|app|ai|shop|store|site|design|uk|us|ca|au)(?:\.[a-z]{2})?(?:\/[^\s<>"')]*)?)/gi;
-  const REF_PHRASE = /(?:\b(?:similar to|inspired by)\s+[^\s.!?,;]+(?:\s+[^\s.!?,;]+){0,3}|\b(?<!would |'d |’d |something )like\s+(?:(?:the|this|that|a)\s+)?[a-z0-9][\w'’.-]*\s+(?:site|website|page|app|store|brand)\b|\bas a reference\b|\bcheck out\s+[^\s.!?,;]+(?:\s+[^\s.!?,;]+){0,3}|\bsee this(?:\s+(?:site|website|page|link|example))?\b)/gi;
+  const REF_PHRASE = /(?:\b(?:similar to|inspired by)\s+[^\s.!?,;]+(?:\s+[^\s.!?,;]+){0,3}|\b(?:like|follow)\s+(?:our|my)\s+(?:instagram|facebook|linkedin|youtube|twitter|x|behance|dribbble)\b|\b(?<!would |'d |’d |something )like\s+(?:(?:the|this|that|a)\s+)?[a-z0-9][\w'’.-]*\s+(?:site|website|page|app|store|brand)\b|\bas a reference\b|\bcheck out\s+[^\s.!?,;]+(?:\s+[^\s.!?,;]+){0,3}|\bsee this(?:\s+(?:site|website|page|link|example))?\b)/gi;
   const REF_LIKE_NAME = /\b(?<!would |'d |’d |something )like\s+(?!Home\b|About\b|Contact\b|Blog\b|Shop\b|Gallery\b|Services\b|Pricing\b|Products\b|FAQ\b|Portfolio\b|Team\b|Login\b|Signup\b|Checkout\b|Cart\b|Menu\b|Search\b|Testimonials\b|Reviews\b|News\b)[A-Z][a-zA-Z0-9'’.-]*(?:\s+[A-Z][a-zA-Z0-9'’.-]*)?\b(?!\s*(?:,|and\b))/g;
+  const REF_HI = '(?:(?!(?:us|is|in|ke|ki|ka|ko|se|aur|ya|the|and|for|our|my)\\b)[A-Za-z][\\w.-]{2,}\\s+(?:jaisa|jaise|jaisi)|[\\p{Script=Devanagari}\\p{Script=Tamil}\\p{M}]{2,}\\s+(?:जैसा|जैसी|जैसे|सारखे|सारखी|सारखा|போல))';
   const OWN_SITE_BEFORE = /\b(?:my|our|your|the|client'?s?)\s+(?:own|current|existing|old|present|live)\s+(?:web ?site|site|domain|url|page)\b|\b(?:current|existing|own|present|live)\s+(?:web ?site|site|domain|url|page)\b|\b(?:already\s+have|currently\s+(?:at|on)|live\s+at)\b/i;
   const LIST_BEFORE_LIKE = /\b(?:pages?|features?|sections?|items?|elements?|things?|options?|examples?)\s+$/i;
 
@@ -284,40 +301,40 @@
 
   /* Hindi and Hinglish put the negation AFTER the thing ("blog nahi chahiye", "order form hata do"); "bina" goes before it.
      The gap rule stops a later "nahi" from reaching back across a verb that already said "yes" ("website chahiye jo slow nahi ho"). */
-  const STOP = 'chahiye|chahie|chaiye|hai|hain|ho|hona|hoga|hogi|aur|ya|और|या|है|हैं|चाहिए|चाहिये|होना|होगा';
+  const STOP = 'chahiye|chahie|chaiye|hai|hain|ho|hona|hoga|hogi|aur|ya|पाहिजे|हवे|हवा|हवी|आहे|आहेत|आणि|किंवा|और|या|है|हैं|चाहिए|चाहिये|होना|होगा|வேண்டும்|மற்றும்|அல்லது';
   const W1 = '[^\\s,;.!?]+';
-  const NEG_TERM = '(?:nahi|nahin|nhi|नहीं?|mat|मत|hata(?:o|iye|iyega|na|ana)?|hatao|हटा[\\p{L}\\p{M}]*|हटाओ|nikaa?l[a-z]*|निकाल[\\p{L}\\p{M}]*|band(?:h)?\\s+kar[a-z]*|बंद\\s+कर[\\p{L}\\p{M}]*|bina|बिना|(?:skip|drop|remove|delete|exclude)\\s+(?:kar|kijiye|karo)[a-z]*|chhod(?:o|\\s?do|\\s?den|\\s?dena)|rehne\\s+do|rahne\\s+do)';
-  const NEG_AFTER_HI = ure('^(?:\\s+(?:aur|ya|और|या)(?:\\s+' + W1 + '){1,3}|(?:\\s+(?!(?:' + STOP + ')(?![\\p{L}\\p{M}\\p{N}_]))' + W1 + '){0,3})\\s+' + NEG_TERM, 'iu');
+  const NEG_TERM = '(?:nahi|nahin|nhi|नहीं?|नको(?:य)?|नाही\\s+पाहिजे|mat|मत|hata(?:o|iye|iyega|na|ana)?|hatao|हटा[\\p{L}\\p{M}]*|हटाओ|काढून\\s+टाका|वगळा|nikaa?l[a-z]*|निकाल[\\p{L}\\p{M}]*|band(?:h)?\\s+kar[a-z]*|बंद\\s+कर[\\p{L}\\p{M}]*|bina|बिना|शिवाय|வேண்டாம்|தேவையில்லை|(?:skip|drop|remove|delete|exclude)\\s+(?:kar|kijiye|karo)[a-z]*|chhod(?:o|\\s?do|\\s?den|\\s?dena)|rehne\\s+do|rahne\\s+do)';
+  const NEG_AFTER_HI = ure('^(?:\\s+(?:aur|ya|किंवा|आणि|और|या|மற்றும்|அல்லது)(?:\\s+' + W1 + '){1,3}|(?:\\s+(?!(?:' + STOP + ')(?![\\p{L}\\p{M}\\p{N}_]))' + W1 + '){0,3})\\s+' + NEG_TERM, 'iu');
   const NEG_BEFORE_HI = ure('(?:bina|बिना)\\s+(?:(?!(?:ke|ki|ka|के|की|का)(?![\\p{L}\\p{M}\\p{N}_]))[^\\s,;.!?]+\\s+){0,2}$', 'iu');
-  const HEDGE_HI = ure('shayad|shaayad|shayd|sayad|ho\\s+sakta(?:\\s+hai)?|ho\\s+sakti(?:\\s+hai)?|soch\\s*(?:rah|rh)[\\p{L}]*|soch(?:te|ta|ti)\\s+(?:hain?|hoon|hun|hu)|soch(?:na|ne)\\s+(?:padega|hoga)|dekhna\\s+(?:padega|hoga)|agar\\s+(?:budget|bajat|paise|paisa|samay|time|ho\\s+sake|ho\\s+jaye|ho\\s+jaaye|ho\\s+paye|possible|sambhav)|(?:ho|mil|aa|chal|ban|lag)\\s+(?:jaye|jaaye|jae|sake|paye|jayega)\\s+(?:to|toh)|baad\\s+(?:mein|me|main)|abhi\\s+(?:nahi|nahin|nhi|decide|tay|tai)|filhaal|filhal|(?:decide|tay|tai|pakka|final|confirm)\\s+nahi|pata\\s+nahi|nahi\\s+pata|शायद|हो\\s+सकता\\s+है|हो\\s+सकती\\s+है|सोच\\s+रह[\\p{L}\\p{M}]*|देखना\\s+पड़ेगा|देखना\\s+होगा|अगर\\s+(?:बजट|पैसे|समय|हो\\s+सके|संभव)|बाद\\s+में|पता\\s+नहीं|तय\\s+नहीं|पक्का\\s+नहीं|अभी\\s+नहीं|फिलहाल', 'iu');
-  const WEAK_HI = ure('pata\\s+nahi|nahi\\s+pata|bataunga|bataungi|batayenge|bata\\s+dunga|bata\\s+dungi|batata\\s+hoon|batati\\s+hoon|tay\\s+nahi|decide\\s+nahi|नहीं\\s+पता|पता\\s+नहीं|बताऊंगा|बताऊंगी|बताएंगे', 'iu');
-  const NO_ANSWER = ure('^(?:no|nahi|nahin|nhi|नहीं?)', 'iu');
+  const HEDGE_HI = ure('shayad|shaayad|shayd|sayad|ho\\s+sakta(?:\\s+hai)?|ho\\s+sakti(?:\\s+hai)?|soch\\s*(?:rah|rh)[\\p{L}]*|soch(?:te|ta|ti)\\s+(?:hain?|hoon|hun|hu)|soch(?:na|ne)\\s+(?:padega|hoga)|dekhna\\s+(?:padega|hoga)|agar\\s+(?:budget|bajat|paise|paisa|samay|time|ho\\s+sake|ho\\s+jaye|ho\\s+jaaye|ho\\s+paye|possible|sambhav)|(?:ho|mil|aa|chal|ban|lag)\\s+(?:jaye|jaaye|jae|sake|paye|jayega)\\s+(?:to|toh)|baad\\s+(?:mein|me|main)|abhi\\s+(?:nahi|nahin|nhi|decide|tay|tai)|filhaal|filhal|(?:decide|tay|tai|pakka|final|confirm)\\s+nahi|pata\\s+nahi|nahi\\s+pata|शायद|कदाचित|हो\\s+सकता\\s+है|हो\\s+सकती\\s+है|सोच\\s+रह[\\p{L}\\p{M}]*|देखना\\s+पड़ेगा|देखना\\s+होगा|बघावे\\s+लागेल|अगर\\s+(?:बजट|पैसे|समय|हो\\s+सके|संभव)|बाद\\s+में|नंतर|पता\\s+नहीं|माहिती\\s+नाही|तय\\s+नहीं|पक्का\\s+नहीं|ठरलेले\\s+नाही|पक्के\\s+नाही|अभी\\s+नहीं|फिलहाल|सध्या\\s+नाही|ஒருவேளை|பார்க்கலாம்|தெரியாது', 'iu');
+  const WEAK_HI = ure('pata\\s+nahi|nahi\\s+pata|bataunga|bataungi|batayenge|bata\\s+dunga|bata\\s+dungi|batata\\s+hoon|batati\\s+hoon|tay\\s+nahi|decide\\s+nahi|नहीं\\s+पता|पता\\s+नहीं|बताऊंगा|बताऊंगी|बताएंगे|ठरलेले\\s+नाही|नंतर\\s+सांगतो|தெரியாது', 'iu');
+  const NO_ANSWER = ure('^(?:no|nahi|nahin|nhi|नहीं?|नाही|नको|இல்லை|வேண்டாம்)', 'iu');
   const hedgy = (t) => { const f = folded(t); return HEDGE.test(f) || HEDGE_HI.test(f); };
   /* "iski zaroorat nahi" points back at the item named just before it, so the negation is found after the fact (see extract). */
-  const NEG_PHRASE = '(?:(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\\s+(?:nahi|nahin|nhi|नहीं?)|(?:nahi|nahin|nhi|नहीं?)\\s+(?:chahiye|chahie|chaiye|banana|banwana|karna|rakhna|daalna|चाहिए|चाहिये)|(?:mat|मत)\\s+(?:daalo|dalo|rakho|rakhna|banao|banana|lagao|karo|डालो|रखो|बनाओ)|hata\\s?(?:do|dena|dijiye|o)|hatao|nikal\\s?(?:do|dena)|हटा\\s?(?:दो|दें|दीजिए)|हटाओ|निकाल\\s?(?:दो|दें))';
-  const ANAPH_NEG = '(?:(?:iski|iske|isko|ise|isse|inki|inko|unki|uski|इसकी|इसके|इसको|इसे|इनकी|इनको|उसकी)|(?:ye|yeh|wo|woh|यह|ये|वो|वह)(?:\\s+sab)?)\\s+' + NEG_PHRASE;
-  const RESP_HI = '(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो|डोमेन|होस्टिंग)\\s+(?:bhi\\s+|भी\\s+)?(?:sab\\s+|sara\\s+|saara\\s+|सब\\s+)?(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|mein|aap|tum|client|हम|मैं|मै|आप|तुम)\\s+(?:khud\\s+|hi\\s+|खुद\\s+)?(?:de(?!kh)|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे(?!ख)|भेज|लिख)[\\p{L}\\p{M}]*|(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|aap|हम|मैं|आप)\\s+(?:khud\\s+|hi\\s+)?(?:content|text|matter|photos?|images?|pictures?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|कंटेंट|टेक्स्ट|लोगो|वीडियो)\\s+(?:de|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे|भेज|लिख)[\\p{L}\\p{M}]*';
+  const NEG_PHRASE = '(?:(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत|गरज)\\s+(?:nahi|nahin|nhi|नहीं?|नाही)|(?:nahi|nahin|nhi|नहीं?)\\s+(?:chahiye|chahie|chaiye|banana|banwana|karna|rakhna|daalna|चाहिए|चाहिये)|(?:नाही\\s+)?नको(?:य)?|வேண்டாம்|தேவையில்லை|(?:mat|मत)\\s+(?:daalo|dalo|rakho|rakhna|banao|banana|lagao|karo|डालो|रखो|बनाओ)|hata\\s?(?:do|dena|dijiye|o)|hatao|nikal\\s?(?:do|dena)|हटा\\s?(?:दो|दें|दीजिए)|हटाओ|निकाल\\s?(?:दो|दें)|काढून\\s+टाका|बंद\\s+करा)';
+  const ANAPH_NEG = '(?:(?:iski|iske|isko|ise|isse|inki|inko|unki|uski|इसकी|इसके|इसको|इसे|इनकी|इनको|उसकी|याची|त्याची)|(?:ye|yeh|wo|woh|यह|ये|वो|वह|हे|ते)(?:\\s+sab)?)\\s+' + NEG_PHRASE;
+  const RESP_HI = '(?:content|text|matter|photos?|images?|pictures?|tasveer(?:ein|en)?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो|डोमेन|होस्टिंग|मजकूर|புகைப்படங்கள்|லோகோ)\\s+(?:bhi\\s+|भी\\s+)?(?:sab\\s+|sara\\s+|saara\\s+|सब\\s+|सर्व\\s+)?(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|mein|aap|tum|client|हम|मैं|मै|आप|तुम|आम्ही|मी|तुम्ही|நாங்கள்|நீங்கள்)\\s+(?:khud\\s+|hi\\s+|खुद\\s+|स्वतः\\s+)?(?:de(?!kh)|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे(?!ख)|भेज|लिख|पाठव|देऊ|தருவோம்|அனுப்புவோம்)[\\p{L}\\p{M}]*|(?:hum\\s+log|ham\\s+log|हम\\s+लोग|hum|ham|main|mai|aap|हम|मैं|आप|आम्ही|मी|तुम्ही|நாங்கள்|நீங்கள்)\\s+(?:khud\\s+|hi\\s+)?(?:content|text|matter|photos?|images?|pictures?|tasveer(?:ein|en)?|logo|videos?|domain|hosting|details|data|material|फोटो|इमेज|कंटेंट|टेक्स्ट|लोगो|वीडियो|मजकूर|புகைப்படங்கள்|லோகோ)\\s+(?:de|bhej|likh|provide|upload|share|arrange|handle|manage|host|laa|दे|भेज|लिख|पाठव|தருவோம்|அனுப்புவோம்)[\\p{L}\\p{M}]*';
 
   /* "logo bhej dunga", "photos de denge", "content supply karenge": the client supplies it, with or without "hum". Only listed
      filler words may sit between the thing and the verb, so "logo aap banao, content bhej dunga" leaves the logo as work for you. */
-  const ASSET = '(?:content|text|matter|photos?|images?|pictures?|logo|videos?|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो)';
-  const SUPPLY = '(?:bhej\\s*(?:d[uo]+ng[ai]|denge|dengi)|bhej(?:u|oo)ng[ai]|bhejenge|de\\s*(?:d[uo]+ng[ai]|denge|dengi)|supply\\s+(?:karenge|karung[ai]|kar\\s*(?:d[uo]+ng[ai]|denge))|भेज\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|भेजूंगा|भेजूंगी|भेजेंगे|दे\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|सप्लाई\\s+करेंगे)';
-  const SUPPLY_HI = ASSET + '(?:\\s*(?:,|aur|and|&|और)\\s*' + ASSET + ')*\\s+(?:(?:bhi|sab|sara|saara|main|mai|mein|hum|hum\\s+log|khud|hi|aapko|apko|apna|apni|kal|jaldi|baad\\s+(?:mein|me)|whatsapp\\s+(?:pe|par)|भी|सब|मैं|हम|खुद|आपको|कल)\\s+){0,4}' + SUPPLY;
+  const ASSET = '(?:content|text|matter|photos?|images?|pictures?|tasveer(?:ein|en)?|logo|videos?|details|data|material|फोटो|इमेज|तस्वीरें|कंटेंट|टेक्स्ट|लोगो|वीडियो|मजकूर|புகைப்படங்கள்|லோகோ)';
+  const SUPPLY = '(?:bhej\\s*(?:d[uo]+ng[ai]|denge|dengi)|bhej(?:u|oo)ng[ai]|bhejenge|de\\s*(?:d[uo]+ng[ai]|denge|dengi)|supply\\s+(?:karenge|karung[ai]|kar\\s*(?:d[uo]+ng[ai]|denge))|भेज\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|भेजूंगा|भेजूंगी|भेजेंगे|दे\\s*(?:दूंगा|दूंगी|देंगे|देंगी)|सप्लाई\\s+करेंगे|पाठवू|देऊ|पाठवेन|தருவோம்|அனுப்புவோம்)';
+  const SUPPLY_HI = ASSET + '(?:\\s*(?:,|aur|and|&|और|आणि|மற்றும்)\\s*' + ASSET + ')*\\s+(?:(?:bhi|sab|sara|saara|main|mai|mein|hum|hum\\s+log|khud|hi|aapko|apko|apna|apni|kal|jaldi|baad\\s+(?:mein|me)|whatsapp\\s+(?:pe|par)|भी|सब|मैं|हम|आम्ही|मी|நாங்கள்|खुद|स्वतः|आपको|कल)\\s+){0,4}' + SUPPLY;
 
   /* "will be sharing some photos", "sharing photos" at the start: the client supplies them. "an app for sharing photos" is a feature. */
   const SHARING = /(?:\b(?:we|i)(?:\s*'(?:ll|m|re)|\s+will|\s+shall|\s+am|\s+are)?(?:\s+be)?(?:\s+also)?\s+|^(?:(?:and|also|so)\s+)?(?:(?:will\s+be|am)\s+)?)sharing(?:\s+(?:you|some|a few|the|our|my|all|more))*\s+(?:photos?|pictures?|images?|logo|content|videos?)\b/gi;
 
   /* Hosting and domain: "my own domain", "hosting and the domain", "Hosting aur domain aap dekh lena", "होस्टिंग और डोमेन आप देख लेना".
      The trailing "you handle it" phrase is part of the hit, so "dekh lena" is read as WHO handles it, never as vague wording. */
-  const HOST_HANDLER = '(?:\\s+(?:hum\\s+log|ham\\s+log|hum|ham|हम\\s+लोग|हम)\\s+(?:denge|dengi|karenge|dekh\\s+lenge|sambhal\\s+lenge|sambhaal\\s+lenge|handle\\s+karenge|arrange\\s+karenge|देंगे|करेंगे|देख\\s+लेंगे|संभाल\\s+लेंगे)|\\s+(?:aap|tum|aap\\s+log|you|आप|तुम)\\s+(?:dekh\\s+lena|dekh\\s+lo|dekh\\s+lijiye|dekh\\s+lijiyega|sambhal\\s+lena|sambhaal\\s+lena|handle\\s+kar\\s+lena|handle\\s+karna|देख\\s+लेना|देख\\s+लो|देख\\s+लीजिए|संभाल\\s+लेना|हैंडल\\s+कर\\s+लेना))?';
-  const AND_W = '(?:and|aur|&|plus|ya|or|va|और|व|एवं|या)';
-  const HOSTING = '(?:(?:my|our|your|the\\s+client[\'’]?s)\\s+own\\s+domain(?:\\s+name)?|custom\\s+domain|domain\\s+name|(?:web\\s?)?hosting\\s+' + AND_W + '\\s+(?:the\\s+)?domain(?:\\s+name)?|domain(?:\\s+name)?\\s+' + AND_W + '\\s+(?:the\\s+)?(?:web\\s?)?hosting|(?:web\\s?)?hosting|होस्टिंग\\s*' + AND_W + '\\s*डोमेन|डोमेन\\s*' + AND_W + '\\s*होस्टिंग|होस्टिंग|डोमेन\\s*नेम|अपना\\s+(?:खुद\\s+का\\s+)?डोमेन|apna\\s+(?:khud\\s+ka\\s+)?domain)' + HOST_HANDLER;
-  /* "Do baar changes free", "दो बार बदलाव मुफ़्त": a count of rounds in Hinglish or Hindi. */
-  const REV_NUM = '\\d+|ek|do|teen|char|chaar|paanch|panch|एक|दो|तीन|चार|पांच|पाँच';
-  const REVISIONS_HI = '(?:' + REV_NUM + ')\\s+(?:baar|bar|rounds?|बार|राउंड)\\s+(?:ke\\s+|के\\s+)?(?:changes?|revisions?|badlav|badlaav|edits?|बदलाव|चेंज(?:ेस|es)?|रिविज़न|एडिट)(?:\\s+(?:free|muft|mufat|included|shamil|मुफ़्त|मुफ्त|फ्री|शामिल))?';
+  const HOST_HANDLER = '(?:\\s+(?:humare|hamare|mere|our|my)\\s+paas\\s+(?:hai|hain|आहे)|\\s+(?:आमच्याकडे|माझ्याकडे)\\s+(?:आहे|आहेत)|\\s+(?:hum\\s+log|ham\\s+log|hum|ham|हम\\s+लोग|हम|आम्ही)\\s+(?:denge|dengi|karenge|dekh\\s+lenge|sambhal\\s+lenge|sambhaal\\s+lenge|handle\\s+karenge|arrange\\s+karenge|देंगे|करेंगे|देख\\s+लेंगे|संभाल\\s+लेंगे|बघू|सांभाळू)|\\s+(?:aap|tum|aap\\s+log|you|आप|तुम|तुम्ही|நீங்கள்)\\s+(?:dekh\\s+lena|dekh\\s+lo|dekh\\s+lijiye|dekh\\s+lijiyega|sambhal\\s+lena|sambhaal\\s+lena|handle\\s+kar\\s+lena|handle\\s+karna|देख\\s+लेना|देख\\s+लो|देख\\s+लीजिए|संभाल\\s+लेना|हैंडल\\s+कर\\s+लेना|बघा|सांभाळा|பார்த்துக்கொள்ளுங்கள்))?';
+  const AND_W = '(?:and|aur|&|plus|ya|or|va|और|व|एवं|या|आणि|किंवा|மற்றும்)';
+  const HOSTING = '(?:(?:my|our|your|the\\s+client[\'’]?s)\\s+own\\s+domain(?:\\s+name)?|custom\\s+domain|domain\\s+name|(?:domain|hosting)\\s+(?:(?:humare|hamare|mere|our|my)\\s+paas\\s+(?:hai|hain)|(?:is|are)\\s+with\\s+(?:us|me))|(?:web\\s?)?hosting\\s+' + AND_W + '\\s+(?:the\\s+)?domain(?:\\s+name)?|domain(?:\\s+name)?\\s+' + AND_W + '\\s+(?:the\\s+)?(?:web\\s?)?hosting|(?:web\\s?)?hosting|होस्टिंग\\s*' + AND_W + '\\s*डोमेन|डोमेन\\s*' + AND_W + '\\s*होस्टिंग|होस्टिंग|डोमेन(?:\\s*नेम)?|अपना\\s+(?:खुद\\s+का\\s+)?डोमेन|आमचे\\s+डोमेन|apna\\s+(?:khud\\s+ka\\s+)?domain|ஹோஸ்டிங்(?:\\s*' + AND_W + '\\s*டொமைன்)?|டொமைன்)' + HOST_HANDLER;
+  /* "Do baar changes free", "दो बार बदलाव मुफ़्त", "दोन वेळा बदल मोफत": a count of rounds in Hinglish, Hindi, Marathi, or Tamil. */
+  const REV_NUM = '\\d+|ek|do|teen|char|chaar|paanch|panch|एक|दो|तीन|चार|पांच|पाँच|दोन|तीन|चार|இரண்டு|மூன்று';
+  const REVISIONS_HI = '(?:' + REV_NUM + ')\\s+(?:baar|bar|rounds?|बार|राउंड|वेळा|முறை)\\s+(?:ke\\s+|के\\s+)?(?:changes?|revisions?|corrections?|badlav|badlaav|edits?|बदलाव|बदल|चेंज(?:ेस|es)?|रिविज़न|एडिट|மாற்ற(?:ம்|ங்கள்)|திருத்த(?:ம்|ங்கள்))(?:\\s+(?:free|muft|mufat|included|shamil|मुफ़्त|मुफ्त|मोफत|फ्री|शामिल|இலவசம்))?';
   /* "Approval humare director Mehta ji denge", "अप्रूवल हमारे मैनेजर शर्मा जी देंगे", "Mehta ji approve karenge". */
-  const GIVE_V = '(?:denge|dengi|dega|degi|dete\\s+hain|karenge|karega|karegi|देंगे|देगा|देगी|देते\\s+हैं|करेंगे|करेगा|करेगी)';
-  const APPROVER_HI = '(?:approval|final\\s+approval|sign[- ]?off|अप्रूवल|फाइनल\\s+अप्रूवल)\\s+(?:[^\\s,;.!?।]+\\s+){1,5}?' + GIVE_V + '|(?:[^\\s,;.!?।]+\\s+){1,3}?(?:ji|जी|sir|सर)\\s+(?:approve|sign\\s?off|अप्रूव)\\s+' + GIVE_V;
+  const GIVE_V = '(?:denge|dengi|dega|degi|dete\\s+hain|karenge|karega|karegi|देंगे|देगा|देगी|देते\\s+हैं|करेंगे|करेगा|करेगी|देतील|करतील|देईल|தருவார்|கொடுப்பார்)';
+  const APPROVER_HI = '(?:approval|final\\s+approval|sign[- ]?off|अप्रूवल|फाइनल\\s+अप्रूवल|मंज़ूरी|मंजूरी|मंजुरी|संमती|ஒப்புதல்)\\s+(?:[^\\s,;.!?।]+\\s+){1,5}?' + GIVE_V + '|(?:[^\\s,;.!?।]+\\s+){1,3}?(?:ji|जी|sir|सर)\\s+(?:approve|sign\\s?off|अप्रूव)\\s+' + GIVE_V;
   /* A sentence that already has a client subject ("We will write the text and send the logo by Friday") carries it into "and send ...". */
   const RESP_CONT = re("(?<=\\b(?:and|then|also) )(?:send|provide|share|upload|supply|give)(?: (?!and\\b|but\\b)[\\w'’-]+){0,5}");
   const RESP_SUBJECT = /\b(?:we|i|our team|the client)(?:'ll|’ll| will| can| shall| must| need to| have to| are going to)\b/i;
@@ -416,6 +433,9 @@
     return out;
   }
 
+  const DEFERRED_PHASE = ure('phase\\s*2|second\\s+phase|after\\s+launch|post[- ]?launch|future\\s+phase|next\\s+(?:phase|version|release)|v2|baad\\s+mein|agle\\s+phase|अगले\\s+चरण|बाद\\s+में|पुढच्या\\s+टप्प्यात|அடுத்த\\s+கட்டம்', 'iu');
+  const PAGECOUNT_RANGE = ure('(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|panch|एक|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|दोन|இரண்டு|மூன்று|நான்கு|ஐந்து)\\s+(?:or|ya|या|ते|அல்லது)\\s+(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|panch|एक|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|दोन|இரண்டு|மூன்று|நான்கு|ஐந்து)\\s+(?:pages?|पेज(?:ेस|ों)?|पन्ने|पाने|பக்கங்கள்|பக்கம்)', 'iu');
+
   function extract(text, src) {
     const claims = [];
     const add = (c) => claims.push(Object.assign({ source: src, label: 'Confirmed', origin: 'tool', question: '', readings: [], priority: 50 }, c));
@@ -429,8 +449,11 @@
       const at = (h) => ({ start: s.start + h.i, end: s.start + h.i + h.t.length, quote: h.t });
       const item = (category, key, name, h, priority) => {
         const p = polarity(s.text, h.i, h.i + h.t.length);
+        const cWhole = folded(clauseAround(s.text, h.i, h.i + h.t.length).whole);
+        const deferred = p !== 'negated' && DEFERRED_PHASE.test(cWhole);
         const base = Object.assign({ category, key, field: name, priority }, at(h));
-        if (p === 'plain') add(Object.assign(base, { value: name }));
+        if (deferred) add(Object.assign(base, { deferred: true, priority: Math.max(priority, 49), value: name + ' (Phase 2 / later)', label: 'Unclear', question: 'Should ' + name.toLowerCase() + ' wait for Phase 2 / after launch, or is it needed for launch? You wrote "' + s.text + '"' }));
+        else if (p === 'plain') add(Object.assign(base, { value: name }));
         else if (p === 'negated') add(Object.assign(base, { value: 'Not wanted: ' + name, excluded: true }));
         else add(Object.assign(base, { value: name + ' (not decided)', label: 'Unclear', question: 'Should ' + name.toLowerCase() + ' be part of this project? You wrote "' + s.text + '"' }));
       };
@@ -484,16 +507,16 @@
         refSpans.push([h.i, h.i + clean.length]);
         add({ category: 'Design', key: 'refphrase:' + clean.toLowerCase(), field: 'Reference example', value: '"' + clean + '" needs a link and clear scope', label: 'Unclear', priority: 36, start: s.start + h.i, end: s.start + h.i + clean.length, quote: clean, question: 'For "' + clean + '", can you share the exact link and tell us which parts to follow (layout, colours, features, or tone)?' });
       }
-      for (const h of all(REF_LIKE_NAME, s.text)) {
+      for (const h of merge(all(REF_LIKE_NAME, s.text).filter((x) => !LIST_BEFORE_LIKE.test(s.text.slice(0, x.i))), all(ure(REF_HI), s.text))) {
         const clean = h.t.replace(/[.,;!?)]+$/, '');
-        if (!clean || !free(h.i, clean.length) || LIST_BEFORE_LIKE.test(s.text.slice(0, h.i))) continue;
+        if (!clean || !free(h.i, clean.length)) continue;
         taken.push([h.i, h.i + clean.length]);
         refSpans.push([h.i, h.i + clean.length]);
         add({ category: 'Design', key: 'refphrase:' + clean.toLowerCase(), field: 'Reference example', value: '"' + clean + '" needs a link and clear scope', label: 'Unclear', priority: 36, start: s.start + h.i, end: s.start + h.i + clean.length, quote: clean, question: 'For "' + clean + '", can you share the exact link and tell us which parts to follow (layout, colours, features, or tone)?' });
       }
       for (const list of [[DELIVERABLES, 'Deliverable', 10], [FEATURES, 'Feature', 15], [PLATFORMS, 'Platform', 26]]) {
         for (const [name, pat, hi] of list[0]) {
-          const hits = merge(all(re(pat), s.text), hi ? all(ure(hi), s.text) : []).filter((h) => free(h.i, h.t.length) && !absent(s.text, h.i, h.i + h.t.length) && !(name === 'Logo' && respSpans.some(([a, b]) => h.i < b && h.i + h.t.length > a)));
+          const hits = merge(all(re(pat), s.text), hi ? all(ure(hi), s.text) : []).filter((h) => (list[1] === 'Platform' ? !inRef(h.i, h.t.length) : free(h.i, h.t.length)) && !absent(s.text, h.i, h.i + h.t.length) && !(name === 'Logo' && respSpans.some(([a, b]) => h.i < b && h.i + h.t.length > a)));
           if (!hits.length) continue;
           const h = hits[0];
           if (list[1] === 'Deliverable') taken.push([h.i, h.i + h.t.length]);
@@ -502,8 +525,9 @@
       }
       for (const h of merge(all(PAGECOUNT, s.text), all(ure(PAGECOUNT_HI), s.text))) {
         const p = polarity(s.text, h.i, h.i + h.t.length);
+        const pageRange = PAGECOUNT_RANGE.test(folded(s.text)) || /\b(?:around|about|roughly|or so|\d\s?(?:-|to|se)\s?\d)\b/i.test(folded(s.text));
         add(Object.assign({ category: 'Pages', key: 'pagecount', field: 'Number of pages', value: h.t.replace('-', ' '), priority: 12 }, at(h),
-          p === 'plain' && !/\b(?:around|about|roughly|or so|\d\s?(?:-|to|se)\s?\d)\b/i.test(folded(s.text)) ? {} : { label: 'Unclear', question: 'How many pages exactly? You wrote "' + s.text + '"' }));
+          p === 'plain' && !pageRange ? {} : { label: 'Unclear', question: 'How many pages exactly? You wrote "' + s.text + '"' }));
       }
       for (const h of merge(all(NAMEDPAGE, s.text), all(ure(NAMEDPAGE_HI), s.text))) item('Pages', 'page:' + h.t.toLowerCase().replace(/ pages?$/, ''), h.t.replace(/^./, (x) => x.toUpperCase()), h, 13);
       for (const h of merge(all(EXACT_DATE, s.text), all(ure(EXACT_DATE_HI), s.text))) {
@@ -522,7 +546,8 @@
         if (!HAS_CURRENCY.test(h.t) && ure(COUNT_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length)))) continue;
         /* "20k tak" is a ceiling and "15-20 hazaar" a range, so neither is a firm budget. The cap word must touch the amount:
            in "kal tak 20000" the "tak" belongs to the date. */
-        const soft = /\b(?:around|about|roughly|approx\w*|under|up to|max\w*)\b|\d\s?(?:k|hazaar|hazar|hajar|thousand|lakhs?|lacs?)?\s?(?:-|–|to|se)\s?(?:₹|\$|rs\.?)?\s?\d/i.test(folded(s.text))
+        const soft = /\b(?:around|about|roughly|approx\w*|under|up to|max\w*|between|thinking|stretch)\b|\d\s?(?:k|hazaar|hazar|hajar|thousand|lakhs?|lacs?)?\s?(?:-|–|to|se|ते|அல்லது)\s?(?:₹|\$|rs\.?)?\s?\d/i.test(folded(s.text))
+          || ure('^(?:between|lagbhag|karib|qareeb|takriban|लगभग|करीब|अंदाजे|जवळपास|சுமார்)', 'iu').test(folded(h.t))
           || ure(CAP_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(OVER_AFTER, 'iu').test(folded(s.text.slice(h.i + h.t.length))) || ure(OVER_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(OVER_BEFORE, 'iu').test(folded(h.t).replace(/[\d].*$/, '')) || ure(CAP_BEFORE, 'iu').test(folded(s.text.slice(0, h.i))) || ure(CAP_WORD, 'iu').test(folded(h.t)) || typeof amount(h.t) === 'string';
         const firm = polarity(s.text, h.i, h.i + h.t.length) === 'plain' && !soft;
         add(Object.assign({ category: 'Budget', key: 'budget', field: 'Budget', value: h.t, priority: 22 }, at(h),
@@ -651,6 +676,8 @@
   const isSystem = (line) => { const m = STAMP_AT.exec(line); return !!m && SYSTEM_LINE.test(line.slice(m[0].length)); };
   /* The same text with every chat header turned into spaces, so a timestamp or a sender's phone number is never read as a date or a
      number. The length and every offset are unchanged, which is what keeps quotes verifiable against the original. */
+  /* The client's ECDSA signature lines (CLIENT-TS, CLIENT-DIGEST, CLIENT-SIG, KEY-FP) are random characters, not a request: blanked, same length, so offsets stay exact. */
+  const CLIENT_SIG_LINE = /^\s*(?:CLIENT-(?:TS|DIGEST|SIG)|KEY-FP):/i;
   function maskHeaders(text) {
     const lines = String(text == null ? '' : text).split('\n');
     const heads = lines.map((l) => (isSystem(l) ? null : TS_CHAT.exec(l)));
@@ -658,7 +685,7 @@
     return lines.map((raw, i) => {
       const line = raw.replace(/\r$/, ''), end = raw.slice(line.length), stamp = STAMP_AT.exec(line), head = heads[i];
       let n = 0;
-      if (isSystem(line)) n = line.length;
+      if (isSystem(line) || CLIENT_SIG_LINE.test(line)) n = line.length;
       /* A lone "date, time - Deadline: ..." is something a person typed, not a chat header. */
       else if (head) n = senders === 1 && NON_SPEAKER.test(head[2].trim()) ? 0 : head[0].length;
       else if (stamp && senders) n = stamp[0].length;
@@ -1005,12 +1032,18 @@
     const lines = ['PROJECT BRIEF (draft)', ''];
     for (const [title, cats] of SECTIONS) {
       lines.push(title);
-      const here = live.filter((c) => cats.includes(c.category));
+      const here = live.filter((c) => cats.includes(c.category) && !c.deferred);
       const ok = here.filter((c) => c.label === 'Confirmed');
       for (const c of ok) lines.push('- ' + (c.answers ? c.field + ': ' : '') + c.value + from(c));
       const open = [...new Set(here.filter((c) => c.label !== 'Confirmed').map((c) => c.field))];
       for (const f of open) lines.push('- ' + f + ': To be confirmed');
       if (!ok.length && !open.length) lines.push('- To be confirmed');
+      lines.push('');
+    }
+    const later = live.filter((c) => c.deferred);
+    if (later.length) {
+      lines.push('Phase 2 / Later (not in launch quote)');
+      for (const c of later) lines.push('- ' + c.value + from(c));
       lines.push('');
     }
     const vague = live.filter((c) => c.category === 'Vague wording' && c.label !== 'Confirmed');
@@ -1021,13 +1054,14 @@
   function checklist(state) {
     const live = state.claims.filter((c) => !c.dropped && !c.excluded);
     const work = ['Deliverable', 'Pages', 'Feature', 'Content'];
-    const ok = live.filter((c) => c.label === 'Confirmed' && work.includes(c.category)).map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value + (manual(c) ? ' (manually confirmed, check with client)' : ''));
-    const open = [...new Set(live.filter((c) => c.label !== 'Confirmed' && work.includes(c.category)).map((c) => '[ ] To be confirmed: ' + c.field))];
+    const ok = live.filter((c) => c.label === 'Confirmed' && !c.deferred && work.includes(c.category)).map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value + (manual(c) ? ' (manually confirmed, check with client)' : ''));
+    const open = [...new Set(live.filter((c) => c.label !== 'Confirmed' && !c.deferred && work.includes(c.category)).map((c) => '[ ] To be confirmed: ' + c.field))];
+    const later = live.filter((c) => c.deferred).map((c) => '- ' + c.value);
     const respOk = live.filter((c) => c.label === 'Confirmed' && c.category === 'Responsibility').map((c) => '[ ] ' + (c.answers ? c.field + ': ' : '') + c.value);
     const respOpen = [...new Set(live.filter((c) => c.label !== 'Confirmed' && c.category === 'Responsibility').map((c) => '[ ] To be confirmed: ' + c.value))];
     const resp = respOk.length || respOpen.length ? ['', 'CLIENT RESPONSIBILITIES', ...respOk, ...respOpen] : [];
     const no = state.claims.filter((c) => !c.dropped && c.excluded && c.label === 'Confirmed').map((c) => '- ' + (c.answers ? c.field + ': ' : '') + c.value);
-    return ['DELIVERABLES CHECKLIST', ...(ok.length ? ok : ['(nothing confirmed yet)']), ...open, ...resp, ...(no.length ? ['', 'OUT OF SCOPE (stated by client)', ...no] : [])].join('\n');
+    return ['DELIVERABLES CHECKLIST', ...(ok.length ? ok : ['(nothing confirmed yet)']), ...open, ...resp, ...(later.length ? ['', 'PHASE 2 / LATER (NOT IN LAUNCH QUOTE)', ...later] : []), ...(no.length ? ['', 'OUT OF SCOPE (stated by client)', ...no] : [])].join('\n');
   }
   function message(state, all_) {
     const q = questions(state);
@@ -1129,6 +1163,9 @@
       return { items: items.slice(0, CHG_ITEMS), cost: typeof o.c === 'string' ? flat(o.c, CHG_IMPACT) : '', time: typeof o.t === 'string' ? flat(o.t, CHG_IMPACT) : '' };
     } catch (e) { return null; }
   }
+  /* The change items exactly as the client page lists them, so the client's signature and the freelancer's copy are the same text. */
+  const CHG_LABEL = { added: 'Added', changed: 'Changed', removed: 'Removed from scope' };
+  const changeLines = (chg) => (chg && Array.isArray(chg.items) ? chg.items : []).map((it) => CHG_LABEL[it.type] + ': ' + it.text);
   /* "yes" is a clean approval the Approval Seal accepts; "no" says "not approved", which the Seal refuses. */
   function formatChangeApproval(a) {
     const d = a && a.decision, name = flat(a && a.name, NAME_MAX), note = flat(a && a.note, NOTE_MAX);
@@ -1184,7 +1221,9 @@
   const HOST_OWNER = '(?:my|our|your|own|already|ready|provide[sd]?|providing|arrange[sd]?|arranging|buy|bought|purchase[sd]?|pay|pays|paid|paying|cost|costs|charge[sd]?|extra|separate\\w*|included|excluded|handle[sd]?|handling|manage[sd]?|managing|client[\'’]?s|denge|dengi|karenge|sambhal|sambhaal|dekh|khud|apna|apni|mera|meri|hamara|hamari|tumhara|aapka|aapki|pehle\\s+se|paisa|kharcha|alag|shamil|aap|hum|ham|देंगे|करेंगे|संभाल|देख|खुद|अपना|अपनी|मेरा|मेरी|हमारा|आपका|पहले\\s+से|अलग|शामिल|आप|हम|तुम)';
   function disputeSim(state, hasSeal) {
     const claims = state && Array.isArray(state.claims) ? state.claims : [], sources = state && Array.isArray(state.sources) ? state.sources : [];
-    const live = claims.filter((c) => c && !c.dropped), sealed = hasSeal === true;
+    /* hasSeal: true/false (older callers) or { intact, trustLevel: 'dual-signed-ecdsa' | 'checksum-only' | 'forged-client-sig' }. */
+    const live = claims.filter((c) => c && !c.dropped), trust = hasSeal && typeof hasSeal === 'object' ? hasSeal.trustLevel || '' : '';
+    const forged = trust === 'forged-client-sig', sealed = hasSeal === true || (!!hasSeal && typeof hasSeal === 'object' && hasSeal.intact === true && !forged);
     const proof = (c) => c.label === 'Confirmed' && !c.conflict && c.origin !== 'self' && !c.selfProposed && verify(c, sources);
     const ev = (c, extra) => {
       if (!c) return null;
@@ -1286,9 +1325,12 @@
     {
       const atk = 'Client claims agreed brief never said that';
       const anchor = live.find((c) => proof(c) && (c.category === 'Deliverable' || c.category === 'Feature')) || live.find(proof);
-      if (!sealed) add('postapproval', atk, 'exposed', 'No intact Approval Seal covers this brief, so nothing proves what the client approved. Seal it in step 8 after they approve.', null);
+      const sid = state && state.lastSeal && state.lastSeal.id ? state.lastSeal.id : null;
+      const kind = trust === 'dual-signed-ecdsa' ? 'Dual-Signed (ECDSA P-256)' : 'Checksum only (plain-text approval)';
+      if (forged) add('postapproval', atk, 'exposed', 'The client\'s ECDSA signature on this seal fails verification: Client ECDSA signature does not match this brief. Someone changed the approved summary, decision, cost or timeline after the client signed, or the seal was rebuilt. Do not rely on it.', null);
+      else if (!sealed) add('postapproval', atk, 'exposed', 'No intact Approval Seal covers this brief, so nothing proves what the client approved. Seal it in step 8 after they approve.', null);
       else if (!anchor) add('postapproval', atk, 'exposed', 'The brief is sealed but no point in it is confirmed in the client\'s own words.', null);
-      else add('postapproval', atk, 'shielded', 'The brief is sealed' + (state.lastSeal && state.lastSeal.id ? ' (' + state.lastSeal.id + ')' : '') + ' and its points rest on the client\'s own words, for example ' + said(anchor), ev(anchor, { sealId: state.lastSeal && state.lastSeal.id ? state.lastSeal.id : null }));
+      else add('postapproval', atk, 'shielded', 'The brief is sealed' + (sid ? ' (' + sid + ')' : '') + ' and its points rest on the client\'s own words, for example ' + said(anchor) + (trust ? ' Seal trust: ' + kind + '.' : ''), ev(anchor, { sealId: sid, trustLevel: trust || null }));
     }
     return out;
   }
@@ -1302,10 +1344,11 @@
     const live = state.claims.filter((c) => !c.dropped && c.category !== 'Vague wording');
     const seen = new Set(), line = (c) => ({ field: c.field, value: c.excluded ? c.value.replace(/^Not wanted:\s*/i, '') : c.value, quote: c.origin === 'user' || manual(c) ? '' : flat(c.quote, 200), byUser: c.origin === 'user', manual: manual(c) });
     const uniq = (arr) => arr.filter((x) => { const k = x.field + '|' + x.value; if (seen.has(k)) return false; seen.add(k); return true; });
-    const confirmed = uniq(live.filter((c) => c.label === 'Confirmed' && !c.excluded && !c.conflict).map(line));
+    const confirmed = uniq(live.filter((c) => c.label === 'Confirmed' && !c.excluded && !c.conflict && !c.deferred).map(line));
+    const later = uniq(live.filter((c) => c.deferred).map(line));
     const out = uniq(live.filter((c) => c.label === 'Confirmed' && c.excluded).map(line));
-    const open = [...new Set(state.claims.filter((c) => !c.dropped && (c.label !== 'Confirmed' || c.conflict)).map((c) => (c.conflict ? 'Conflict, not resolved: ' : '') + c.field + (c.question ? ' - ' + flat(c.question, 140) : '')))];
-    return { confirmed, excluded: out, open };
+    const open = [...new Set(state.claims.filter((c) => !c.dropped && !c.deferred && (c.label !== 'Confirmed' || c.conflict)).map((c) => (c.conflict ? 'Conflict, not resolved: ' : '') + c.field + (c.question ? ' - ' + flat(c.question, 140) : '')))];
+    return { confirmed, later, excluded: out, open };
   }
 
   /* Client Answer Link v2: the questions (and, if the sender chooses, a short summary of the draft brief) travel inside the link text;
@@ -1357,7 +1400,7 @@
   /* One short line per confirmed point, in brief order, for the client to read before approving. */
   function briefDigest(state) {
     const out = [];
-    for (const [, cats] of SECTIONS) for (const c of state.claims.filter((x) => !x.dropped && x.label === 'Confirmed' && cats.includes(x.category))) {
+    for (const [, cats] of SECTIONS) for (const c of state.claims.filter((x) => !x.dropped && !x.deferred && x.label === 'Confirmed' && cats.includes(x.category))) {
       const note = manual(c) ? ' (our suggestion, please confirm)' : '';
       out.push(flat(c.excluded || c.value.toLowerCase().startsWith(c.field.toLowerCase()) ? c.value : c.field + ': ' + c.value, SHARE_BL - note.length) + note);
     }
@@ -1734,8 +1777,8 @@
           Devanagari together, and no point was extracted from the request.
        2. Latin script with no English or Hinglish word from the lists below, no Devanagari, no point extracted, and at least two common
           words of Spanish, French, German, Portuguese or Italian. A bare "Hello" or a made-up word is NOT flagged. */
-  const UNSUPPORTED_MESSAGE = 'Language not recognised. Rules support English, Romanized Hinglish and Devanagari Hindi only; other languages are not parsed so nothing is guessed. You can try the optional AI Second Read below with your own Groq key (untested against the live API).';
-  const FOREIGN_SCRIPTS = [['Tamil', 'Tamil'], ['Telugu', 'Telugu'], ['Kannada', 'Kannada'], ['Malayalam', 'Malayalam'], ['Bengali', 'Bengali'], ['Gujarati', 'Gujarati'], ['Gurmukhi', 'Gurmukhi (Punjabi)'], ['Oriya', 'Odia'], ['Sinhala', 'Sinhala'], ['Arabic', 'Arabic'], ['Cyrillic', 'Cyrillic'], ['Greek', 'Greek'], ['Hebrew', 'Hebrew'], ['Thai', 'Thai'], ['Han', 'CJK'], ['Hiragana', 'CJK'], ['Katakana', 'CJK'], ['Hangul', 'CJK'], ['Georgian', 'Georgian'], ['Armenian', 'Armenian']]
+  const UNSUPPORTED_MESSAGE = 'Language not recognised. Rules support English, Romanized Hinglish, Devanagari Hindi, Marathi and Tamil only; other languages are not parsed so nothing is guessed. You can try the optional AI Second Read below with your own Groq key (untested against the live API).';
+  const FOREIGN_SCRIPTS = [['Telugu', 'Telugu'], ['Kannada', 'Kannada'], ['Malayalam', 'Malayalam'], ['Bengali', 'Bengali'], ['Gujarati', 'Gujarati'], ['Gurmukhi', 'Gurmukhi (Punjabi)'], ['Oriya', 'Odia'], ['Sinhala', 'Sinhala'], ['Arabic', 'Arabic'], ['Cyrillic', 'Cyrillic'], ['Greek', 'Greek'], ['Hebrew', 'Hebrew'], ['Thai', 'Thai'], ['Han', 'CJK'], ['Hiragana', 'CJK'], ['Katakana', 'CJK'], ['Hangul', 'CJK'], ['Georgian', 'Georgian'], ['Armenian', 'Armenian']]
     .map(([sc, label]) => ({ label, re: new RegExp('\\p{Script=' + sc + '}', 'gu') }));
   const LATIN_RE = /\p{Script=Latin}/gu, DEVA_RE = /\p{Script=Devanagari}/gu;
   /* Function words only, and none that is also common in Spanish, French, German, Portuguese or Italian (so no "a", "no", "on", "was", "die"). */
@@ -1836,6 +1879,6 @@
     return { text, droppedLines: Math.max(0, whole.split('\n').length - text.split('\n').length), removedNoise, totalChars: whole.length };
   }
 
-  const api = { cleanChatExport, CHAT_MAX_BYTES, unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, maskHeaders, noClient, NO_CLIENT_WARNING, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, bareAnswers, changeSummary, changeFragment, parseChange, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
+  const api = { cleanChatExport, CHAT_MAX_BYTES, unsupportedLang, UNSUPPORTED_MESSAGE, hintLang, questionHint, vagueReadings, snapshot, record, recordSeal, timeline, parseShareHints, disputeSim, disputeScore, polarityAt, isVague, sourceSpans, parseThread, clip, clipWarning, defaultRoles, maskHeaders, noClient, NO_CLIENT_WARNING, unmarkedSpeakers, unresolvedSpeakers, SPEAKER_WARNING, repeatsLast, fold: folded, compare, changeNote, shareFragment, linkWarning, LINK_WARN, parseShare, parseShareBrief, parseChoices, bareAnswers, changeSummary, changeFragment, parseChange, changeLines, formatChangeApproval, quoteRisk, printSections, briefDigest, formatApproval, formatAnswers, audit, MAX, sentences, analyze, applyReply, resolve, questions, verify, unused, brief, checklist, message };
   if (typeof module !== 'undefined') module.exports = api; else root.BriefReady = api;
 })(this);

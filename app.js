@@ -68,6 +68,7 @@
     if (c.origin === 'self') box.append(el('p', { className: 'fine selftag', textContent: 'Speaker Lock (' + (c.speaker || 'You') + '): Proposed by you — not confirmed in the client\'s own words.' }));
     else if (c.origin === 'user') box.append(el('p', { className: 'fine', textContent: 'Added or edited by you. Not confirmed by the client.' }));
     else if (c.byUser) box.append(el('p', { className: 'fine', textContent: 'Label changed by you.' }));
+    if (c.deferred) box.append(el('p', { className: 'fine', textContent: 'Phase 2 / Later: separated from the launch quote unless confirmed for launch.' }));
     if (c.why && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Why flagged: ' + c.why }));
     if (c.readings.length && c.label !== 'Confirmed') box.append(el('p', { className: 'fine', textContent: 'Possible readings (none is assumed):' }), el('ul', { className: 'readings' }, ...c.readings.map((r) => el('li', { textContent: r }))));
     if (c.note) box.append(el('p', { className: 'note', textContent: c.note }));
@@ -118,13 +119,32 @@
     if (!state || !state.lastSeal || !state.lastSeal.id || !state.lastSeal.text || !S || !$('brief')) return false;
     return S.drift(state.lastSeal.text, $('brief').value).length === 0;
   }
+  /* Seal trust, read back from the sealed text itself: client ECDSA signature verified, plain checksum, or a signature that fails. Cached per text. */
+  let trustCache = { text: null, res: null };
+  function sealState() {
+    const L = state && state.lastSeal;
+    if (!L || !L.id || !L.text || !S) return { intact: false, trustLevel: '' };
+    if (trustCache.text !== L.text) trustCache = { text: L.text, res: S.verify(L.text) };
+    const v = trustCache.res, intact = (v.status === 'intact' || v.status === 'different') && sealIntact();
+    return { intact, trustLevel: v.status === 'forged-client-sig' ? S.TRUST_FORGED : v.trustLevel || '', keyFp: v.clientSig && v.clientSig.keyFp || '' };
+  }
+  const TRUST_TEXT = { 'dual-signed-ecdsa': '✓ Cryptographically Client-Signed (ECDSA P-256)', 'checksum-only': '○ Checksum Only (plain-text approval)', 'forged-client-sig': '✗ Client ECDSA signature does not match this brief' };
+  function showTrust() {
+    const b = $('trustbadge');
+    if (!b) return;
+    const t = state && state.lastSeal ? sealState() : null;
+    if (!t || !TRUST_TEXT[t.trustLevel]) { b.textContent = ''; b.hidden = true; b.className = 'trust'; return; }
+    b.textContent = TRUST_TEXT[t.trustLevel] + (t.trustLevel === 'dual-signed-ecdsa' && t.keyFp ? ' · key ' + t.keyFp : '');
+    b.className = 'trust ' + (t.trustLevel === 'dual-signed-ecdsa' ? 'trust-signed' : t.trustLevel === 'checksum-only' ? 'trust-plain' : 'trust-forged');
+    b.hidden = false;
+  }
   function renderDispute() {
     const list = $('disputelist'), score = $('disputescore');
     if (!list || !score) return;
     if (!state) { list.replaceChildren(); score.textContent = ''; return; }
     const dd = $('disputedetails');
     if (dd && !dd.ontoggle) dd.ontoggle = () => { $('disputehint').textContent = dd.open ? 'click to collapse' : 'click to expand'; };
-    const res = B.disputeSim(state, sealIntact()), sc = B.disputeScore(res);
+    const res = B.disputeSim(state, sealState()), sc = B.disputeScore(res);
     score.textContent = sc.headline;
     score.className = 'dscore ' + (sc.shielded === sc.total ? 'dall' : 'dsome');
     list.replaceChildren(...res.map((r) => {
@@ -279,7 +299,7 @@
     say(kept.length ? 'Points updated. Your hand-edited ' + kept.join(' and ') + ' was kept; use "Rebuild from points" to refresh it.' : 'Updated.');
     persist();
   }
-  const clearSeal = () => { if (!$('sealmsg')) return; $('sealmsg').value = ''; $('sealack').checked = false; $('sealopen').hidden = true; $('sealopenlist').replaceChildren(); $('sealstatus').textContent = ''; if ($('sealchain')) { $('sealchain').textContent = ''; $('sealchain').hidden = true; } $('sealout').value = ''; $('sealwrap').hidden = true; $('sealdrift').textContent = ''; $('sealdrift').hidden = true; $('sealcheck').value = ''; $('sealexp').value = ''; $('verdict').replaceChildren(); $('verdict').hidden = true; $('verdict').className = 'point'; };
+  const clearSeal = () => { if (!$('sealmsg')) return; $('sealmsg').value = ''; $('sealack').checked = false; $('sealopen').hidden = true; $('sealopenlist').replaceChildren(); $('sealstatus').textContent = ''; if ($('sealchain')) { $('sealchain').textContent = ''; $('sealchain').hidden = true; } $('sealout').value = ''; $('sealwrap').hidden = true; $('sealdrift').textContent = ''; $('sealdrift').hidden = true; $('sealcheck').value = ''; $('sealexp').value = ''; $('verdict').replaceChildren(); $('verdict').hidden = true; $('verdict').className = 'point'; if ($('trustbadge')) { $('trustbadge').textContent = ''; $('trustbadge').hidden = true; } };
   /* AI Second Read. The key lives only in the password box; it is never put in state, storage, a file or a URL. */
   let aiBlocked = [];
   const renderAI = () => {
@@ -318,8 +338,12 @@
   $('example').onclick = () => loadExample("We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP.");
   const HINGLISH = 'Humein apni dukaan ke liye ek simple website chahiye jisme online order form ho. Photos aur logo hum denge. Blog nahi chahiye. Budget 35 hazaar tak hai. Diwali se pehle chahiye. Teen baar changes free rahenge. Hosting aur domain tum sambhal lena. Approval humare manager Rao ji denge.';
   const HINDI = 'हमें अपने कोचिंग सेंटर के लिए एक आकर्षक वेबसाइट चाहिए जिसमें संपर्क फॉर्म हो। सामग्री हम लोग देंगे। गैलरी नहीं चाहिए। बजट 25 हज़ार रुपये है। 20 जनवरी 2027 तक चाहिए। तीन बार बदलाव मुफ़्त। होस्टिंग और डोमेन आप संभाल लेना। अप्रूवल हमारे डायरेक्टर वर्मा जी देंगे।';
+  const MARATHI = 'आम्हाला आमच्या व्यवसायासाठी एक साधी वेबसाइट पाहिजे ज्यामध्ये बुकिंग आणि संपर्क फॉर्म असेल. फोटो आम्ही देऊ. ब्लॉग नको. बजेट ३५ हजार रुपये आहे. पुढच्या महिन्यात पाहिजे. दोन वेळा बदल मोफत. होस्टिंग आणि डोमेन तुम्ही सांभाळा. मंजुरी आमचे संचालक पाटील साहेब देतील.';
+  const TAMIL = 'எங்களுக்கு ஒரு எளிமையான இணையதளம் வேண்டும், அதில் முன்பதிவு மற்றும் தொடர்பு படிவம் இருக்க வேண்டும். புகைப்படங்கள் நாங்கள் தருவோம். வலைப்பதிவு வேண்டாம். பட்ஜெட் சுமார் 35000 ரூபாய். அடுத்த மாதம் தேவை. இரண்டு முறை மாற்றம் இலவசம். ஹோஸ்டிங் மற்றும் டொமைன் நீங்கள் பார்த்துக்கொள்ளுங்கள்.';
   $('exhi').onclick = () => loadExample(HINGLISH);
   $('exhn').onclick = () => loadExample(HINDI);
+  if ($('exmr')) $('exmr').onclick = () => loadExample(MARATHI);
+  if ($('exta')) $('exta').onclick = () => loadExample(TAMIL);
   const WHATSAPP = '[10/12/2026, 9:14 PM] Ravi: Website chahiye bakery ke liye with online order form.\n[10/12/2026, 9:15 PM] Me: Should we include a blog and mobile app for Rs 60,000?\n[10/12/2026, 9:16 PM] Ravi: Blog nahi chahiye. Budget is Rs 40,000. 5 pages chahiye.';
   $('exwa').onclick = () => loadExample(WHATSAPP);
   $('clear').onclick = () => { demoSession = false; if (tour.on) tourStop('', true); state = null; reset(); for (const id of ['request', 'reply', 'brief', 'checklist', 'message', 'newval', 'later']) $(id).value = ''; $('save').checked = false; persist(); render(); say('Cleared.'); };
@@ -353,6 +377,13 @@
     logged('edit', () => state.claims.push({ id: 'u' + Date.now(), category: $('newcat').value, key: 'user:' + Date.now(), field: $('newcat').value, value: v, label: 'Confirmed', origin: 'user', source: null, start: -1, end: -1, quote: '', readings: [], priority: 50, question: '' }));
     $('newval').value = ''; update();
   };
+  /* The exact lines each client link shows, kept so a signed reply can be checked later. Only the newest few are kept. */
+  function rememberShared(kind, lines) {
+    if (!state || !lines.length) return;
+    const key = lines.join('\n');
+    state.sharedLines = (state.sharedLines || []).filter((x) => !(x.kind === kind && x.lines.join('\n') === key)).concat([{ kind, lines }]).slice(-8);
+    persist();
+  }
   $('clientlink').onclick = async () => {
     const q = B.questions(state), pick = $('allq').checked ? q : q.slice(0, 5);
     const digest = $('withbrief').checked ? B.briefDigest(state) : [];
@@ -360,6 +391,7 @@
     state.sent = pick.map((c) => c.id); persist();
     const url = new URL('client.html', location.href);
     url.hash = B.shareFragment(pick.map((c) => c.question), digest, state.hints ? hintsFor(pick) : null);
+    rememberShared('brief', B.parseShareBrief(url.hash));
     const box = $('linkbox'); box.value = url.href; box.hidden = false;
     const warn = B.linkWarning(box.value.length, 'client', { hints: !!state.hints, brief: digest.length > 0 }), tail = warn ? ' ' + warn : '';
     try { await navigator.clipboard.writeText(box.value); say('Client link copied. Send it to the client; paste their reply in step 4.' + tail); }
@@ -418,6 +450,7 @@
     if (!B.changeSummary(scopeItems).length) { $('scopescore').textContent = 'There is no added, changed or removed item to send.'; return; }
     const url = new URL('client.html', location.href);
     url.hash = B.changeFragment(scopeItems, { cost: $('chgcost').value, time: $('chgtime').value });
+    rememberShared('change', B.changeLines(B.parseChange(url.hash)));
     const box = $('chglinkbox'); box.value = url.href; box.hidden = false;
     const msg = ($('chgcost').value.trim() || $('chgtime').value.trim() ? '' : ' It has no cost or timeline yet: the client will be told to ask.') + (B.linkWarning(box.value.length, 'change') ? ' ' + B.linkWarning(box.value.length, 'change') : '');
     try { await navigator.clipboard.writeText(box.value); $('scopescore').textContent = 'Change approval link copied. Send it to the client.' + msg; }
@@ -449,6 +482,7 @@
       el('h1', { textContent: 'Project brief' }),
       el('p', { className: 'fine', textContent: 'Prepared with BriefReady. Each confirmed point below shows the client\'s own words unless it is marked otherwise.' }),
       el('h2', { textContent: 'Confirmed scope and deliverables' }), P.confirmed.length ? list(P.confirmed, (r) => row(r, '')) : none('Nothing is confirmed yet.'),
+      ...(P.later && P.later.length ? [el('h2', { textContent: 'Phase 2 / Later (excluded from launch quote)' }), list(P.later, (r) => row(r, ''))] : []),
       el('h2', { textContent: 'Explicitly out of scope' }), P.excluded.length ? list(P.excluded, (r) => row(r, 'Not included: ')) : none('Nothing was ruled out.'),
       el('h2', { textContent: 'Open items and assumptions' }), P.open.length ? list(P.open, (t) => el('li', { textContent: t })) : none('Nothing is open.'),
       el('h2', { textContent: 'Approval' })
@@ -461,7 +495,8 @@
         el('p', { textContent: L.quote ? 'Approval sentence: "' + L.quote + '"' : 'Approval sentence: see the sealed brief.' }),
         el('p', { textContent: 'Sealed on ' + (L.date || 'an unrecorded date') + ' (date from the sender\'s computer clock, not proven).' }),
         ...(match.length ? [el('p', { textContent: 'Note: the brief was changed after this seal. Seal again after the client approves the change.' })] : []),
-        el('p', { className: 'fine', textContent: 'The seal number shows the sealed text has not changed since it was sealed. It does not prove who approved it.' })));
+        ...(() => { const t = sealState().trustLevel; return TRUST_TEXT[t] ? [el('p', { textContent: TRUST_TEXT[t] })] : []; })(),
+        el('p', { className: 'fine', textContent: 'The seal number shows the sealed text has not changed since it was sealed. It does not prove who approved it. A client ECDSA signature, where shown, shows the same browser key signed it; it is not an identity check.' })));
     } else kids.push(none('Not sealed yet. No approval has been recorded.'));
     pv.replaceChildren(...kids);
   }
@@ -472,8 +507,8 @@
   };
 
   /* Approval Seal */
-  const SEAL_LABELS = { intact: '✓ Seal intact', altered: '✗ Altered after sealing', different: '! Not the seal you entered', malformed: '○ Not a readable seal' };
-  function showDrift() { driftNote(); renderDispute(); }
+  const SEAL_LABELS = { intact: '✓ Seal intact', altered: '✗ Altered after sealing', different: '! Not the seal you entered', malformed: '○ Not a readable seal', 'forged-client-sig': '✗ Client signature does not match' };
+  function showDrift() { driftNote(); renderDispute(); showTrust(); }
   function driftNote() {
     if (!$('sealdrift') || !S) return;
     if (!state || !state.lastSeal || !state.lastSeal.text) { $('sealdrift').textContent = ''; $('sealdrift').hidden = true; return; }
@@ -496,7 +531,13 @@
     $('sealopen').hidden = !open.length;
     const now = new Date();
     const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-    const res = S.build({ brief: $('brief').value, approval: $('sealmsg').value, open, date, supersedes: state.lastSeal ? state.lastSeal.id : '' });
+    /* A reply signed in the client's browser must verify against a summary this app sent; otherwise nothing is sealed. */
+    let clientLines;
+    if (S.hasClientSig($('sealmsg').value)) {
+      clientLines = S.matchClientLines($('sealmsg').value, state.sharedLines);
+      if (!clientLines) { $('sealstatus').textContent = S.VERDICT_FORGED + '. It does not match any summary or change list that this app sent from this device. Ask the client to approve again from a fresh link, or delete the CLIENT-TS, CLIENT-DIGEST, CLIENT-SIG and KEY-FP lines to seal it as a plain-text approval.'; return; }
+    }
+    const res = S.build({ brief: $('brief').value, approval: $('sealmsg').value, open, date, supersedes: state.lastSeal ? state.lastSeal.id : '', clientLines });
     if (!res.ok) { $('sealstatus').textContent = res.reason; return; }
     state.lastSeal = { id: res.id, text: res.text, quote: res.quote, date };
     state.sealHistory = (state.sealHistory || []).filter((x) => x.id !== res.id);
@@ -505,7 +546,7 @@
     renderTimeline();
     $('sealout').value = res.text;
     $('sealwrap').hidden = false;
-    $('sealstatus').textContent = 'Sealed: ' + res.id + (/Replaces seal:/.test(res.text) ? ' (replaces the earlier seal)' : '') + '. Send this text (or the seal number) so any later change can be spotted.';
+    $('sealstatus').textContent = 'Sealed: ' + res.id + (/Replaces seal:/.test(res.text) ? ' (replaces the earlier seal)' : '') + '. Send this text (or the seal number) so any later change can be spotted.' + (res.clientSig ? ' The client\'s ECDSA P-256 signature verified (key ' + res.clientSig.keyFp + ').' : ' This was a plain-text approval, so the seal is checksum only.');
     renderSealChain();
     showDrift();
     persist();
@@ -523,8 +564,15 @@
     const box = $('verdict');
     box.className = 'point verdict-' + res.status;
     const kids = [el('div', { className: 'head' }, el('span', { className: 'badge', textContent: SEAL_LABELS[res.status] }), res.id ? el('strong', { textContent: res.id }) : '')];
+    const cs = res.clientSig;
     if (res.status === 'intact') {
       kids.push(el('p', { textContent: res.matched ? 'Matches the seal number you entered (' + res.id + '). No character in the sealed text changed after sealing.' : 'This text matches its own seal (' + res.id + '), but anyone can reseal an edited text. Also enter the seal number the client was sent to confirm they match.' }));
+      kids.push(el('p', { className: 'trust ' + (res.trustLevel === 'dual-signed-ecdsa' ? 'trust-signed' : 'trust-plain'), textContent: res.trustLevel === 'dual-signed-ecdsa' ? TRUST_TEXT[res.trustLevel] + ' · ' + res.trustLabel : TRUST_TEXT[res.trustLevel] }));
+      if (cs && cs.ok) kids.push(el('p', { className: 'fine', textContent: 'Signed ' + cs.signedAt + ' by browser key ' + cs.keyFp + ' for ' + cs.decision + (cs.name ? ', name typed: ' + cs.name : '') + (cs.cost ? ', agreed cost: ' + cs.cost : '') + (cs.time ? ', agreed timeline: ' + cs.time : '') + '. The signature covers the summary lines the client saw, the decision, name, cost, timeline and time.' }));
+    } else if (res.status === 'forged-client-sig') {
+      kids.push(el('p', { textContent: res.verdict + '. This text matches its own SHA-256, but anyone can recompute that after editing: the client\'s ECDSA signature is what an edit cannot recompute.' }),
+        el('p', { className: 'fine', textContent: res.reason }),
+        el('p', { className: 'trust trust-forged', textContent: TRUST_TEXT['forged-client-sig'] }));
     } else if (res.status === 'altered') {
       kids.push(el('p', { textContent: 'This text was altered after sealing (text hashes to ' + res.actualId + ', seal says ' + res.id + ').' }));
       if (Array.isArray(res.tamperLines) && res.tamperLines.length) {
@@ -536,16 +584,28 @@
     } else {
       kids.push(el('p', { textContent: res.reason || 'Paste the complete sealed brief including the SEAL and SHA-256 lines.' }));
     }
-    kids.push(el('p', { className: 'fine', textContent: 'A seal only shows the text was not changed after sealing; it does not prove who sent the approval.' }));
+    kids.push(el('p', { className: 'fine', textContent: cs && cs.ok ? 'The ECDSA signature shows that one browser key signed exactly this text and that it was not edited afterwards. The key lives on the client\'s device or link session; it is not a government or Aadhaar identity.' : 'A plain seal only shows the text was not changed after sealing; it does not prove who sent the approval.' }));
     box.replaceChildren(...kids);
     box.hidden = false;
   };
 
   /* Benchmark: scoring and report text come from bench.js, the same file tests/benchmark.js uses. */
   $('benchrun').onclick = () => {
-    const out = $('benchout');
-    try { const res = window.BriefReadyBench.run(B); out.value = window.BriefReadyBench.format(res); out.hidden = false; $('benchcopy').hidden = false; $('benchsummary').textContent = window.BriefReadyBench.summary(res); }
-    catch (e) { out.hidden = true; $('benchsummary').textContent = 'Benchmark could not run: ' + e.message; }
+    const out = $('benchout'), ab = $('benchablation');
+    try {
+      const res = window.BriefReadyBench.run(B);
+      out.value = window.BriefReadyBench.format(res); out.hidden = false; $('benchcopy').hidden = false; $('benchsummary').textContent = window.BriefReadyBench.summary(res);
+      if (ab && window.BriefReadyBench.ablation) {
+        const rows = window.BriefReadyBench.ablation(B, null, res);
+        const tbl = el('table', { className: 'ablation-table' },
+          el('thead', {}, el('tr', {}, ...['Configuration', 'Precision', 'Recall', 'F1', 'Overconfident', 'Evidence Lock'].map((h) => el('th', { textContent: h })))),
+          el('tbody', {}, ...rows.map((x) => el('tr', {},
+            el('td', { textContent: x.system }), el('td', { textContent: window.BriefReadyBench.pct(x.precision) }), el('td', { textContent: window.BriefReadyBench.pct(x.recall) }),
+            el('td', { textContent: window.BriefReadyBench.pct(x.f1) }), el('td', { textContent: String(x.overconfident) }), el('td', { textContent: window.BriefReadyBench.pct(x.lockRate) })))));
+        ab.replaceChildren(el('p', { className: 'fine', textContent: 'Evidence Gate ablation across the same 50 cases:' }), tbl);
+        ab.hidden = false;
+      }
+    } catch (e) { out.hidden = true; if (ab) ab.hidden = true; $('benchsummary').textContent = 'Benchmark could not run: ' + e.message; }
   };
 
   /* Guided tour. Every step clicks BriefReady's own buttons and then reads the result back from the page, so nothing shown is a picture or a script
@@ -561,6 +621,35 @@
   function tourSpot(...nodes) { for (const n of tour.spots) n.classList.remove('tour-spot'); tour.spots = nodes.filter(Boolean); for (const n of tour.spots) n.classList.add('tour-spot'); }
   function tourAskReset() { clearTimeout(tour.timer); tour.ask = false; $('tourbtn').textContent = TOUR_LABEL; }
 
+  /* Step 5 extra: a client-signed approval is made with a fresh one-time key, sealed, then a signed line is edited and the text re-sealed with a
+     new SHA-256 (what a cheater can do). The real verify() is run on it, and the banner shows its verdict. Skipped where crypto.subtle is missing. */
+  const CRYPTO_NOTE = ' Re-sealing: if someone also edits a client-signed approval and recomputes the SHA-256, the new seal looks valid but ';
+  let cryptoRun = 0;
+  const bannerAdd = (run, extra) => { if (run === cryptoRun && tour.on && tour.step === 5) $('tourtext').textContent = $('tourtext').textContent.split(CRYPTO_NOTE)[0] + CRYPTO_NOTE + extra; };
+  async function tourCryptoDemo() {
+    const run = ++cryptoRun;
+    try {
+      if (!S || !S.canSign() || !state) return;
+      bannerAdd(run, 'the client\'s ECDSA signature is being checked…');
+      const lines = B.briefDigest(state), reply = B.formatApproval({ decision: 'yes', name: 'Demo client' });
+      const signed = await S.signClientApproval({ reply, brief: lines }, await S.generateClientKeyPair());
+      const now = new Date(), date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+      const good = S.build({ brief: $('brief').value, approval: reply + '\n\n' + signed.block, open: [], date, clientLines: lines });
+      if (!good.ok) { bannerAdd(run, 'the demo signature could not be sealed here.'); return; }
+      /* The cheat: edit a signed summary line (the first money or date, else the first line), then recompute SHA-256 and the seal number. */
+      const rows = good.text.split('\n'), head = rows.findIndex((l) => l === 'CLIENT-SIGNED SUMMARY (lines the client saw when signing)');
+      let at = rows.findIndex((l, i) => i > head && /^- /.test(l) && /\d/.test(l));
+      if (at < 0) at = head + 1;
+      rows[at] = /Rs 40,000/.test(rows[at]) ? rows[at].replace('Rs 40,000', 'Rs 99,000') : rows[at] + ' (edited)';
+      const body = S.canon(rows.slice(0, rows.findIndex((l) => /^SEAL BR-/.test(l))).join('\n')), h = S.sha256(body);
+      const forged = body + '\n\nSEAL ' + S.sealId(h) + '\nSHA-256 ' + h;
+      const sha = S.verify(forged), plain = S.verify(good.text);
+      bannerAdd(run, sha.status === 'forged-client-sig'
+        ? 'the client\'s ECDSA signature does not match: "' + sha.verdict + '". The honest seal shows "' + plain.trustLabel + '" (key ' + plain.clientSig.keyFp + ').'
+        : 'the check unexpectedly reported "' + sha.status + '".');
+    } catch (e) { bannerAdd(run, 'the live signature demo could not run in this browser (' + (e && e.message ? e.message : 'error') + ').'); }
+  }
+
   /* What each step does to the real page. */
   const TOUR_ACT = [null,
     () => { $('exwa').click(); },
@@ -573,7 +662,7 @@
       if (!$('sealopen').hidden && !$('sealack').checked) { $('sealack').checked = true; $('seal').click(); }
       if ($('disputedetails')) $('disputedetails').open = true;
     },
-    () => { $('sealcheck').value = $('sealout').value.replace('Rs 40,000', 'Rs 99,000'); $('verify').click(); },
+    () => { $('sealcheck').value = $('sealout').value.replace('Rs 40,000', 'Rs 99,000'); $('verify').click(); tourCryptoDemo(); },
     () => { $('later').value = TOUR_LATER; $('compare').click(); buildPrint(); }
   ];
   /* What the banner says and what it points at, always read from the page after the step ran. */
@@ -601,8 +690,8 @@
     },
     () => {
       const li = $('verdict').querySelector('.tamperlist li');
-      return { title: 'Tamper Spotlight', spots: [$('verdict'), $('sealcheck')], scroll: () => $('verdict').scrollIntoView({ block: 'center', behavior: 'smooth' }),
-        text: 'Changed Rs 40,000 to Rs 99,000 in "Check a seal" and ran Check seal: ' + ($('verdict').querySelector('.badge') || { textContent: '' }).textContent + '. Tamper Spotlight: ' + (li ? li.textContent : 'no line pinpointed') + '.' };
+      return { title: 'Tamper Spotlight + client ECDSA', spots: [$('verdict'), $('sealcheck')], scroll: () => $('verdict').scrollIntoView({ block: 'center', behavior: 'smooth' }),
+        text: 'Changed Rs 40,000 to Rs 99,000 in "Check a seal" and ran Check seal: ' + ($('verdict').querySelector('.badge') || { textContent: '' }).textContent + '. Tamper Spotlight: ' + (li ? li.textContent : 'no line pinpointed') + '.' + CRYPTO_NOTE + (S && S.canSign() ? 'a fresh one-time key is signing a demo approval…' : 'this browser has no Web Crypto, so the live signature demo is skipped.') };
     },
     () => ({ title: 'Scope Change Guard + PDF', spots: [$('scopescore'), $('scopeout'), $('printbtn')], scroll: () => $('scopescore').scrollIntoView({ block: 'start', behavior: 'smooth' }),
       text: 'Scope Change Guard: ' + $('scopescore').textContent + ' Each item has Cost: and Timeline: prompts for you to fill in; it never prices. Print / Save Client PDF is ready in Step 8. Exit tour keeps this demo open to explore.' })
@@ -659,6 +748,7 @@
     if (!st.claims.every((c) => isObj(c) && LABELS.includes(c.label) && typeof c.field === 'string' && typeof c.value === 'string' && typeof c.category === 'string' && Array.isArray(c.readings))) return false;
     if (st.thread !== undefined && !(isObj(st.thread) && Array.isArray(st.thread.speakers) && isObj(st.thread.roles))) return false;
     if (st.lastSeal !== undefined && st.lastSeal !== null && !(isObj(st.lastSeal) && typeof st.lastSeal.id === 'string' && typeof st.lastSeal.text === 'string')) return false;
+    if (st.sharedLines !== undefined && !(Array.isArray(st.sharedLines) && st.sharedLines.every((x) => isObj(x) && Array.isArray(x.lines) && x.lines.every((l) => typeof l === 'string')))) return false;
     for (const k of Object.keys(edited)) {
       if (saved.edited[k] !== undefined && typeof saved.edited[k] !== 'boolean') return false;
       if (saved.text[k] !== undefined && typeof saved.text[k] !== 'string') return false;

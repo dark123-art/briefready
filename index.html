@@ -37,10 +37,12 @@
       <span id="samplelabel" class="rowlabel">Or load a sample:</span>
       <button id="exhi">Hinglish example</button>
       <button id="exhn">Hindi example</button>
+      <button id="exmr">Marathi example</button>
+      <button id="exta">Tamil example</button>
       <button id="exwa">WhatsApp chat example</button>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
-    <p class="fine">The rule-based review runs in this browser and sends nothing anywhere. Your text leaves this page only if you open "AI Second Read" and click its Run button. English, Romanized Hinglish and Devanagari Hindi requests are supported.</p>
+    <p class="fine">The rule-based review runs in this browser and sends nothing anywhere. Your text leaves this page only if you open "AI Second Read" and click its Run button. English, Romanized Hinglish, Devanagari Hindi, Marathi and Tamil requests are supported.</p>
   </section>
 
   <div id="results" hidden>
@@ -197,7 +199,7 @@
 
     <section class="card" aria-labelledby="h-seal">
       <h2 id="h-seal">8. Approval Seal: freeze the brief after approval</h2>
-      <p class="fine">After the client approves, paste their message to attach a seal number to the brief, the approval message and any open items. The seal does not prove who sent the message; it only shows the text was not changed after sealing.</p>
+      <p class="fine">After the client approves, paste their message to attach a seal number to the brief, the approval message and any open items. A plain-text seal does not prove who sent the message; it only shows the text was not changed after sealing. If the client approved from your BriefReady link, their reply also carries a digital signature (ECDSA P-256) made in their browser, which stays checkable even if someone re-seals an edited brief.</p>
       <p class="fine">In plain words: this is a tamper-evident stamp on the final brief. Paste the client's approval to seal it, send them the seal number, and later use Check a seal to see whether the wording changed.</p>
       <label class="sr" for="sealmsg">Client's approval message</label>
       <textarea id="sealmsg" rows="3" maxlength="5000" placeholder="Example: Looks good, approved. Please start!"></textarea>
@@ -209,6 +211,7 @@
       <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button><button id="printbtn">Print / Save Client PDF</button><button id="exportcase" type="button">Export case file</button></div>
       <p id="sealstatus" role="status" aria-live="polite" class="fine"></p>
       <p id="sealchain" class="fine" hidden></p>
+      <p id="trustbadge" class="trust" role="status" aria-live="polite" hidden></p>
       <div id="sealwrap" hidden>
         <label for="sealout">Sealed brief (send this full text, or keep a copy)</label>
         <textarea id="sealout" rows="12" readonly></textarea>
@@ -233,6 +236,7 @@
     <p class="fine">Runs the rules engine (no AI, no network) on 50 requests in English, Romanized Hinglish and Devanagari Hindi that were labelled by hand, and shows how many points it found, missed or wrongly added. The same file (<code>bench.js</code>) runs in Node with <code>node tests/benchmark.js</code>, so both give the same numbers.</p>
     <div class="row"><button id="benchrun" class="primary">Run benchmark</button><button id="benchcopy" data-copy="benchout" hidden>Copy report</button></div>
     <p id="benchsummary" role="status" aria-live="polite"></p>
+    <div id="benchablation" class="ablation-wrap" hidden></div>
     <label class="sr" for="benchout">Benchmark report</label>
     <textarea id="benchout" rows="18" readonly hidden></textarea>
   </section>
