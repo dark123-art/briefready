@@ -113,3 +113,15 @@ html.touring .source{top:var(--tourh,180px);max-height:calc(100vh - var(--tourh,
 #quickbox{margin-bottom:10px}#quickbox summary{padding:11px 0;font-weight:700}#quickbox input{width:100%}
 #numberbox{margin-top:8px}#numberbox p{margin:0}#numberbox ol{margin:6px 0;padding-left:22px}#numberbox li{margin:4px 0;overflow-wrap:anywhere}
 #numberbox button{min-height:44px;white-space:normal}
+
+/* Phones and narrow windows: a long link or unbroken word wraps instead of widening the page. Desktop is unchanged. */
+@media screen and (max-width:800px){
+  body{overflow-wrap:anywhere}
+  .cols,.cols.even{grid-template-columns:minmax(0,1fr)}
+  .cols>*,.point,#verdict,#threadbar,.choice,.choice span,#sealout,.head,code{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
+/* Phones: every control is at least 44px tall. */
+@media screen and (max-width:640px){
+  button,select,summary,a.btn,.small,.rolechip,button.quote,input:not([type=checkbox]):not([type=radio]):not([type=file]),label.check{min-height:44px}
+  label.check{align-items:center}
+}

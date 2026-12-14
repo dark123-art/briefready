@@ -52,3 +52,11 @@ function check(items, dir) {
   return { checked: items.length, tests: tests.length, found, shared4 };
 }
 module.exports = { check, literals, norm };
+
+/* Command line: check the benchmark requests against the unit-test strings, the same check tests/benchmark.js runs. */
+if (require.main === module) {
+  const r = check(require('../bench.js').CASES.map((c) => ({ id: c.id, text: c.text })), __dirname);
+  console.log(r.checked + ' benchmark requests compared with ' + r.tests + ' quoted strings in tests/*.test.js: ' + r.found.length + ' duplicates.');
+  for (const f of r.found) console.log('  DUPLICATE ' + f.id + ' (' + f.file + '): ' + f.why);
+  if (r.found.length) process.exit(1);
+}

@@ -347,6 +347,37 @@ const url = (f, hash) => 'file://' + path.join(root, f) + (hash ? '#' + hash : '
     ok(await page.locator('#tourbar').isHidden() || (await stepText()) === 'Step 1 of 6', 'tour can be started again');
     if (await page.locator('#tourbar').isVisible()) await page.locator('#tourexit').click();
     report.push(name + ' index: guided tour Steps 1-6, Restart and Exit checked');
+    /* Phone: a WhatsApp thread with a very long link, a sealed brief and a tamper verdict, all open at once. */
+    if (vp.width <= 640) {
+      const small = async (label) => {
+        const list = await page.evaluate(() => [...document.querySelectorAll('button, select, summary, a.btn, input:not([type=checkbox]):not([type=radio]):not([type=file]), label.check, label.choice')]
+          .filter((e) => e.getClientRects().length && !e.closest('#printview') && e.getBoundingClientRect().height < 43.5).map((e) => e.id || e.textContent.slice(0, 20)));
+        report.push(name + ' ' + label + ': ' + list.length + ' controls under 44px'); ok(!list.length, label + ' controls under 44px: ' + list.slice(0, 8).join(', '));
+      };
+      const fits = async (label) => {
+        const w = await page.evaluate(() => document.documentElement.scrollWidth);
+        report.push(name + ' ' + label + ': page width ' + w + 'px on a ' + vp.width + 'px screen'); ok(w <= vp.width, label + ' is ' + w + 'px wide');
+      };
+      const long = 'x'.repeat(300);
+      await page.goto(url('index.html'));
+      await page.locator('#request').fill('[10/12/2026, 9:14 PM] Bartholomew Vanderschmidt: Website like https://example.com/' + long + ' please. Budget Rs 40,000.\n[10/12/2026, 9:15 PM] Me: Add a blog ' + long + '?');
+      await page.locator('#go').click();
+      await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+      await page.locator('#sealsample').click(); await page.locator('#seal').click();
+      if (await page.locator('#sealopen').isVisible()) { await page.locator('#sealack').check(); await page.locator('#seal').click(); }
+      const sealed = await page.locator('#sealout').inputValue();
+      await page.locator('#sealcheck').fill(sealed.replace('40,000', '99,000')); await page.locator('#verify').click();
+      ok(await page.locator('#threadbar').isVisible() && await page.locator('#sealout').isVisible() && /Altered after sealing/.test(await page.locator('#verdict').textContent()), 'thread, seal and tamper verdict are all open');
+      await fits('index with thread, seal and verdict'); await small('index with thread, seal and verdict');
+      /* A chat whose sender name is too long to be read as a header, with a long link: this one widened the whole page. */
+      await page.goto(url('index.html'));
+      await page.locator('#request').fill('[10/12/2026, 9:14 PM] Bartholomew Vanderschmidt-Okonkwo Raghunathan: Website like https://example.com/' + long + ' please. Budget Rs 40,000\n[10/12/2026, 9:15 PM] Me: blog ' + long + '?');
+      await page.locator('#go').click();
+      await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+      await fits('index with a long unbroken chat'); await small('index with a long unbroken chat');
+      await page.goto(url('client.html', E.shareFragment(qs, [long])));
+      await fits('client with a long token'); await small('client with a long token');
+    }
     await ctx.close();
   }
   await browser.close();
