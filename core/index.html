@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.groq.com; img-src 'self' data:">
+<title>BriefReady: no quote, no claim</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>BriefReady</h1>
+  <p>Paste a project request. See what is confirmed, what is unclear and what is missing. <strong>No quote, no claim.</strong></p>
+  <p class="fine">Not sure where to start? Click "Try an example" to see a full review in about 10 seconds.</p>
+  <p class="tourcta"><button id="tourbtn" class="primary" type="button">Watch the 60-second tour</button> <span class="fine">Six steps on a demo WhatsApp chat. Skip it any time.</span></p>
+</header>
+<div id="tourbar" class="tourbar" role="region" aria-label="60-second tour" hidden>
+  <div class="row tourrow"><strong id="tourstep">Step 1 of 6</strong><button id="tournext" class="primary" type="button">Next step</button><button id="tourrestart" type="button">Restart</button><button id="tourexit" type="button">Exit tour</button></div>
+  <p id="tourtext" class="tourtext" role="status" aria-live="polite"></p>
+</div>
+<main>
+  <p id="starthere" class="start">Start here — no login or account needed.</p>
+  <section class="card" aria-labelledby="h-in">
+    <h2 id="h-in">1. Paste the client's request</h2>
+    <label for="request" class="sr">Project request</label>
+    <textarea id="request" rows="5" placeholder="Example: We need a modern website for our bakery with an order form. We'll send photos. Need it ASAP."></textarea>
+    <div class="row">
+      <button id="go" class="primary">Review request</button>
+      <button id="example">Try an example</button>
+      <button id="clear">Clear all</button>
+      <button id="importcase" type="button">Import case file</button><input type="file" id="importfile" accept=".json,application/json" hidden aria-label="Case file to import">
+      <button id="chatbtn" type="button">Import WhatsApp .txt</button><input type="file" id="chatfile" accept=".txt,text/plain" hidden aria-label="WhatsApp chat export to import">
+      <label class="check"><input type="checkbox" id="save"> Save on this device</label>
+    </div>
+    <div class="row samples" role="group" aria-labelledby="samplelabel">
+      <span id="samplelabel" class="rowlabel">Or load a sample:</span>
+      <button id="exhi">Hinglish example</button>
+      <button id="exhn">Hindi example</button>
+      <button id="exmr">Marathi example</button>
+      <button id="exta">Tamil example</button>
+      <button id="exwa">WhatsApp chat example</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="fine">The rule-based review runs in this browser and sends nothing anywhere. Your text leaves this page only if you open "AI Second Read" and click its Run button. English, Romanized Hinglish, Devanagari Hindi, Marathi and Tamil requests are supported.</p>
+  </section>
+
+  <div id="results" hidden>
+    <div class="cols">
+      <section class="card source" aria-labelledby="h-src">
+        <h2 id="h-src">Original wording</h2>
+        <div id="sources"></div>
+        <p class="fine legend"><span class="lg-ok">Confirmed</span> · <span class="lg-excl">Not wanted</span> · <span class="lg-unclear">Unclear</span> · <span class="lg-self">Proposed by you</span>. Click any phrase to jump to its point.</p>
+        <h3>Sentences not used</h3>
+        <ul id="unused"></ul>
+      </section>
+      <section class="card" aria-labelledby="h-rev">
+        <h2 id="h-rev">2. Review each point</h2>
+        <p id="langnotice" class="note langnotice" role="status" aria-live="polite" hidden></p>
+        <div id="threadbar" class="point threadbar" hidden></div>
+        <div id="quoterisk" class="point risk" role="status" aria-live="polite">
+          <details id="riskdetails">
+            <summary><span id="risksummary"></span></summary>
+            <div id="riskbody"></div>
+          </details>
+        </div>
+        <section id="disputesim" class="point dispute" aria-labelledby="h-dispute">
+          <h3 id="h-dispute" class="sr">Stress-test against 6 common disputes</h3>
+          <details id="disputedetails">
+            <summary>Dispute Stress-Test · <span id="disputescore" class="dscore" role="status" aria-live="polite"></span> — <span id="disputehint">click to expand</span></summary>
+            <ul id="disputelist" class="dlist"></ul>
+            <p class="fine">Each check uses only the client's own confirmed words (and, for the last one, an intact Approval Seal). It does not price the work or guess dates.</p>
+          </details>
+        </section>
+        <p id="counts"></p>
+        <div id="points"></div>
+        <details>
+          <summary>Add a point yourself</summary>
+          <div class="row">
+            <label class="sr" for="newcat">Type</label>
+            <select id="newcat"><option>Deliverable</option><option>Pages</option><option>Feature</option><option>Content</option><option>Date</option><option>Budget</option></select>
+            <label class="sr" for="newval">Detail</label>
+            <input id="newval" maxlength="200" placeholder="Detail you want to add">
+            <button id="add">Add</button>
+          </div>
+        </details>
+        <details id="tldetails" class="tlbox">
+          <summary id="h-tl">Scope Evolution Timeline</summary>
+          <p class="fine">How the brief changed, oldest first: the request or chat, each client reply, adopted scope changes, your own edits and each seal. A client reversal shows as Conflicted until you choose which statement stands.</p>
+          <ol id="timeline" class="timeline"></ol>
+        </details>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="h-ai">
+      <h2 id="h-ai">AI Second Read (optional, off by default) <span class="exptag">experimental, untested against live Groq API</span></h2>
+      <details id="aibox">
+        <summary>Ask an AI to look for points the rules missed (experimental)</summary>
+        <p class="note"><strong>Privacy:</strong> nothing is sent unless you click "Run AI Second Read". When you do, the original request text and your own Groq API key are sent from this browser straight to api.groq.com. BriefReady has no server and never sees them. The key is kept only in the box below, in this tab's memory: it is not saved to this device, a file or a link, and it disappears when you close or reload the page. Do not use it for a request you are not allowed to share with a third party.</p>
+        <label for="aikey">Your Groq API key</label>
+        <input id="aikey" type="password" autocomplete="off" spellcheck="false" maxlength="220" placeholder="gsk_...">
+        <label class="check"><input type="checkbox" id="aiok"> I understand the request text will be sent to Groq when I click Run</label>
+        <div class="row"><button id="airun" class="primary" disabled>Run AI Second Read</button><button id="aiforget">Forget key</button></div>
+        <p id="aistatus" role="status" aria-live="polite" class="fine"></p>
+        <p class="fine">The AI can only suggest. A suggestion is kept only if its quote is found exactly in the client's words, its numbers are in the quote, and the Invention Detector finds no contradiction. Even then it is marked "AI-suggested" and is Confirmed only when nothing is vague, hedged or reworded; otherwise it stays Unclear. Suggestions are checked against the first request only.</p>
+        <h3 id="h-blocked">AI Guesses Blocked by Invention Detector</h3>
+        <p id="aiblockedcount" class="fine" role="status"></p>
+        <div id="aiblocked"></div>
+      </details>
+    </section>
+
+    <section class="card" aria-labelledby="h-q">
+      <h2 id="h-q">3. Questions for the client</h2>
+      <label class="check"><input type="checkbox" id="allq"> Include all questions (default: top 5)</label>
+      <label class="sr" for="message">Questions to send</label>
+      <textarea id="message" rows="9"></textarea>
+      <label class="check"><input type="checkbox" id="withbrief"> Add a short summary of the draft brief, so the client can approve it on their phone</label>
+      <label class="check"><input type="checkbox" id="hints"> Hinglish/Hindi client hints (shown under each question in the client link)</label>
+      <p id="hintsuggest" class="fine" hidden></p>
+      <div id="hintwrap" hidden>
+        <p class="fine">Preview of what the client will see. Fixed translations, not checked by a professional translator; the English question is the one that counts. "Copy questions" stays English only.</p>
+        <ul id="hintpreview" class="readings"></ul>
+      </div>
+      <div class="row"><button class="primary" data-copy="message">Copy questions</button><button id="clientlink">Copy client link</button></div>
+      <input id="linkbox" readonly hidden aria-label="Client link">
+      <p class="fine">The client link opens these questions as a simple form on a phone. The questions are inside the link, so nothing is stored. The client sends their answers back as a message, and you paste it into step 4. The link uses the questions as generated, not your hand edits. If you add the summary, the client form also shows an optional "I approve this draft" choice; their yes, or their request for changes, comes back in the same message.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h-rep">
+      <h2 id="h-rep">4. Paste the client's reply</h2>
+      <details id="quickbox">
+        <summary>Answer Step 3's questions here (no numbers to type)</summary>
+        <p class="fine">Enter only what the client actually said, and leave the rest blank. The numbers are added for you.</p>
+        <div id="quicklist"></div>
+        <div class="row"><button type="button" id="quickfill">Put these answers in the reply box</button></div>
+      </details>
+      <label class="sr" for="reply">Client reply</label>
+      <textarea id="reply" rows="5" placeholder="1. Five pages&#10;2. 20 January 2027"></textarea>
+      <p class="fine">Start each answer with its question number from Step 3 (1., 2., ...). A letter such as a) needs the number too. Short lines pasted without numbers are paired with the questions for you to check first.</p>
+      <div class="row"><button id="apply" class="primary">Apply reply</button></div>
+      <p id="replynote" class="note" role="status" aria-live="polite" hidden></p>
+      <div id="numberbox" class="note" hidden>
+        <p id="numbermsg" role="status" aria-live="polite"></p>
+        <ol id="numberlist"></ol>
+        <div class="row"><button type="button" id="numberlines" class="primary"></button><button type="button" id="applyasis">These are not answers: apply as written</button></div>
+      </div>
+    </section>
+
+    <div class="cols even">
+      <section class="card" aria-labelledby="h-b">
+        <h2 id="h-b">5. Editable brief</h2>
+        <label class="sr" for="brief">Draft brief</label>
+        <textarea id="brief" rows="22"></textarea>
+        <div class="row"><button class="primary" data-copy="brief">Copy brief</button><button data-reset="brief">Rebuild from points</button></div>
+      </section>
+      <section class="card" aria-labelledby="h-c">
+        <h2 id="h-c">Deliverables checklist</h2>
+        <label class="sr" for="checklist">Deliverables checklist</label>
+        <textarea id="checklist" rows="22"></textarea>
+        <div class="row"><button class="primary" data-copy="checklist">Copy checklist</button><button data-reset="checklist">Rebuild from points</button></div>
+      </section>
+    </div>
+    <section class="card" aria-labelledby="h-a">
+      <h2 id="h-a">6. Invention Detector: check any brief</h2>
+      <p class="fine">Paste a brief written by a chatbot, a teammate or yourself. Each line is checked against the client's words above.</p>
+      <label class="sr" for="other">Brief to check</label>
+      <textarea id="other" rows="7" maxlength="10000" placeholder="Paste another brief here, one point per line"></textarea>
+      <div class="row"><button id="audit" class="primary">Check against client's words</button><button id="sample">Load a made-up sample</button><button id="report" hidden>Copy report</button></div>
+      <p id="score" role="status"></p>
+      <div id="findings"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-sc">
+      <h2 id="h-sc">7. Scope Change Guard: a later message from the client</h2>
+      <p class="fine">After the brief is agreed, paste any new message from the client. Each point is compared with the brief and marked added, changed, removed, not settled or already there. Nothing is changed until you choose to.</p>
+      <label class="sr" for="later">Later message</label>
+      <textarea id="later" rows="4" placeholder="Example: Also add a blog. Make it 8 pages. The budget is now Rs 60000."></textarea>
+      <div class="row"><button id="compare" class="primary">Compare with the brief</button><button id="sample2">Load a made-up sample</button><button id="sample3">Load Hinglish scope change</button></div>
+      <p id="scopescore" role="status"></p>
+      <div id="scopeout"></div>
+      <div id="notewrap" hidden>
+        <label for="note">Change note to send for approval (you can edit it)</label>
+        <p class="fine">Fill in the [bracketed] cost and timeline lines for each item before you send the note. They are prompts, not prices.</p>
+        <textarea id="note" rows="10"></textarea>
+        <div class="row"><button class="primary" data-copy="note">Copy change note</button><button id="adopt">Add these to the brief</button></div>
+        <h3>Ask the client to approve the scope change</h3>
+        <p class="fine">Optional. Type the cost and timeline you will charge for the added, changed or removed items. They go into the link as you typed them; the tool does not price anything.</p>
+        <div class="row">
+          <label class="sr" for="chgcost">Cost of the changes</label><input id="chgcost" maxlength="60" placeholder="Cost, e.g. +Rs 12,000">
+          <label class="sr" for="chgtime">Timeline of the changes</label><input id="chgtime" maxlength="60" placeholder="Timeline, e.g. +5 days">
+          <button id="chglink">Copy change approval link</button>
+        </div>
+        <label class="sr" for="chglinkbox">Change approval link</label>
+        <input id="chglinkbox" readonly hidden>
+        <p class="fine">The client opens the link on their phone and taps approve or keep the original. Paste their reply in step 8 after you click "Add these to the brief"; sealing again records "Replaces seal:" with the earlier seal number.</p>
+        <p class="fine">Use "Add these to the brief" only after the client has approved. Conflicts with earlier answers appear at the top of the review for you to resolve.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-seal">
+      <h2 id="h-seal">8. Approval Seal: freeze the brief after approval</h2>
+      <p class="fine">After the client approves, paste their message to attach a seal number to the brief, the approval message and any open items. A plain-text seal does not prove who sent the message; it only shows the text was not changed after sealing. If the client approved from your BriefReady link, their reply also carries a digital signature (ECDSA P-256) made in their browser, which stays checkable even if someone re-seals an edited brief.</p>
+      <p class="fine">In plain words: this is a tamper-evident stamp on the final brief. Paste the client's approval to seal it, send them the seal number, and later use Check a seal to see whether the wording changed.</p>
+      <label class="sr" for="sealmsg">Client's approval message</label>
+      <textarea id="sealmsg" rows="3" maxlength="5000" placeholder="Example: Looks good, approved. Please start!"></textarea>
+      <div id="sealopen" class="point sealopen" hidden>
+        <p><strong>Open points will be written into the seal:</strong></p>
+        <ul id="sealopenlist" class="readings"></ul>
+        <label class="check"><input type="checkbox" id="sealack"> I know these points are still open and want them written into the seal</label>
+      </div>
+      <div class="row"><button id="seal" class="primary">Seal this brief</button><button id="sealsample">Load a made-up approval</button><button id="printbtn">Print / Save Client PDF</button><button id="exportcase" type="button">Export case file</button></div>
+      <p id="sealstatus" role="status" aria-live="polite" class="fine"></p>
+      <p id="sealchain" class="fine" hidden></p>
+      <p id="trustbadge" class="trust" role="status" aria-live="polite" hidden></p>
+      <div id="sealwrap" hidden>
+        <label for="sealout">Sealed brief (send this full text, or keep a copy)</label>
+        <textarea id="sealout" rows="12" readonly></textarea>
+        <div class="row"><button class="primary" data-copy="sealout">Copy sealed brief</button><button id="sealnum">Copy seal number</button></div>
+        <p id="sealdrift" class="note drift" hidden></p>
+      </div>
+      <h3>Check a seal</h3>
+      <label class="sr" for="sealcheck">Sealed brief to check</label>
+      <textarea id="sealcheck" rows="8" placeholder="Paste a sealed brief here, including the SEAL and SHA-256 lines."></textarea>
+      <div class="row">
+        <label class="sr" for="sealexp">Seal number the client was sent (optional)</label>
+        <input id="sealexp" maxlength="40" placeholder="Seal number the client was sent (optional, BR-XXXX-XXXX-XXXX-XXXX)">
+        <button id="verify" class="primary">Check seal</button>
+      </div>
+      <article id="verdict" class="point" hidden role="status" aria-live="polite"></article>
+    </section>
+
+    <p class="fine">This is a draft made by rules. Read it before you send it: a matching quote proves the words exist, not that they were understood correctly.</p>
+  </div>
+  <section class="card" aria-labelledby="h-bench">
+    <h2 id="h-bench">Benchmark: 50 hand-labelled requests</h2>
+    <p class="fine">Runs the rules engine (no AI, no network) on 50 requests in English, Romanized Hinglish and Devanagari Hindi that were labelled by hand, and shows how many points it found, missed or wrongly added. The same file (<code>bench.js</code>) runs in Node with <code>node tests/benchmark.js</code>, so both give the same numbers.</p>
+    <div class="row"><button id="benchrun" class="primary">Run benchmark</button><button id="benchcopy" data-copy="benchout" hidden>Copy report</button></div>
+    <p id="benchsummary" role="status" aria-live="polite"></p>
+    <div id="benchablation" class="ablation-wrap" hidden></div>
+    <label class="sr" for="benchout">Benchmark report</label>
+    <textarea id="benchout" rows="18" readonly hidden></textarea>
+  </section>
+</main>
+<footer>Team Duo · CodeAstra India 2026</footer>
+<div id="printview" aria-hidden="true"></div>
+<script src="engine.js"></script>
+<script src="bench.js"></script>
+<script src="ai.js"></script>
+<script src="seal.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

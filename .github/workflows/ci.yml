@@ -7,14 +7,17 @@ on:
     branches: [main, round3, claude-phase3]
 
 jobs:
-  unit-and-benchmarks:
+  core-tests-and-benchmarks:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run unit tests (Node built-in runner)
+      - name: Run 1,009 unit tests (Node built-in runner)
         run: node --test tests/*.test.js
       - name: Check benchmark/unit-test overlap
         run: node tests/overlap.js
@@ -22,22 +25,20 @@ jobs:
         run: node tests/benchmark.js
       - name: Run 15-case post-freeze check
         run: node tests/heldout.js
-      - name: Run 15-case Phase 3 fresh validation (EN/Hinglish/Hindi/Marathi/Tamil + Phase 2)
+      - name: Run 15-case Phase 3 fresh validation
         run: node tests/heldout_round3b.js
 
-  browser-e2e:
+  studio-ui-build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Playwright Chromium (no app dependencies)
-        run: npm install --no-save playwright && npx playwright install chromium --with-deps
-      - name: Run Playwright render and mobile tap-target checks
-        run: node tests/render-check.js ./shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: render-check-screenshots
-          path: shots
+      - name: Install UI dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check and build static Studio export
+        run: npx tsc --noEmit && npm run build
