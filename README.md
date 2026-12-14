@@ -2,21 +2,46 @@
 
 **[Open the live site](https://dark123-art.github.io/briefready/)** · [Repository](https://github.com/dark123-art/briefready) · Team Duo (Sanjeev, leader; Dominic) · CodeAstra India 2026, Round 3
 
+![BriefReady reviewing a request: each point is marked and linked to the client's words](docs/screenshots/01-workspace-step2.png)
+
 > We don't ask an AI what the client meant. We prove what the client said, and show what they didn't.
 
-Paste a client's request. BriefReady returns a draft brief marked Confirmed, Unclear or Missing, quotes the client's own words for what it found, and writes the questions to send back. It runs in the browser, with no account or API key.
+**No backend. No API key. 0 MB model download, so it loads almost instantly.** BriefReady turns a client's message or WhatsApp chat into a draft brief marked Confirmed, Unclear or Missing, quotes the client's own words for what it found, and writes the questions to send back. An optional AI Second Read is off unless you add your own key. The Round 3 write-up, `BriefReady_Round3.pdf`, is submitted with the entry.
 
-**Try it:** click "Try an example", then click any quote to see it highlighted in the original.
+## Judge it in 90 seconds
 
-**Round 3, the three improvements named in Round 2** (details in [Round 2 -> Round 3 improvements](#round-2---round-3-improvements)):
+| Time | Do this | What to check |
+| --- | --- | --- |
+| 0-20 s | Click **WhatsApp chat example** | Speaker Lock: your own `Me:` suggestions stay out of the client's scope |
+| 20-35 s | Click any quote in step 2 | The exact words light up in the original |
+| 35-55 s | Step 3: **Copy client link**, open it on a phone | Tap-to-answer form; the reply goes back into step 4 |
+| 55-75 s | **Hinglish example**, then step 7: **Load Hinglish scope change** | Added, changed and removed items with the client's words |
+| 75-90 s | Step 8: seal, change one figure, **Check seal** | The altered line is pointed out |
 
-| Improvement | Try it |
+```
+node --test tests/*.test.js   # 836 tests, 0 failed, 0 skipped
+node tests/benchmark.js       # 50 cases: 98.7% P, 82.8% R, 90.1% F1
+node tests/heldout.js         # 15 post-freeze cases: 95.2% P, 58.0% R, 72.1% F1
+node tests/overlap.js         # 0 benchmark inputs duplicated in unit tests
+node tests/render-check.js    # needs Playwright and Chromium
+```
+
+| Measured on code commit `c1db200` | Result |
 | --- | --- |
-| Client Answer Link v2, with an optional client approval | Step 3: copy the client link and open it on a phone |
-| Hindi, Romanized Hinglish and Devanagari requests | Step 1: "Hinglish example" or "Hindi example" |
-| Scope Change Guard v2 and Change Approval Link | Step 7: "Load Hinglish scope change" |
+| Unit tests (26 files) | 836 pass, 0 failed, 0 skipped |
+| 50-case benchmark (in-sample: it guided fixes) | F1 90.1%, 0 overconfident, Evidence Lock 151/151 |
+| [15-case post-freeze check](docs/HELD_OUT_EVAL.md) (AI-written, not independent) | F1 72.1%, **1 overconfident**, Evidence Lock 32/32 |
+| Browser check at 375x812 and 1280x800 | 0 console errors, 0 external requests, no sideways scroll, phone controls at least 44 px |
 
-Testing with real clients and freelancers is not recorded in this repository. See [Known limitations](#known-limitations).
+The benchmark score is the friendlier one. The post-freeze check shows what happens with new wording: the tool misses much more than it misreads. See [Known limitations](#known-limitations).
+
+| Speaker Lock on a chat | Client's phone form and step 4 |
+| --- | --- |
+| ![Speaker Lock](docs/screenshots/02-whatsapp-speaker-lock.png) | ![Phone form and reply pairing](docs/screenshots/03-client-phone-step4.png) |
+
+![Scope Change Guard and a tampered seal caught](docs/screenshots/04-step7-step8-tamper.png)
+
+**Round 3, the three improvements named in Round 2** (details in [Round 2 -> Round 3 improvements](#round-2---round-3-improvements)): Client Answer Link v2 with optional approval (step 3), Hindi, Romanized Hinglish and Devanagari requests (step 1), and Scope Change Guard v2 with a Change Approval Link (step 7).
 
 ## Run it
 Everything below works on a fresh clone. No install, build step, account or API key is needed for the app itself.
@@ -44,7 +69,7 @@ Start with "Try an example" at the top of the page: a full review appears in abo
 
 Tests per file: engine 112, phase2 97, round3_polish 70, phase3 62, hinglish 58, phase5 50, seal 47, ai 42, portability 39, dispute 38, bench 33, thread_scope 25, phase6 18, clientlink_limit 18, timestamp_speaker 16, hardening 13, lock_display 9, phase4 11, freeze_fixes 11, freeze_final 6, curly_apostrophe 2, tour 6, reply_ux 33, reply_ux2 9, pagecount_conflict 3, chat_export 8.
 
-`tests/overlap.js` is a library, not a command: it is called by `tests/benchmark.js` (its "OVERLAP CHECK" section) and by `tests/bench.test.js`, and must report 0 duplicates between benchmark inputs and unit-test inputs.
+`tests/overlap.js` checks that no benchmark input duplicates a unit-test input. `tests/benchmark.js` and `tests/bench.test.js` call it, and it also runs on its own.
 
 Browser check: `node tests/render-check.js [screenshot folder]` opens `client.html` and `index.html` at 375x812 and 1280x800, taps the answer pills, answers a `#chg=` scope change, loads the demos, builds the change approval link, seals and re-seals, turns client hints on and opens the hinted link, checks the timeline after an adopted change and a resolved conflict, shows the "Language not recognised" notice for a Tamil request, restores a good saved copy and clears five damaged ones, renders the print view to an A4 PDF to count pages, and types an over-long request, repeats a reply and a change, flags a chat with nobody marked as you, and fails on console errors, horizontal overflow, tap targets under 44 px on the client form and the tour bar, or any request that is not a local file. It does not measure the size of the other controls on `index.html`, several of which are smaller than 44 px.
 
@@ -124,6 +149,7 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 | Not in the plan | Added possible readings for vague words; none enters the brief until the client answers |
 
 ## Known limitations
+- On 15 new requests written after the rules were frozen, recall was 58.0%: features outside the word lists are the main miss, and one "three or four pages" point was wrongly marked Confirmed ([details](docs/HELD_OUT_EVAL.md))
 - WhatsApp import: system lines are removed only in their English wording; a `.zip` export must be unzipped first; older messages beyond 5,000 characters are not reviewed; and a chat that uses your own name is not locked until you mark that name as You
 - Invention Detector compares recognised items, numbers and words; reworded points can be flagged or marked for manual reading, and it is not proof a line is right
 - Reference detection is pattern-based: a domain or phrase can be misread as a reference, and file names such as logo.ai may be mistaken for domains
@@ -140,7 +166,7 @@ The technology matches the plan: HTML, CSS and JavaScript with a rules engine in
 - Free-text answers are quoted as given and should be read by the user
 - The unit tests were written alongside the rules, so they prove behaviour, not accuracy. The only accuracy numbers are the benchmark's, and they come from 50 requests labelled by one author (the AI assistant, see below), not from real client messages or several independent labellers
 - Approval Seal is an unkeyed checksum: anyone with the text can edit and re-seal it, so the seal number must be kept separately by the other party; it does not prove who sent the approval or when
-- AI Second Read has been tested only with a mocked `fetch` (offline unit tests). It has not been run against the live Groq API, so the model name (`openai/gpt-oss-120b`, Groq's recommended replacement for the Llama 3.3 70B model it retired on 16 August 2026) and Groq's browser (CORS) access must be checked once with a real key before relying on it. It is a reasoning model and the request still caps the reply at `max_tokens: 2000`, so a long request could be cut off; the page would then report an error and use nothing
+- AI Second Read: the automated tests use a mocked `fetch`. The team reports one live run with a real Groq key on 13 December (`openai/gpt-oss-120b`), so treat it as experimental. It is a reasoning model and the request still caps the reply at `max_tokens: 2000`, so a long request could be cut off; the page would then report an error and use nothing
 - Chat timestamp headers are removed from quoted explanations and "Sentences not used", but the original wording is shown as pasted. A chat is not detected from a single forwarded line. A chat header needs a year: one without it can be read as a deadline. A typed line that looks exactly like a header ("12 Dec 2026, 5:00 pm - Launch: ...") is treated as one, so its date is not read
 - If you change a "(not decided)" point to Confirmed by hand, the print view shows the client's hedged words under "Client wrote"
 - A sentence that says the client has nothing yet ("abhi tak website nahi hai", "no website yet") adds no point, even if it goes on to ask for it in other words ("add karna hai"); check "Sentences not used"
@@ -192,7 +218,7 @@ BriefReady's promise is "no quote, no claim": every Confirmed point must be an e
 The detector is deliberately cautious, because a false alarm on a supported request is worse than a missed notice: it fires only when no point was extracted from the request, and then either another script holds most of the letters, or the text is Latin-script with no English or Hinglish function word, no Devanagari and at least two common words of Spanish, French, German, Portuguese or Italian. "Hello", a made-up word, and Hinglish or Hindi with nothing to extract are not flagged.
 
 ## Git timeline
-Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 49 commits: 26 under the author name "Sanjeev", 23 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
+Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 52 commits: 26 under the author name "Sanjeev", 26 under "Claude" or "claude"). Author names and clock times are exactly as recorded; the clocks mix +0530 and +0000. No history was rewritten or backdated in this round. The bundle used for this round holds only this branch, so `main` was not inspected here.
 
 | Date (as recorded) | Commits | What happened |
 | --- | --- | --- |
@@ -207,7 +233,8 @@ Taken from `git log` on `claude-phase3` (`git rev-list --count HEAD` gives 49 co
 | 2026-12-13 | branch head | Curly apostrophes, "do not forget" wording, manually confirmed self-proposals, "for 10k", "sharing photos", "look good" |
 | 2026-12-13 | branch head | Reply Loop fixes found by testers (ignored lines, own-choice loops, non-answers), then step 4 answers without typed numbers: quick-answer drawer and checked pairing of bare lines |
 | 2026-12-13 | branch head | Equal page counts in digits and words no longer conflict; one plain-words sentence in step 8 |
-| 2026-12-13 | branch head | Offline WhatsApp .txt import with system-line cleanup |
+| 2026-12-13 | `2c46a4d` | Offline WhatsApp .txt import with system-line cleanup |
+| 2026-12-14 | `c1db200` and the commit before it | 15 post-freeze requests with labels; phone fix for long links widening the page, 44 px controls; screenshots and this README |
 
 The log cannot show who typed what. As the "AI assistance" section says, the code, tests and documentation were produced with help from Claude; the team reviews, tests and explains them. Commits under "Sanjeev" include merges, test renames and feature work, and are not claimed to be hand-written.
 

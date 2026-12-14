@@ -341,7 +341,7 @@ test('README: Round 3 header, quickstart commands, honest Round 2 to Round 3 map
   assert.match(README.split('\n')[2], /Round 3/);
   assert.ok(!/Round 2\./.test(README.split('\n')[2]));
   for (const cmd of ['open index.html', 'node --test tests/*.test.js', 'node tests/benchmark.js', 'node tests/render-check.js', 'git clone']) assert.ok(README.includes(cmd), cmd);
-  assert.match(README, /tests\/overlap\.js` is a library, not a command/);
+  assert.match(README, /tests\/overlap\.js` checks that no benchmark input duplicates a unit-test input/);
   assert.match(README, /## Round 2 -> Round 3 improvements/);
   for (const w of ['Client Answer Link v2', 'Scope Change Guard v2', 'Phase 3', 'Phase 4', 'Phase 5']) assert.ok(README.includes(w), w);
   assert.match(README, /declared unsupported instead of guessed|not guessed/i);
