@@ -5,11 +5,11 @@
 **Evidence-backed project briefs from messy client requests.**
 Quote what the client said. Not what you assumed.
 
-[![Live app](https://img.shields.io/badge/Live_app-dark123--art.github.io%2Fbriefready-0f1c3a?style=for-the-badge)](https://dark123-art.github.io/briefready/)
-[![CI](https://img.shields.io/github/actions/workflow/status/dark123-art/briefready/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/dark123-art/briefready/actions/workflows/ci.yml)
+[![Live app](https://img.shields.io/badge/Live_app-dark123--art.github.io%2Fbriefready--codewarrior-0f1c3a?style=for-the-badge)](https://dark123-art.github.io/briefready-codewarrior/)
+[![CI](https://img.shields.io/github/actions/workflow/status/dark123-art/briefready-codewarrior/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/dark123-art/briefready-codewarrior/actions/workflows/ci.yml)
 [![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20Hinglish%20%7C%20HI%20%7C%20MR%20%7C%20TA-d97706?style=for-the-badge)](#what-it-does)
 
-**[Open the live app](https://dark123-art.github.io/briefready/)** · **[Architecture notes](docs/ARCHITECTURE.md)** · **[User tests](docs/USER_TESTS.md)**
+**[Open the live app](https://dark123-art.github.io/briefready-codewarrior/)** · **[Architecture notes](docs/ARCHITECTURE.md)** · **[User tests](docs/USER_TESTS.md)**
 
 *Team Duo: Sanjeev U (Leader) and Dominic · CodeWarrior India · Round 2: The Build*
 
@@ -25,7 +25,7 @@ BriefReady takes one pasted request and separates what the client **actually sai
 
 | Step | Do this | You should see |
 | --- | --- | --- |
-| 1 | Open **[the live app](https://dark123-art.github.io/briefready/)** and click **English Bakery** under the text box | Every point labelled **Confirmed**, **Unclear** or **Missing**, each with the client's quote, and the verdict *Wait before quoting*. |
+| 1 | Open **[the live app](https://dark123-art.github.io/briefready-codewarrior/)** and click **English Bakery** under the text box | Every point labelled **Confirmed**, **Unclear** or **Missing**, each with the client's quote, and the verdict *Wait before quoting*. |
 | 2 | Click **2. Ask client** | Questions **ranked by impact**, each with a priority, **Cost / Scope / Timeline** tags, the reason, and a **Copy** button. |
 | 3 | Paste `1. 5 pages` `2. 20 March` `3. Rs 30,000` (one per line) into **Apply client reply** and press **Apply reply** | Those three points turn Confirmed, quoting the reply. |
 | 4 | Click **3. Brief** | An **editable brief** built only from confirmed details. Every gap reads **To be confirmed**. Type in any empty field and it is labelled **Your edit**, with Undo. |
@@ -107,11 +107,11 @@ The rules were adjusted after reviewing the 50-case set's misses, so that is not
 ## Run locally
 
 ```bash
-git clone https://github.com/dark123-art/briefready.git
-cd briefready/ui
+git clone https://github.com/dark123-art/briefready-codewarrior.git
+cd briefready-codewarrior/ui
 npm install
 npm test                          # Round 2 tests
-npm run dev                       # http://localhost:3000/briefready
+npm run dev                       # http://localhost:3000/briefready-codewarrior
 npx tsc --noEmit && npm run build # static export to ui/out
 ```
 
@@ -130,7 +130,7 @@ briefready/
 
 ## Prior work disclosure
 
-A prototype of BriefReady was built for an earlier hackathon, before this event's build window. We disclosed it in our Round 1 plan under the reuse rules. These parts are **baseline** (existing before the event): the rules engine and its five-language vocabularies, the Confirmed / Unclear / Missing labelling with quotes, Speaker Lock, the client answer link, the approval seal, the `core/` suite, and the benchmark harness. That event's report is kept for reference at [docs/prior-work/](docs/prior-work/).
+A prototype of BriefReady was built for an earlier hackathon, before this event's build window. We disclosed it in our Round 1 plan under the reuse rules. These parts are **baseline** (existing before the event): the rules engine and its five-language vocabularies, the Confirmed / Unclear / Missing labelling with quotes, Speaker Lock, the client answer link, the approval seal, the `core/` suite, and the benchmark harness. That earlier entry is still live, unchanged, at https://dark123-art.github.io/briefready/ (repo `dark123-art/briefready`), and its report is kept here for reference at [docs/prior-work/](docs/prior-work/). This repository starts from that baseline's full commit history, so every change made for this event is visible as a separate commit.
 
 **Built in this event's build window (Round 2):** everything listed under [Round 2: what we built](#round-2-what-we-built-in-the-event-window). The commit history on `main` after the baseline shows exactly what changed.
 

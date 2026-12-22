@@ -206,7 +206,7 @@ function ClientPreview({ ws, onBack }: { ws: Workspace; onBack: () => void }) {
   const src = useMemo(() => {
     const qs = buildQuestions(ws.points, false).map((q) => ({ q: q.question }))
     const fallback = [{ q: 'How many pages do you need?' }, { q: 'What is your budget range?' }, { q: 'Exact launch date?' }]
-    const base = typeof window !== 'undefined' && window.location.pathname.startsWith('/briefready') ? '/briefready' : ''
+    const base = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
     return `${base}/answer/#${encodeLink(qs.length ? qs : fallback)}`
   }, [ws.points])
   return (

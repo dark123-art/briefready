@@ -90,7 +90,7 @@ export function ClientTab({ ws }: { ws: Workspace }) {
 
   const link = () => {
     const payload = questions.map((q) => ({ q: q.question, h: hints ? HINTS[hints][q.category] : undefined }))
-    const base = typeof window !== 'undefined' && window.location.pathname.startsWith('/briefready') ? '/briefready' : ''
+    const base = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
     return `${window.location.origin}${base}/answer/#${encodeLink(payload, waNumber)}`
   }
 
