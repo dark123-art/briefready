@@ -20,7 +20,7 @@ flowchart LR
 | Rules engine | `engine.ts` → `analyze` | Deterministic patterns per language (English, Hinglish, Hindi, Marathi, Tamil). Each hit records the line id and the exact matched words. |
 | Gates | `engine.ts` → `applyGates` | **Evidence Lock**: a point can be Confirmed only if its quote is found verbatim in a client line. **Speaker Lock**: your own suggestions never count as the client's. **Vague gate**: words like "modern" or "ASAP" stay Unclear. |
 | Generators | `rankQuestions`, `briefSections`, `buildBrief`, `checklistItems`, `quoteVerdict` | Round 2 work, described below. |
-| UI | `ui/components/briefready/*` | Four numbered steps: 1 Inspect, 2 Ask client, 3 Brief, 4 Guard & seal (optional). |
+| UI | `ui/components/briefready/*` | Three steps: 1 Review, 2 Ask client, 3 Brief, plus an optional Extras tab (audit & seal). |
 | Seal | `ui/lib/briefready/seal.ts` | Optional. Signs the final brief with an ECDSA P-256 key made in the browser; any later edit breaks verification. It proves the brief was not changed after signing, not who signed it. |
 
 ## Data model
@@ -85,8 +85,18 @@ Each question shows its rank, priority, impact tags (any dimension weighted 2 or
 
 These weights are a judgement call, not a measured result. Round 3 will check them against real freelancer rankings.
 
+## Round 2: reading any request
+
+`analyze()` runs the fixed web-project rules first, then two new passes:
+
+1. **`fitToProject`** detects project types from the client's words (`projectTypes()`): website, web app or platform, mobile app, online store, logo and branding, social media. It removes fixed questions that cannot apply (no pages, hosting or photos for a logo or social-only job; no page text for a logo-only job), relabels others (screens and app-store publishing for apps; pages and screens for platforms; captions for social media), and adds type-specific points (Files and formats for logos; Number of posts for social media, a price trap).
+2. **`sweepRequirements`** reads every client sentence that asks for something (should, must, need, want, can, would like, might be…). It splits the sentence into separate asks at commas and "and", keeping trailing qualifiers ("while…", "depending on…") with their ask. Each ask becomes a `req:N` point whose quote is the exact substring of the client's line, so the exact-quote rule still holds. Hedge words make it Unclear, and the strongest hedge is named ("might" before "some"). An ask is skipped when a fixed rule already quotes it, unless it names who it is for and says more than the feature word ("Judges need a separate login to enter marks" vs. "login"). Negated asks, phase-2 asks, dates and budgets are left to the fixed rules.
+
+`clientOptions(point)` gives each question two to four answers written from the client's side. They are sent in the client link and shown as tap targets on the answer page. Typing a different answer always works.
+
 ## Tests
 
+* `ui/tests/any-request.test.ts` (8 tests): requirements on a non-website request with verbatim quotes, hedges Unclear, exclusions and dates never become requirements, project-type adaptations (logo, social media, platform, app), no requirements added where the fixed rules already cover the request, tap options for every top question, unique point ids.
 * `ui/tests/round2.test.ts` (13 tests, `cd ui && npm test`): covers the Round 1 worked example, no client fact without a verbatim quote, nothing dropped from the brief, user edits labelled as yours, checklist rules, ranking order and tags, Definition of done, the verdict, the audit ignoring "To be confirmed" rows, and the benchmark staying at 0 overconfident points.
 * `core/tests/*.test.js` (1,009 tests): the earlier zero-build engine, unchanged.
 * CI runs both, then type-checks and builds the static export.

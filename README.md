@@ -30,7 +30,9 @@ BriefReady takes one pasted request and separates what the client **actually sai
 | 3 | Paste `1. 5 pages` `2. 20 March` `3. Rs 30,000` (one per line) into **Apply client reply** and press **Apply reply** | Those three points turn Confirmed, quoting the reply. |
 | 4 | Click **3. Brief** | An **editable brief** built only from confirmed details. Every gap reads **To be confirmed**. Type in any empty field and it is labelled **Your edit**, with Undo. |
 | 5 | Tick a checklist item, then **Copy brief** or **Download .md** or **Print / PDF** | A brief and deliverables checklist you can send. |
-| 6 (optional) | **4. Guard & seal** → **Lock & seal brief** → **Simulate tampering** → **Check seal** | A tamper-evident approval seal; any edit after signing is caught. |
+| 6 | Click **Edit request** at the top, then **Gym Web Portal** or **Logo + Instagram** | It reads requests that are not small websites: every ask becomes its own requirement with the client's quote, the **project type** is shown at the top, and questions fit the project (no "number of pages" for a logo). |
+| 7 | In **2. Ask client**, press **Copy client link** and open it on a phone | The client answers by **tapping an option** or typing their own. |
+| 8 (optional) | **Extras: audit & seal** → **Lock & seal brief** → **Simulate tampering** → **Check seal** | A tamper-evident approval seal; any edit after signing is caught. |
 
 Or press **60-second tour** in the header for a guided walkthrough.
 
@@ -38,10 +40,10 @@ Or press **60-second tour** in the header for a guided walkthrough.
 
 ```mermaid
 flowchart LR
-    A["Paste<br/>request or WhatsApp chat"] --> B["1 Inspect<br/>Confirmed / Unclear / Missing<br/>with exact quotes"]
+    A["Paste<br/>request or WhatsApp chat"] --> B["1 Review<br/>Confirmed / Unclear / Missing<br/>with exact quotes"]
     B --> C["2 Ask client<br/>questions ranked by<br/>scope, cost, timeline"]
     C --> D["3 Brief<br/>editable brief + checklist<br/>gaps say To be confirmed"]
-    D -.optional.-> E["4 Guard & seal<br/>ECDSA P-256<br/>tamper-evident approval"]
+    D -.optional.-> E["Extras: audit & seal<br/>ECDSA P-256<br/>tamper-evident approval"]
 ```
 
 * **Exact-quote rule (Evidence Lock).** A point can be Confirmed only if its quote is found word for word in a client message.
@@ -71,12 +73,22 @@ The Round 1 plan committed to two improvements for Round 2. Both work end to end
 * Every open point becomes a question, scored by how much its answer changes **scope**, **cost** and **timeline**. Price traps and things you proposed that the client never agreed to rank higher. The formula and weights are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 * Each question shows its rank, priority (High / Medium / Low), impact tags, the reason, and a **one-click Copy**. **Copy message**, **Copy client link** and **Send on WhatsApp** send them all in ranked order.
 
+### 3. Reads any project request, not only small websites
+
+The baseline engine only knew a fixed list of website questions. Given a request for a fest platform or a logo, it asked about page counts and hosting and missed most of what the client wanted. Now:
+
+* **Every ask becomes a requirement.** Each client sentence that asks for something ("should", "need", "want", "must", "can") is split into its separate asks, and each one quotes the client's exact words. Hedged asks ("might", "some", "proper", "if necessary") stay **Unclear** with the vague word named. Exclusions, dates and budgets stay with their own rules. A request for a school-exhibition app now yields six requirements, including "Judges need a separate login to enter marks" and "It must work on cheap Android phones".
+* **Project type detection:** website, web app or platform, mobile app, online store, logo and branding, social media (one request can be several). The questions adapt: a logo gets "Files and formats" instead of "Number of pages"; social media gets "Number of posts"; an app gets "Number of screens" and "App store publishing".
+* **More vague deadlines caught:** "next month", "before the fest", "before the new year".
+* **Tap-to-answer for the client.** Every question on the client link offers likely answers written from the client's side ("3–5 pages", "I will send them", "50% advance, 50% at launch"). The client taps one or types their own.
+* **Simpler flow:** 1. Review → 2. Ask client → 3. Brief, with audit and seal moved to an optional **Extras** tab.
+
 ### Also in this round
 
 * **Definition of done** detection: Confirmed only on explicit wording ("we'll approve it once…"), never guessed.
 * **Next-step bar** on each step, so a first-time user always knows where to go. The guided tour covers both new features.
-* The invention audit in step 4 now skips headings and "To be confirmed" rows instead of flagging them.
-* **13 new automated tests** (`ui/tests/round2.test.ts`) added to CI.
+* The invention audit in Extras now skips headings and "To be confirmed" rows instead of flagging them.
+* **21 new automated tests** (`ui/tests/round2.test.ts`, `ui/tests/any-request.test.ts`) added to CI.
 
 ## Verification
 
@@ -84,7 +96,7 @@ All of these were run after the Round 2 changes:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Round 2 engine tests | `cd ui && npm test` | **13 / 13 pass** |
+| Round 2 engine tests | `cd ui && npm test` | **21 / 21 pass** |
 | Core unit tests (baseline engine) | `cd core && node --test tests/*.test.js` | **1,009 / 1,009 pass** |
 | Type-check and static build | `cd ui && npx tsc --noEmit && npm run build` | exit 0 |
 | End-to-end browser run, 1280×860 and 375×812 | Playwright: sample → ranked questions → apply reply → edit field → undo → tick → download .md → seal tab | 0 console errors, 0 horizontal overflow |
@@ -136,6 +148,7 @@ A prototype of BriefReady was built for an earlier hackathon, before this event'
 
 ## Limits
 
+* The 17-case benchmark was labelled for the fixed fields. Free-text requirements are not in its labels; they are checked by the tests in `ui/tests/any-request.test.ts` (every quote verbatim, hedges Unclear, nothing added where the fixed fields already cover the request), and adding them left the benchmark unchanged.
 * A rules engine can miss unusual phrasing. Anything it does not recognise stays Unclear or Missing rather than being guessed. Treat the brief as a draft for human review.
 * The impact weights used for ranking are our judgement, not yet validated with outside freelancers.
 * The seal proves the brief was not edited after signing. It does not prove who signed it.
