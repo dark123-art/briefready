@@ -5,7 +5,7 @@ import { tally, type Point } from '@/lib/briefready/engine'
 import type { SealRecord } from '@/lib/briefready/seal'
 import { cn } from '@/lib/utils'
 
-export function ReadinessBar({ points, seals }: { points: Point[]; seals: SealRecord[] }) {
+export function ReadinessBar({ points, seals, types = [] }: { points: Point[]; seals: SealRecord[]; types?: string[] }) {
   const t = tally(points)
   const total = Math.max(t.total, 1)
   const backed = points.filter((p) => p.evidence && (p.status === 'confirmed' || p.status === 'excluded')).length
@@ -41,6 +41,11 @@ export function ReadinessBar({ points, seals }: { points: Point[]; seals: SealRe
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {types.length > 0 && (
+            <span data-testid="project-type" className="inline-flex h-7 max-w-full items-center gap-1.5 truncate rounded-full border bg-background px-2.5 text-xs font-medium">
+              <span className="text-muted-foreground">Project:</span> {types.join(' + ')}
+            </span>
+          )}
           <span className="inline-flex h-7 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs font-medium">
             <Lock className="size-3.5 text-ok" aria-hidden="true" />
             Evidence Lock
@@ -48,6 +53,7 @@ export function ReadinessBar({ points, seals }: { points: Point[]; seals: SealRe
               {backed}/{t.total}
             </span>
           </span>
+          {latest && (
           <span
             className={cn(
               'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium',
@@ -63,6 +69,7 @@ export function ReadinessBar({ points, seals }: { points: Point[]; seals: SealRe
               'ECDSA P-256 · not sealed'
             )}
           </span>
+          )}
         </div>
       </div>
 

@@ -3,6 +3,14 @@ export const SAMPLES = {
     label: 'English Bakery',
     text: "We need a modern website for our bakery with an order form. We'll send photos. We don't need a blog. Need it ASAP.",
   },
+  platform: {
+    label: 'Gym Web Portal',
+    text: 'We want a web portal for our gym where members can book classes and track their attendance. Trainers should have their own dashboard to update workout plans. Members should get reminders on WhatsApp before each class. Payments might be monthly or quarterly. It should look premium and work well on phones. Need it before the new year.',
+  },
+  logo: {
+    label: 'Logo + Instagram',
+    text: "Hi, I'm opening a cafe in Pune next month. I need a logo and some Instagram posts for the launch. Something minimal and warm. Budget around 8k.",
+  },
   hinglish: {
     label: 'Hinglish Chat',
     text: 'Bhai humein apni salon ke liye ek accha website chahiye. Booking ka option hona chahiye. Photos hum denge. Blog nahi chahiye. Budget thoda kam hai, jaldi chahiye.',

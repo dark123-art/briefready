@@ -308,7 +308,7 @@ export function BriefTab({ ws }: { ws: Workspace }) {
           </Btn>
           <Btn variant="primary" onClick={() => ws.setTab('guard')}>
             <ClipboardCheck aria-hidden="true" />
-            4. Audit &amp; seal (optional)
+            Extras: audit &amp; seal (optional)
           </Btn>
         </div>
       </div>

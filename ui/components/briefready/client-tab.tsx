@@ -3,7 +3,7 @@
 import { ArrowRight, Check, Copy, Link2, MessageCircle, MessageCircleReply, Send } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { buildQuestions, pairUnnumberedReply, questionsText, rankQuestions, type Category, type RankedQuestion } from '@/lib/briefready/engine'
+import { buildQuestions, clientOptions, pairUnnumberedReply, questionsText, rankQuestions, type Category, type RankedQuestion } from '@/lib/briefready/engine'
 import type { Workspace } from '@/lib/briefready/use-workspace'
 import { cn } from '@/lib/utils'
 import { Btn, CopyButton, Panel, Segmented, fieldClass } from './primitives'
@@ -52,7 +52,7 @@ export const HINTS: Record<HintLang, Partial<Record<Category, string>>> = {
   },
 }
 
-export function encodeLink(questions: { q: string; h?: string }[], wa?: string) {
+export function encodeLink(questions: { q: string; h?: string; o?: string[] }[], wa?: string) {
   const digits = (wa ?? '').replace(/\D/g, '')
   const data = digits ? { q: questions, wa: digits } : questions
   const json = JSON.stringify(data)
@@ -89,7 +89,10 @@ export function ClientTab({ ws }: { ws: Workspace }) {
   const [reply, setReply] = useState('')
 
   const link = () => {
-    const payload = questions.map((q) => ({ q: q.question, h: hints ? HINTS[hints][q.category] : undefined }))
+    const payload = questions.map((q) => {
+      const o = clientOptions(q)
+      return { q: q.question, h: hints ? HINTS[hints][q.category] : undefined, ...(o.length ? { o } : {}) }
+    })
     const base = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
     return `${window.location.origin}${base}/answer/#${encodeLink(payload, waNumber)}`
   }
@@ -334,6 +337,12 @@ function RankedItem({ r }: { r: RankedQuestion }) {
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
           {r.point.why} {r.effect}
         </p>
+        {clientOptions(r.point).length > 0 && (
+          <p className="mt-1 text-xs leading-relaxed [overflow-wrap:anywhere]">
+            <span className="text-muted-foreground">Client can tap: </span>
+            {clientOptions(r.point).join(' · ')}
+          </p>
+        )}
       </div>
       <Btn size="sm" variant="ghost" onClick={copy} aria-label={`Copy question ${r.rank}`}>
         {done ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}

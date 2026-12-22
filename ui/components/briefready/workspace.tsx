@@ -13,7 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { buildQuestions } from '@/lib/briefready/engine'
+import { projectTypes, buildQuestions } from '@/lib/briefready/engine'
 import { SAMPLES } from '@/lib/briefready/samples'
 import { useWorkspace, type TabId, type Workspace } from '@/lib/briefready/use-workspace'
 import { cn } from '@/lib/utils'
@@ -32,10 +32,10 @@ import { SourcePane } from './source-pane'
 import { TOUR_STEPS, TourBar } from './tour'
 
 const TABS: { id: TabId; label: string; icon: typeof FileText }[] = [
-  { id: 'inspect', label: '1. Inspect', icon: ScanSearch },
+  { id: 'inspect', label: '1. Review', icon: ScanSearch },
   { id: 'client', label: '2. Ask client', icon: Inbox },
   { id: 'brief', label: '3. Brief', icon: FileText },
-  { id: 'guard', label: '4. Guard & seal', icon: ShieldCheck },
+  { id: 'guard', label: 'Extras: audit & seal', icon: ShieldCheck },
 ]
 
 export function BriefReadyWorkspace() {
@@ -82,7 +82,7 @@ export function BriefReadyWorkspace() {
 
         {ws.analyzed ? (
           <>
-            <ReadinessBar points={ws.points} seals={ws.seals} />
+            <ReadinessBar points={ws.points} seals={ws.seals} types={projectTypes(ws.lines)} />
 
             <div
               role="tablist"

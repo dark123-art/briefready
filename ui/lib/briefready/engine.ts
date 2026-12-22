@@ -151,7 +151,7 @@ const FEATURES: FeatureRule[] = [
   { key: 'feature:contact', label: 'Contact form', re: /\bcontact (form|page)\b/i },
   { key: 'feature:whatsapp', label: 'WhatsApp button', re: /\bwhats ?app (button|chat|link)\b/i },
   { key: 'feature:blog', label: 'Blog', re: /\bblog\b|ब्लॉग|ப்ளாக்|பிளாக்/i },
-  { key: 'feature:results', label: 'Results / toppers page', re: /\b(results?|toppers?)\b|रिज़ल्ट/i },
+  { key: 'feature:results', label: 'Results / toppers page', re: /\b(toppers?|results? (page|section)|(exam|board|class|test) results?|show(ing)? (the )?results|results (aur|and|&) \w+ (dikh|show)\w*|results dikh\w*)\b|रिज़ल्ट/i },
 ]
 
 const NUM_WORDS: Record<string, number> = {
@@ -170,12 +170,12 @@ const DATE_EXACT = new RegExp(
 const DG = '\\d\\u0966-\\u096F'
 const D = `[${DG}]`
 const DS = `[${DG},]`
-const DATE_VAGUE = /\b(asap|urgent(ly)?|soon|quickly|jaldi|turant|fast|next week|this month|before diwali)\b|जल्दी|तुरंत|சுமார்|अंदाजे|सुमारे/i
+const DATE_VAGUE = /\b(asap|urgent(ly)?|soon|quickly|jaldi|turant|fast|next week|next month|this month|this week|before (diwali|holi|christmas|eid|pongal|onam|navratri|dussehra|(the )?new year)|before the (fest|festival|event|launch|season|wedding|exams?|opening|exhibition|expo|conference|sale|inauguration|function|programme|program)|by (the )?end of (the )?(month|year))\b|जल्दी|तुरंत|சுமார்|अंदाजे|सुमारे/i
 const BUDGET_EXACT = new RegExp(
   `(₹|\\brs\\.?|\\binr)\\s?${D}${DS}*(?:\\.${D}+)?(\\s?(?:k|lakh|lac|crore|cr))?\\b|\\b${D}${DS}*(?:\\.${D}+)?\\s?(?:k|lakh|lac|crore|cr|thousand|hazaar|hazar|rupees?)\\b|\\b(?:dedh|dhai)\\s+(?:hazaar|hazar|lakh|lac|crore|cr)\\b|\\b(?:sawa|saadhe|sadhe|paune)\\s+(?:ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|${D}+)\\s+(?:hazaar|hazar|lakh|lac|crore|cr)\\b|\\b(?:ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|gyarah|barah|pandrah|bees|pachis|pachaas|sau)\\s+(?:hazaar|hazar|lakh|lac|crore|cr)\\b|(?:डेढ़|ढाई|सवा|साढ़े|पौने|एक|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|पंद्रह|बीस|पचीस|पचास|सौ|${D}${DS}*)(?:\\s+(?:एक|दो|तीन|चार|पांच|पाँच|हजार|हज़ार|लाख|करोड़))*\\s*(?:हजार|हज़ार|लाख|करोड़|रुपये|रुपए|रुपयांमध्ये)|${D}${DS}*(?:\\.${D}+)?\\s*(?:रुपये|रुपए|ரூபாய்|ரூ\\.?)`,
   'i',
 )
-const BUDGET_VAGUE = /\b(budget|cheap|affordable|low cost|kam (budget|paise)|sasta|reasonable)\b|बजट|सस्ता|बजेट|பட்ஜெட்/i
+const BUDGET_VAGUE = /\b(budget|cheap(?!\s+(?:android|phones?|devices?|mobiles?|laptops?|internet))|affordable|low cost|kam (budget|paise)|sasta|reasonable)\b|बजट|सस्ता|बजेट|பட்ஜெட்/i
 const BUDGET_RANGE = /\b(\d+\s*[-–to]+\s*\d+|do\s+teen|teen\s+char|दो[\s-]+तीन|तीन[\s-]+चार)\s*(k|hazaar|hazar|lakh|lac|crore|हज़ार|लाख|करोड़)\b|\b(?:tak|max|maximum|approx|around|roughly|lagbhag)\b|तक|लगभग|சுமார்/i
 const REVISIONS = new RegExp(`\\b${NUM}\\s+(revisions?|rounds?|changes)\\b`, 'i')
 const PAY_TERMS = /\b(advance|\d{2}\s?%|milestone|upfront|half (now|payment))\b|एडवांस/i
@@ -183,11 +183,11 @@ const HOSTING = /\b(domain|hosting|server)\b|डोमेन/i
 const PHOTOS = /\b(photos?|pictures?|images?|pics)\b|फोटो|புகைப்பட/i
 const PROVIDE = /\b(we'?ll|we will|will|i'?ll|hum|denge|bhej|send|share|provide|give)\b|देंगे|भेज|देऊ|पाठवू|தருவோம்|அனுப்புவோம்/i
 const COPY = /\b(text|content|copy|wording|likh)\b|कंटेंट/i
-const DELIVERABLE = /\b(website|web ?site|landing page|online store|e-?commerce (site|store)|mobile app|app|logo)\b|वेबसाइट|இணையதளம்|வலைத்தளம்/i
+const DELIVERABLE = /\b(website|web ?site|landing page|online store|e-?commerce (site|store)|mobile app|app|logo|online platform|web portal|online portal|web ?app|portal)\b|वेबसाइट|இணையதளம்|வலைத்தளம்/i
 const DONE_EXACT =
   /\b(done when|complete when|finished when|final when|ready when|(?:we(?:'ll| will)|i(?:'ll| will)) approve (?:it )?(?:when|once|after)|approve (?:it )?once|sign[- ]?off (?:when|once|after))\b/i
-const DONE_VAGUE = /\b(approval|sign[- ]?off|until (?:i'?m|we'?re|i am|we are) happy|jab tak pasand)\b/i
-const VAGUE_STYLE =/\b(modern|premium|nice|beautiful|attractive|simple|clean|professional|accha|achha|badiya|sundar|stylish)\b|सुंदर|अच्छी|छान|उत्तम|आकर्षक|अप्रतिम|அழகான|அழகாக|நவீன/i
+const DONE_VAGUE = /\b((?:final|your|my|our|client'?s?) approval|approval (?:of|on|from) (?:the )?(?:final|design|work|site|website|me|us)|sign[- ]?off|until (?:i'?m|we'?re|i am|we are) happy|jab tak pasand)\b/i
+const VAGUE_STYLE =/\b(modern|premium|nice|beautiful|attractive|simple|clean|professional|minimal|minimalist|elegant|classy|trendy|sleek|fancy|accha|achha|badiya|sundar|stylish)\b|सुंदर|अच्छी|छान|उत्तम|आकर्षक|अप्रतिम|அழகான|அழகாக|நவீன/i
 
 function find(lines: SourceLine[], re: RegExp, speaker: Speaker | 'any' = 'client') {
   for (const l of lines) {
@@ -204,7 +204,8 @@ function ev(line: SourceLine, quote: string): Evidence {
 
 export function analyze(lines: SourceLine[], gates: Gates = FULL_GATES): Point[] {
   const points: Point[] = []
-  const push = (p: Omit<Point, 'id'>) => points.push({ ...p, id: `P${points.length + 1}` })
+  let seq = 0
+  const push = (p: Omit<Point, 'id'>) => points.push({ ...p, id: `P${++seq}` })
 
   const del = find(lines, DELIVERABLE)
   push({
@@ -402,6 +403,8 @@ export function analyze(lines: SourceLine[], gates: Gates = FULL_GATES): Point[]
     trap: false,
   })
 
+  fitToProject(lines, points, push)
+  sweepRequirements(lines, points, push)
   return applyGates(points, lines, gates)
 }
 
@@ -557,6 +560,32 @@ export function buildQuestions(points: Point[], all = false) {
   return all ? ordered : ordered.slice(0, 5)
 }
 
+const CLIENT_OPTIONS: Record<string, string[]> = {
+  deliverable: ['A website', 'A mobile app', 'An online store', 'Something else'],
+  design: ['Clean and minimal', 'Bold and colourful', 'Like a site I will share', 'Not sure, suggest'],
+  pages: ['1 page', '3–5 pages', '6–10 pages', 'Not sure, suggest'],
+  'content:photos': ['I will send them', 'Use stock photos', 'Need a photoshoot'],
+  'content:copy': ['I will write it', 'Please write it', 'A mix of both'],
+  timeline: ['Within 2 weeks', 'Within a month', '1–2 months', 'Flexible'],
+  budget: ['Under ₹15,000', '₹15,000–40,000', '₹40,000–1 lakh', 'Not sure, suggest'],
+  revisions: ['1 round', '2 rounds', '3 rounds'],
+  payment: ['50% advance, 50% at launch', '3 milestones', 'Full at launch'],
+  hosting: ['I already have a domain', 'Please buy it, I will pay', 'Not sure'],
+  done: ['All pages live', 'After I approve on a call', 'After one test order'],
+  formats: ['PNG + SVG', 'PNG + SVG + print PDF', 'Not sure, suggest'],
+  posts: ['8 posts a month', '12 posts a month', '4 reels a month'],
+}
+
+/** Answers the client can tap, written from the client's side. Typing a different answer always works. */
+export function clientOptions(p: Point): string[] {
+  if (p.key === 'pages' && (p.label === 'Number of screens' || p.label === 'Pages and screens')) return ['Up to 5 screens', '6–10 screens', 'More than 10', 'Not sure, suggest']
+  if (p.key === 'hosting' && p.label === 'App store publishing') return ['Under my account', 'Under your account', 'Not sure']
+  if (CLIENT_OPTIONS[p.key]) return CLIENT_OPTIONS[p.key]
+  if (p.key.startsWith('req:')) return ['I will explain in one line', 'Not needed for launch', 'Let’s discuss on a call']
+  if (p.category === 'Feature') return ['Yes, needed at launch', 'Later', 'Not needed']
+  return []
+}
+
 export function questionsText(points: Point[]) {
   return [
     'Hi! Before I send a quote, a few quick questions so nothing gets missed:',
@@ -668,6 +697,7 @@ export function buildBrief(points: Point[], lines: SourceLine[]) {
   const sections = briefSections(points)
   const out = [
     `PROJECT BRIEF — ${del?.status === 'confirmed' && del.value ? del.value : 'Project'}`,
+    ...(projectTypes(lines).length ? [`Project type: ${projectTypes(lines).join(' + ')}`] : []),
     `Draft built only from the client's own words. "${TBC}" means it has not been agreed yet.`,
     `Based on ${lines.filter((l) => l.speaker === 'client').length} client messages · ${t.confirmed} confirmed · ${t.assumed} ${t.assumed === 1 ? 'assumption' : 'assumptions'} of yours · ${t.open} to be confirmed`,
     `Verdict: ${quoteVerdict(points).text}`,
@@ -706,13 +736,15 @@ export function checklistItems(points: Point[]): CheckItem[] {
     if (p.status === 'confirmed' || p.status === 'assumed') {
       const mine = p.status === 'assumed' ? ' (your assumption, confirm with client)' : ''
       const text =
-        p.category === 'Feature' ? `Build: ${p.label}`
+        p.key.startsWith('req:') ? `Build: ${p.value}`
+        : p.category === 'Feature' ? `Build: ${p.label}`
         : p.key === 'deliverable' ? `Deliverable: ${p.value}`
         : p.key === 'done' ? `Meet sign-off: ${p.value}`
         : `${p.label}: ${p.value}`
       build.push({ id: `b-${p.id}`, text: text + mine, group: 'build', pointId: p.id })
     } else {
-      confirm.push({ id: `c-${p.id}`, text: `${p.label}: ${TBC}. Ask the client.`, group: 'confirm', pointId: p.id })
+      const what = p.key.startsWith('req:') && p.evidence ? `Clarify "${p.evidence.quote}"` : `${p.label}: ${TBC}`
+      confirm.push({ id: `c-${p.id}`, text: `${what}. Ask the client.`, group: 'confirm', pointId: p.id })
     }
   }
   return [...build, ...confirm]
@@ -744,6 +776,192 @@ export function briefMarkdown(brief: string, checklist: string) {
   return `${md}\n\n${cl}\n`
 }
 
+
+// ---------------------------------------------------------------------------
+// Project type and free-text requirements (Round 2)
+// The fixed points above cover the questions every web project has. The sweep
+// below reads every client sentence that asks for something, so requests that
+// are not small websites (a fest platform, a logo, an app) are covered too.
+// Each requirement quotes the client's exact words; hedged wording stays Unclear.
+// ---------------------------------------------------------------------------
+
+export type ProjectType = 'Website' | 'Web app or platform' | 'Mobile app' | 'Online store' | 'Logo and branding' | 'Social media'
+
+const TYPE_RULES: { type: ProjectType; re: RegExp }[] = [
+  { type: 'Online store', re: /\b(online (store|shop)|e-?commerce|shopify|sell\s+\w+(\s+\w+)?\s+online|cart|checkout)\b/i },
+  { type: 'Web app or platform', re: /\b(platform|portal|web ?app|dashboard|management system|software|crm|erp)\b/i },
+  { type: 'Mobile app', re: /\b(mobile app|android|ios|iphone|play ?store|app store|\bapp\b)\b|ऐप/i },
+  { type: 'Logo and branding', re: /\b(logo|branding|brand identity|visiting cards?|business cards?|letterhead)\b|लोगो/i },
+  { type: 'Social media', re: /\b(instagram|facebook|linkedin|youtube|social media|reels?|insta)\b/i },
+  { type: 'Website', re: /\b(website|web ?site|landing page|webpage|site)\b|वेबसाइट|இணையதளம்|வலைத்தளம்/i },
+]
+
+/** Every project type the client's own words point to, most specific first. Empty if none. */
+export function projectTypes(lines: SourceLine[]): ProjectType[] {
+  const text = lines.filter((l) => l.speaker === 'client').map((l) => l.text).join('\n')
+  return TYPE_RULES.filter((r) => r.re.test(text)).map((r) => r.type)
+}
+
+const NEEDS_WEB = (t: ProjectType[]) =>
+  !t.length || t.some((x) => x === 'Website' || x === 'Web app or platform' || x === 'Online store' || x === 'Mobile app')
+
+const REQ_CUE =
+  /\b(should|must|need|needs|needed|want|wants|wanted|require[sd]?|would like|have to|has to|chahiye|hona chahiye|able to|can|might be|may be|could be|will be|would be)\b|चाहिए/i
+const REQ_NEG = /\b(no|not|don'?t|do not|doesn'?t|never|nahi|nahin|mat|skip|remove)\b|नहीं|मत/i
+/** An ask that names who it is for: "Judges need…", "Members should…". Not "we", "I" or a bare feature. */
+const ACTOR_ASK = /^(?!(?:we|i|us|our|you|it|this|they|hum|humein|mujhe|with|for|and|also|so)\b)[a-z]+(?:\s[a-z]+)?\s+(?:need|needs|should|must|can|want|wants|will need)\b/i
+const LIST_ITEM = /^(a|an|some|the|any|proper|separate|online|its own|their own)\s+\w+/i
+const HEDGE_STRONG = /\b(might|maybe|may be|possibly|perhaps|probably|if necessary|if needed|if possible|shayad|not sure)\b/i
+const HEDGE =
+  /\b(might|maybe|may be|possibly|perhaps|probably|some|proper|properly|good|nice|large|lots of|lot of|many|few|if necessary|if needed|if possible|etc|important|user[- ]friendly|easy|fast|smooth|best|kuch|shayad)\b/i
+const STARTS_ACTION =
+  /^(be|have|has|register|participate|receive|manage|show|send|allow|let|include|support|handle|accept|verify|upload|download|book|pay|order|track|view|see|add|edit|create|build|make|display|get|take|list|sell|buy|search|filter|share|contact|call|log|login|sign|chat|post|print|export|import|generate|notify|approve|reject|check|scan|issue|look|work|load|run|sync|connect|integrate|refund|offer|keep|store|save|update|delete|remove|choose|select|compare|rate|review|comment|follow|subscribe|stream|play|watch|read|write|translate)\b/i
+const GREETING = /^(hi|hello|hey|dear|thanks|thank you|regards|namaste|bhaiya|sir|ma'?am)\b/i
+
+interface Span { text: string; start: number }
+
+function sentencesOf(text: string): Span[] {
+  const out: Span[] = []
+  const re = /[^.!?\n।]+[.!?।]*/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text))) {
+    const raw = m[0]
+    const lead = raw.length - raw.trimStart().length
+    const t = raw.trim().replace(/[.!?।]+$/, '').trim()
+    if (t) out.push({ text: t, start: m.index + lead })
+  }
+  return out
+}
+
+/** Splits "register for events, participate in competitions and receive certificates" into its asks. */
+function fragmentsOf(s: Span): Span[] {
+  const parts: Span[] = []
+  const re = /,\s*(?:and\s+|but\s+)?|\s+and\s+(?=(?:also\s+)?[a-z]+\b)/gi
+  let last = 0
+  let m: RegExpExecArray | null
+  const pieces: Span[] = []
+  while ((m = re.exec(s.text))) {
+    pieces.push({ text: s.text.slice(last, m.index), start: s.start + last })
+    last = m.index + m[0].length
+  }
+  pieces.push({ text: s.text.slice(last), start: s.start + last })
+  for (const p of pieces) {
+    const t = p.text.trim()
+    if (!t) continue
+    const words = t.split(/\s+/).length
+    const tail = /^(while|whereas|although|though|depending|except|unless|if|as long as|because|so that|especially|including|like|such as|for example|e\.g)\b/i.test(t)
+    const standalone = !tail && words >= 2 && (REQ_CUE.test(t) || STARTS_ACTION.test(t) || (parts.length > 0 && LIST_ITEM.test(t)))
+    if (parts.length && !standalone) {
+      // Not an ask on its own ("results", "depending on the event"): glue it back to the previous ask.
+      const prev = parts[parts.length - 1]
+      parts[parts.length - 1] = { text: s.text.slice(prev.start - s.start, p.start - s.start + p.text.length).trim(), start: prev.start }
+    } else parts.push({ text: t, start: p.start + (p.text.length - p.text.trimStart().length) })
+  }
+  return parts
+}
+
+function sweepRequirements(lines: SourceLine[], points: Point[], push: (p: Omit<Point, 'id'>) => void) {
+  let n = 0
+  // A fixed point covers a fragment when its quote is in it. A one-word feature hit ("login") does not
+  // cover a fragment that says much more ("Judges need a separate login to enter marks").
+  const words = (t: string) => t.trim().split(/\s+/).length
+  const covered = (lineId: string, frag: string) =>
+    points.some(
+      (p) =>
+        p.status !== 'missing' &&
+        p.evidence?.lineId === lineId &&
+        frag.toLowerCase().includes(p.evidence.quote.toLowerCase()) &&
+        !(p.category === 'Feature' && words(frag) - words(p.evidence.quote) >= 5 && ACTOR_ASK.test(frag)),
+    )
+  for (const line of lines) {
+    if (line.speaker !== 'client') continue
+    for (const sent of sentencesOf(line.text)) {
+      if (!REQ_CUE.test(sent.text) || GREETING.test(sent.text) && sent.text.split(/\s+/).length < 4) continue
+      if (NEGATION.test(sent.text) && !/\b(should|must|need|want)\b/i.test(sent.text)) continue
+      for (const frag of fragmentsOf(sent)) {
+        let quote = frag.text.replace(/^(and|but|also|so|then)\s+/i, '')
+        if (covered(line.id, quote)) {
+          // "build an online platform … where students can register for events": the platform is already
+          // a point, but the ask after "where / so that / which" is a requirement of its own.
+          const rel = quote.match(/\b(?:where|so that|in which|which|that lets|to let|jisme|jahan)\s+(.+)$/i)
+          if (!rel || !(REQ_CUE.test(rel[1]) || STARTS_ACTION.test(rel[1])) || covered(line.id, rel[1])) continue
+          quote = rel[1]
+        }
+        if (quote.split(/\s+/).length < 2 || quote.length > 160) continue
+        if (!line.text.includes(quote)) continue
+        if (REQ_NEG.test(quote) || PHASE2.test(quote)) continue // the fixed rules own exclusions and phase 2
+        if (DATE_EXACT.test(quote) || DATE_VAGUE.test(quote) || BUDGET_EXACT.test(quote) || /\b(budget|price|cost)\b|बजट/i.test(quote)) continue // and dates and money
+        const hedge = quote.match(HEDGE_STRONG) ?? quote.match(HEDGE)
+        n++
+        push({
+          key: `req:${n}`,
+          category: 'Feature',
+          label: `Requirement ${n}`,
+          value: quote.charAt(0).toUpperCase() + quote.slice(1),
+          status: hedge ? 'unclear' : 'confirmed',
+          evidence: ev(line, quote),
+          why: hedge
+            ? `"${hedge[0]}" can be read more than one way, so this is not a firm requirement yet.`
+            : 'Stated by the client in these exact words.',
+          question: hedge
+            ? `You said "${quote}". What exactly do you mean by "${hedge[0]}"?`
+            : `Please confirm: "${quote}".`,
+          presets: hedge ? ['Explain in one line', 'Not needed for launch', 'Let’s discuss on a call'] : ['Yes, as written', 'Not for launch'],
+          trap: false,
+          phase: 'launch',
+        })
+      }
+    }
+  }
+}
+
+/** Removes or relabels the fixed web questions that do not fit the project (no "number of pages" for a logo). */
+function fitToProject(lines: SourceLine[], points: Point[], push: (p: Omit<Point, 'id'>) => void) {
+  const types = projectTypes(lines)
+  const drop = new Set<string>()
+  if (!NEEDS_WEB(types)) drop.add('pages').add('hosting').add('content:photos')
+  if (!NEEDS_WEB(types) && !types.includes('Social media')) drop.add('content:copy')
+  for (let i = points.length - 1; i >= 0; i--) if (drop.has(points[i].key) && points[i].status === 'missing') points.splice(i, 1)
+
+  if (!NEEDS_WEB(types) && types.includes('Social media')) {
+    const cp = points.find((p) => p.key === 'content:copy')
+    if (cp) Object.assign(cp, { label: 'Captions and post text', question: 'Who writes the captions and text on the posts: you, or us?' })
+  }
+  if (types.includes('Web app or platform') && !types.includes('Website') && !types.includes('Mobile app')) {
+    const pg = points.find((p) => p.key === 'pages')
+    if (pg && pg.status === 'missing') Object.assign(pg, { label: 'Pages and screens', question: 'Which pages or screens does it need? (for example: Login, Member dashboard, Trainer dashboard, Admin)' })
+  }
+  if (types.includes('Mobile app') && !types.includes('Website')) {
+    const pg = points.find((p) => p.key === 'pages')
+    if (pg) Object.assign(pg, { label: 'Number of screens', question: 'Which screens does the app need? (for example: Login, Home, Profile, Settings)' })
+    const host = points.find((p) => p.key === 'hosting')
+    if (host && host.status === 'missing')
+      Object.assign(host, { label: 'App store publishing', question: 'Who publishes the app on the Play Store / App Store, under whose account?', presets: ['Client’s developer account', 'We publish, client pays fees'] })
+  }
+  if (types.includes('Logo and branding')) {
+    const fmt = find(lines, /\b(png|svg|jpe?g|pdf|ai file|vector|print[- ]ready)\b/i)
+    push({
+      key: 'formats', category: 'Deliverable', label: 'Files and formats',
+      value: fmt ? fmt.match[0].toUpperCase() : '', status: fmt ? 'confirmed' : 'missing',
+      evidence: fmt ? ev(fmt.line, fmt.match[0]) : undefined,
+      why: fmt ? 'The client named a file format.' : 'Nobody said which files the client receives (PNG, SVG, print-ready PDF).',
+      question: 'Which files do you need at the end: PNG for online, SVG/vector, print-ready PDF?',
+      presets: ['PNG + SVG', 'PNG + SVG + print PDF', 'Not sure, suggest'], trap: false,
+    })
+  }
+  if (types.includes('Social media')) {
+    const cnt = find(lines, /\b\d{1,3}\s+(posts?|reels?|stories|creatives?)\b/i)
+    push({
+      key: 'posts', category: 'Pages', label: 'Number of posts',
+      value: cnt ? cnt.match[0] : '', status: cnt ? 'confirmed' : find(lines, /\b(posts?|reels?|creatives?)\b/i) ? 'unclear' : 'missing',
+      evidence: cnt ? ev(cnt.line, cnt.match[0]) : (() => { const f = find(lines, /\b(some|few|many|kuch)\s+(\w+\s+)?(posts?|reels?|creatives?)\b/i) ?? find(lines, /\b(posts?|reels?|creatives?)\b/i); return f ? ev(f.line, f.match[0]) : undefined })(),
+      why: cnt ? 'The client gave a number.' : 'No number of posts was given, and the count sets the price.',
+      question: 'How many posts or reels do you need, and over what period?',
+      presets: ['8 posts / month', '12 posts / month', '4 reels / month'], trap: true,
+    })
+  }
+}
+
 const STOP = new Set(
   'the and for with that this will have from your our are was were has been into onto about their they them then than also just only very need want site page pages website should would could shall must include includes including'.split(
     ' ',
@@ -754,7 +972,7 @@ const STOP = new Set(
 function isBriefMeta(l: string) {
   return (
     /^[A-Z0-9 /&()–—-]{4,}$/.test(l) ||
-    /^(PROJECT BRIEF|Draft built only|Based on \d+ client|Verdict:)/.test(l) ||
+    /^(PROJECT BRIEF|Project type:|Draft built only|Based on \d+ client|Verdict:)/.test(l) ||
     new RegExp(`:\\s*${TBC}\\b`).test(l) ||
     /^\(none|nothing/.test(l)
   )

@@ -6,7 +6,7 @@ import { signReceipt } from '@/lib/briefready/seal'
 import { cn } from '@/lib/utils'
 import { Btn, CopyButton, fieldClass } from './primitives'
 
-type Q = { q: string; h?: string }
+type Q = { q: string; h?: string; o?: string[] }
 type Lang = 'en' | 'hi' | 'mr' | 'ta'
 
 const COPY: Record<Lang, { label: string; badge: string; title: string; intro: string; reply: string; empty: string; wa: string; copy: string }> = {
@@ -62,7 +62,11 @@ function decode(hash: string): { qs: Q[]; wa: string } | null {
     const qs = arr
       .filter((d: unknown) => d && typeof (d as Q).q === 'string')
       .slice(0, 20)
-      .map((d: Q) => ({ q: String(d.q).slice(0, 300), h: typeof d.h === 'string' ? d.h.slice(0, 200) : undefined }))
+      .map((d: Q) => ({
+        q: String(d.q).slice(0, 300),
+        h: typeof d.h === 'string' ? d.h.slice(0, 200) : undefined,
+        o: Array.isArray(d.o) ? d.o.filter((x): x is string => typeof x === 'string').slice(0, 6).map((x) => x.slice(0, 60)) : undefined,
+      }))
     const wa = !Array.isArray(raw) && typeof raw?.wa === 'string' ? raw.wa.replace(/\D/g, '') : ''
     return { qs, wa }
   } catch {
@@ -156,7 +160,29 @@ export function AnswerForm() {
                 {q.q}
               </label>
               {q.h && <p className="mt-1 pl-6 text-[13px] text-muted-foreground">{q.h}</p>}
+              {q.o && q.o.length > 0 && (
+                <div role="group" aria-label={`Quick answers for question ${i + 1}`} className="mt-3 flex flex-wrap gap-2">
+                  {q.o.map((opt) => {
+                    const on = (a[i] ?? '') === opt
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setA((prev) => prev.map((v, j) => (j === i ? (on ? '' : opt) : v)))}
+                        className={cn(
+                          'inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm transition-colors',
+                          on ? 'border-brand bg-brand text-brand-foreground' : 'bg-background hover:border-foreground/30',
+                        )}
+                      >
+                        {opt}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
               <input
+                placeholder={q.o && q.o.length ? 'Or type your own answer' : undefined}
                 id={`a${i}`}
                 value={a[i] ?? ''}
                 maxLength={300}
