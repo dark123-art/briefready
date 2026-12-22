@@ -1,9 +1,9 @@
 'use client'
 
-import { ArrowRight, Link2, MessageCircle, MessageCircleReply, Send } from 'lucide-react'
+import { ArrowRight, Check, Copy, Link2, MessageCircle, MessageCircleReply, Send } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { buildQuestions, pairUnnumberedReply, questionsText, type Category } from '@/lib/briefready/engine'
+import { buildQuestions, pairUnnumberedReply, questionsText, rankQuestions, type Category, type RankedQuestion } from '@/lib/briefready/engine'
 import type { Workspace } from '@/lib/briefready/use-workspace'
 import { cn } from '@/lib/utils'
 import { Btn, CopyButton, Panel, Segmented, fieldClass } from './primitives'
@@ -65,6 +65,11 @@ export function ClientTab({ ws }: { ws: Workspace }) {
   const [hints, setHints] = useState<HintLang | null>(null)
   const [waNumber, setWaNumber] = useState('')
   const questions = useMemo(() => buildQuestions(ws.points, all), [ws.points, all])
+  const ranked = useMemo(() => {
+    const r = rankQuestions(ws.points)
+    return all ? r : r.slice(0, 5)
+  }, [ws.points, all])
+  const totalOpen = useMemo(() => rankQuestions(ws.points).length, [ws.points])
   const auto = useMemo(() => {
     const base = questionsText(questions)
     if (!hints) return base
@@ -112,14 +117,25 @@ export function ClientTab({ ws }: { ws: Workspace }) {
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       <Panel
         title="Questions for the client"
-        description="Ordered by risk — budget traps first. Edit freely before sending."
+        description="Ranked by how much each answer changes the scope, the price and the schedule. Most important first."
         icon={<Send />}
         actions={
           <span className="tabular font-mono text-xs text-muted-foreground">{questions.length} questions</span>
         }
       >
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          <Toggle checked={all} onChange={(v) => { setAll(v); setEdited(null) }}>Include all open points</Toggle>
+        {ranked.length ? (
+          <ol className="flex flex-col gap-2" aria-label="Ranked questions" data-tour="ranked-questions">
+            {ranked.map((r) => (
+              <RankedItem key={r.point.id} r={r} />
+            ))}
+          </ol>
+        ) : (
+          <p className="rounded-lg border border-ok/30 bg-ok/10 px-3 py-2.5 text-sm">Nothing left to ask. Every point is confirmed by the client.</p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+          <Toggle checked={all} onChange={(v) => { setAll(v); setEdited(null) }}>
+            Include all open points {totalOpen > 5 && <span className="text-muted-foreground">({totalOpen} total, top 5 shown by default)</span>}
+          </Toggle>
         </div>
         <div role="group" aria-label="Client language hints" className="mt-2 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Hints</span>
@@ -139,13 +155,13 @@ export function ClientTab({ ws }: { ws: Workspace }) {
             </button>
           ))}
         </div>
-        <label htmlFor="qmsg" className="sr-only">Message to client</label>
+        <label htmlFor="qmsg" className="mt-4 block text-sm font-medium">Message to send <span className="font-normal text-muted-foreground">(all questions above, in order; edit freely)</span></label>
         <textarea
           id="qmsg"
           rows={11}
           value={message}
           onChange={(e) => setEdited(e.target.value)}
-          className={cn(fieldClass, 'mt-3 resize-y font-mono text-[13px] leading-relaxed sm:text-[13px]')}
+          className={cn(fieldClass, 'mt-1.5 resize-y font-mono text-[13px] leading-relaxed sm:text-[13px]')}
         />
         <div className="mt-3">
           <label htmlFor="wa-num" className="block text-sm font-medium">
@@ -278,5 +294,51 @@ function Toggle({ checked, onChange, children }: { checked: boolean; onChange: (
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[var(--brand)]" />
       {children}
     </label>
+  )
+}
+
+const PRIORITY_CLS: Record<RankedQuestion['priority'], string> = {
+  High: 'bg-miss/10 text-miss ring-miss/20',
+  Medium: 'bg-warn/10 text-warn ring-warn/20',
+  Low: 'bg-muted text-muted-foreground ring-border',
+}
+
+function RankedItem({ r }: { r: RankedQuestion }) {
+  const [done, setDone] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(r.point.question)
+      setDone(true)
+      toast.success(`Question ${r.rank} copied`)
+      setTimeout(() => setDone(false), 1500)
+    } catch {
+      toast.error('Clipboard blocked. Select the text and copy it manually.')
+    }
+  }
+  return (
+    <li data-testid="ranked-question" className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-2.5 rounded-lg border bg-background/60 px-3 py-2.5">
+      <span className="tabular mt-0.5 grid size-7 place-items-center rounded-full bg-foreground text-xs font-semibold text-background">{r.rank}</span>
+      <div className="min-w-0">
+        <p className="text-sm font-medium leading-snug [overflow-wrap:anywhere]">{r.point.question}</p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <span className={cn('inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold ring-1 ring-inset', PRIORITY_CLS[r.priority])}>
+            {r.priority} priority
+          </span>
+          {r.impacts.map((k) => (
+            <span key={k} className="inline-flex h-5 items-center rounded-full border px-2 text-[11px] font-medium text-muted-foreground">
+              {k}
+            </span>
+          ))}
+          <span className="font-mono text-[11px] text-muted-foreground" title="Impact score">score {r.score}</span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+          {r.point.why} {r.effect}
+        </p>
+      </div>
+      <Btn size="sm" variant="ghost" onClick={copy} aria-label={`Copy question ${r.rank}`}>
+        {done ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        <span className="hidden sm:inline">Copy</span>
+      </Btn>
+    </li>
   )
 }

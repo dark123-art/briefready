@@ -11,6 +11,8 @@ export const TOUR_STEPS: { target: string; tab: TabId; title: string; body: stri
   { target: 'source', tab: 'inspect', title: 'Every claim has a quote', body: 'Click any highlight to jump to its point. Speaker Lock stops your own messages counting as client approval.' },
   { target: 'traps', tab: 'inspect', title: 'Budget traps first', body: 'Pages, timeline and budget gaps that would sink a fixed quote — plus a 6-dispute stress-test.' },
   { target: 'qa', tab: 'inspect', title: 'Answer, or ask the client', body: 'Use 1-by-1 Q&A to fill working assumptions, or keep points open and send them as questions.' },
+  { target: 'ranked-questions', tab: 'client', title: 'Questions, ranked by impact', body: 'Each open point becomes a question, ordered by how much its answer changes scope, cost and timeline. Copy one, or send them all.' },
+  { target: 'brief-editor', tab: 'brief', title: 'A brief you can edit', body: 'Built only from confirmed details. Gaps say “To be confirmed”. Anything you type is labelled as your assumption, never as the client’s.' },
   { target: 'seal', tab: 'guard', title: 'Seal the approval', body: 'ECDSA P-256 signs the brief + approval. Change a single word later and the inspector catches it.' },
 ]
 

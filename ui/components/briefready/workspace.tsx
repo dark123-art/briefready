@@ -128,7 +128,13 @@ export function BriefReadyWorkspace() {
                   <ScopeReview ws={ws} sealIntact={sealIntact} />
                 </div>
               )}
+              {ws.tab === 'inspect' && (
+                <StepNav text="Next: turn the open points into ranked questions for the client." label="2. Ask client" onNext={() => ws.setTab('client')} />
+              )}
               {ws.tab === 'client' && <ClientTab ws={ws} />}
+              {ws.tab === 'client' && (
+                <StepNav text="Next: an editable brief and checklist built from confirmed details only." label="3. Brief" onNext={() => ws.setTab('brief')} />
+              )}
               {ws.tab === 'brief' && <BriefTab ws={ws} />}
               {ws.tab === 'guard' && <GuardTab ws={ws} />}
             </div>
@@ -222,5 +228,23 @@ function ClientPreview({ ws, onBack }: { ws: Workspace; onBack: () => void }) {
         <iframe key={src} src={src} title="Client answer page preview" className="block h-[640px] w-full rounded-[1.6rem] bg-background" />
       </div>
     </main>
+  )
+}
+
+function StepNav({ text, label, onNext }: { text: string; label: string; onNext: () => void }) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3">
+      <p className="text-sm text-muted-foreground">{text}</p>
+      <Btn
+        variant="primary"
+        onClick={() => {
+          onNext()
+          if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+      >
+        {label}
+        <ArrowRight aria-hidden="true" />
+      </Btn>
+    </div>
   )
 }

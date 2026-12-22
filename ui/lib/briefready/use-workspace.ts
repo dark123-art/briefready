@@ -39,6 +39,7 @@ export function useWorkspace() {
   const [seals, setSeals] = useState<SealRecord[]>([])
   const [focus, setFocus] = useState<{ pointId?: string; lineId?: string; nonce: number }>({ nonce: 0 })
   const [receipt, setReceipt] = useState<ClientReceipt | null>(null)
+  const [ticks, setTicks] = useState<Record<string, boolean>>({})
 
   const run = useCallback((text: string, nextRoles: Record<string, Speaker> = {}) => {
     const src = parseSource(text, nextRoles)
@@ -51,6 +52,7 @@ export function useWorkspace() {
     setChecklistDraft(null)
     setSeals([])
     setReceipt(null)
+    setTicks({})
     setTab('inspect')
     return src.length > 0
   }, [])
@@ -67,6 +69,32 @@ export function useWorkspace() {
 
   const updatePoint = useCallback((id: string, patch: Partial<Point>) => {
     setPoints((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)))
+  }, [])
+
+  /**
+   * Edit a point from the brief editor. Whatever the user types is their wording, not the client's,
+   * so the point becomes "Your assumption" until a client reply confirms it. The first edit keeps a
+   * snapshot so it can be undone.
+   */
+  const editPoint = useCallback((id: string, value: string) => {
+    setPoints((ps) =>
+      ps.map((p) => {
+        if (p.id !== id) return p
+        const original = p.original ?? {
+          value: p.value, status: p.status, evidence: p.evidence, why: p.why, answerSource: p.answerSource, proposedByYou: p.proposedByYou,
+        }
+        if (!value.trim()) return { ...p, ...original, original: undefined }
+        return { ...p, original, value, status: 'assumed', answerSource: 'manual', why: 'Edited by you in the brief. Not in the client’s words yet.' }
+      }),
+    )
+    setBriefDraft(null)
+    setChecklistDraft(null)
+  }, [])
+
+  const revertPoint = useCallback((id: string) => {
+    setPoints((ps) => ps.map((p) => (p.id === id && p.original ? { ...p, ...p.original, original: undefined } : p)))
+    setBriefDraft(null)
+    setChecklistDraft(null)
   }, [])
 
   const addPoint = useCallback((category: Point['category'], value: string) => {
@@ -117,7 +145,7 @@ export function useWorkspace() {
   )
 
   const autoBrief = useMemo(() => buildBrief(points, lines), [points, lines])
-  const autoChecklist = useMemo(() => buildChecklist(points), [points])
+  const autoChecklist = useMemo(() => buildChecklist(points, ticks), [points, ticks])
 
   const exportCase = useCallback((): CaseFile => {
     return {
@@ -158,6 +186,7 @@ export function useWorkspace() {
     setChecklistDraft(null)
     setSeals([])
     setReceipt(null)
+    setTicks({})
   }, [])
 
   const jumpTo = useCallback((target: { pointId?: string; lineId?: string }) => {
@@ -175,7 +204,16 @@ export function useWorkspace() {
     run,
     toggleRole,
     updatePoint,
+    editPoint,
+    revertPoint,
     addPoint,
+    ticks,
+    toggleTick: (id: string) => {
+      setTicks((t) => ({ ...t, [id]: !t[id] }))
+      setChecklistDraft(null)
+    },
+    briefEdited: briefDraft !== null,
+    checklistEdited: checklistDraft !== null,
     applyReply,
     brief: briefDraft ?? autoBrief,
     setBrief: setBriefDraft,
