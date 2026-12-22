@@ -4,7 +4,7 @@ The Round 1 plan committed to "first user tests" in Round 2, and to repeating th
 
 ## Protocol (5 to 7 minutes per tester, no guidance)
 
-1. Open https://dark123-art.github.io/briefready-codewarrior/ on the tester's own laptop or phone. Do not explain the product.
+1. Open https://dark123-art.github.io/briefready/ on the tester's own laptop or phone. Do not explain the product.
 2. Task A: "A client sent you this. Find out whether it is safe to quote." (Click **English Bakery**, or paste one of the tester's own real requests.)
 3. Task B: "Send the client the questions that matter most." (Expected: **2. Ask client**, Copy or Send on WhatsApp.)
 4. Task B2: "Now a different client wants a logo and Instagram posts. What should you ask them?" (Expected: paste it or click **Logo + Instagram**; no website questions.)
