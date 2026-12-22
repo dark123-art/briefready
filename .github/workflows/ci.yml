@@ -40,5 +40,7 @@ jobs:
           node-version: "22"
       - name: Install UI dependencies
         run: npm install --no-audit --no-fund
+      - name: Round 2 engine tests (ranked questions, To-be-confirmed brief)
+        run: npm test
       - name: Type-check and build static Studio export
         run: npx tsc --noEmit && npm run build

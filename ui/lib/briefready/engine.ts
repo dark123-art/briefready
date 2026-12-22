@@ -41,6 +41,8 @@ export interface Point {
   proposedByYou?: boolean
   answerSource?: 'client-reply' | 'working' | 'manual'
   phase?: 'launch' | 'later'
+  /** Snapshot taken the first time the user edits this point in the brief, so the edit can be undone. */
+  original?: Pick<Point, 'value' | 'status' | 'evidence' | 'why' | 'answerSource' | 'proposedByYou'>
 }
 
 export interface Gates {
@@ -182,7 +184,10 @@ const PHOTOS = /\b(photos?|pictures?|images?|pics)\b|फोटो|புகை�
 const PROVIDE = /\b(we'?ll|we will|will|i'?ll|hum|denge|bhej|send|share|provide|give)\b|देंगे|भेज|देऊ|पाठवू|தருவோம்|அனுப்புவோம்/i
 const COPY = /\b(text|content|copy|wording|likh)\b|कंटेंट/i
 const DELIVERABLE = /\b(website|web ?site|landing page|online store|e-?commerce (site|store)|mobile app|app|logo)\b|वेबसाइट|இணையதளம்|வலைத்தளம்/i
-const VAGUE_STYLE = /\b(modern|premium|nice|beautiful|attractive|simple|clean|professional|accha|achha|badiya|sundar|stylish)\b|सुंदर|अच्छी|छान|उत्तम|आकर्षक|अप्रतिम|அழகான|அழகாக|நவீன/i
+const DONE_EXACT =
+  /\b(done when|complete when|finished when|final when|ready when|(?:we(?:'ll| will)|i(?:'ll| will)) approve (?:it )?(?:when|once|after)|approve (?:it )?once|sign[- ]?off (?:when|once|after))\b/i
+const DONE_VAGUE = /\b(approval|sign[- ]?off|until (?:i'?m|we'?re|i am|we are) happy|jab tak pasand)\b/i
+const VAGUE_STYLE =/\b(modern|premium|nice|beautiful|attractive|simple|clean|professional|accha|achha|badiya|sundar|stylish)\b|सुंदर|अच्छी|छान|उत्तम|आकर्षक|अप्रतिम|அழகான|அழகாக|நவீன/i
 
 function find(lines: SourceLine[], re: RegExp, speaker: Speaker | 'any' = 'client') {
   for (const l of lines) {
@@ -378,6 +383,25 @@ export function analyze(lines: SourceLine[], gates: Gates = FULL_GATES): Point[]
     presets: ['Client owns domain', 'We buy, client pays'], trap: false,
   })
 
+  // Definition of done. Only explicit wording counts: "done when…", "we'll approve it once…".
+  // Loose approval words make it Unclear; anything else stays Missing (never guessed).
+  const dExplicit = find(lines, DONE_EXACT)
+  const dLoose = dExplicit ? null : find(lines, DONE_VAGUE)
+  push({
+    key: 'done', category: 'Deliverable', label: 'Definition of done',
+    value: dExplicit ? dExplicit.line.text.slice(dExplicit.line.text.indexOf(dExplicit.match[0])).trim().slice(0, 120) : '',
+    status: dExplicit ? 'confirmed' : dLoose ? 'unclear' : 'missing',
+    evidence: dExplicit ? ev(dExplicit.line, dExplicit.match[0]) : dLoose ? ev(dLoose.line, dLoose.match[0]) : undefined,
+    why: dExplicit
+      ? 'The client said when they will treat the work as done.'
+      : dLoose
+        ? `"${dLoose.match[0]}" does not say what must be true to approve.`
+        : 'Nobody said what must be true for the client to approve the final work.',
+    question: 'What must be true for you to approve the final site? (for example: all pages live, order form tested)',
+    presets: ['All agreed pages live', 'Client approves on a call', 'After one test order'],
+    trap: false,
+  })
+
   return applyGates(points, lines, gates)
 }
 
@@ -455,9 +479,81 @@ export function disputeChecks(points: Point[], sealIntact: boolean): DisputeChec
   ]
 }
 
+export type Impact = 'Scope' | 'Cost' | 'Timeline'
+export type Priority = 'High' | 'Medium' | 'Low'
+
+/** How strongly each open point moves scope, cost and timeline (0–3). Hand-set, documented in docs/ARCHITECTURE.md. */
+const IMPACT: Record<string, Partial<Record<Impact, number>>> = {
+  deliverable: { Scope: 3, Cost: 3, Timeline: 2 },
+  pages: { Scope: 3, Cost: 3, Timeline: 2 },
+  budget: { Cost: 3, Scope: 2 },
+  timeline: { Timeline: 3, Cost: 2 },
+  revisions: { Cost: 2, Timeline: 2, Scope: 1 },
+  'content:copy': { Scope: 2, Timeline: 2, Cost: 1 },
+  'content:photos': { Timeline: 2, Cost: 1, Scope: 1 },
+  done: { Scope: 2, Timeline: 2, Cost: 1 },
+  payment: { Cost: 2 },
+  design: { Scope: 1, Timeline: 1, Cost: 1 },
+  hosting: { Cost: 1, Scope: 1 },
+}
+const HEAVY_FEATURES = new Set(['feature:payment', 'feature:login', 'feature:booking', 'feature:order-form'])
+const BY_CATEGORY: Partial<Record<Category, Partial<Record<Impact, number>>>> = {
+  Pages: IMPACT.pages, Budget: IMPACT.budget, Timeline: IMPACT.timeline, Revisions: IMPACT.revisions,
+  Content: IMPACT['content:copy'], 'Payment terms': IMPACT.payment, Hosting: IMPACT.hosting, Design: IMPACT.design,
+  Deliverable: IMPACT.deliverable, Feature: { Scope: 2, Cost: 2, Timeline: 1 },
+}
+
+export function impactOf(p: Point): Partial<Record<Impact, number>> {
+  if (IMPACT[p.key]) return IMPACT[p.key]
+  if (HEAVY_FEATURES.has(p.key)) return { Scope: 3, Cost: 2, Timeline: 2 }
+  return BY_CATEGORY[p.category] ?? { Scope: 1 }
+}
+
+const EFFECT: Record<Impact, string> = { Scope: 'what you build', Cost: 'the price', Timeline: 'the schedule' }
+
+export interface RankedQuestion {
+  point: Point
+  rank: number
+  score: number
+  priority: Priority
+  impacts: Impact[]
+  effect: string
+}
+
+/**
+ * Orders every open point (Unclear, Missing, or your own assumption) by how much its answer
+ * changes scope, cost and timeline. Score = summed impact × status factor, +1 for price traps,
+ * +1 when you proposed it and the client never agreed. Ties keep the engine's natural order.
+ */
+export function rankQuestions(points: Point[]): RankedQuestion[] {
+  const open = points
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => isOpen(p) || p.status === 'assumed')
+  const scored = open.map(({ p, i }) => {
+    const imp = impactOf(p)
+    const base = (imp.Scope ?? 0) + (imp.Cost ?? 0) + (imp.Timeline ?? 0)
+    const factor = p.status === 'assumed' ? 0.7 : 1
+    const score = Math.round((base * factor + (p.trap ? 1 : 0) + (p.proposedByYou ? 1 : 0)) * 10) / 10
+    const order: Impact[] = ['Cost', 'Scope', 'Timeline']
+    const impacts = order
+      .filter((k) => (imp[k] ?? 0) >= 2)
+      .sort((a, b) => (imp[b] ?? 0) - (imp[a] ?? 0))
+    const shown = impacts.length ? impacts : order.filter((k) => (imp[k] ?? 0) > 0).slice(0, 1)
+    const priority: Priority = score >= 6 ? 'High' : score >= 4 ? 'Medium' : 'Low'
+    const effect = `Changes ${listWords(shown.map((k) => EFFECT[k]))}.`
+    return { point: p, i, score, priority, impacts: shown, effect }
+  })
+  scored.sort((a, b) => b.score - a.score || a.i - b.i)
+  return scored.map(({ i: _i, ...r }, n) => ({ ...r, rank: n + 1 }))
+}
+
+function listWords(ws: string[]) {
+  if (ws.length <= 1) return ws[0] ?? 'the scope'
+  return `${ws.slice(0, -1).join(', ')} and ${ws.at(-1)}`
+}
+
 export function buildQuestions(points: Point[], all = false) {
-  const qs = points.filter((p) => isOpen(p) || p.status === 'assumed')
-  const ordered = [...qs.filter((p) => p.trap), ...qs.filter((p) => !p.trap)]
+  const ordered = rankQuestions(points).map((r) => r.point)
   return all ? ordered : ordered.slice(0, 5)
 }
 
@@ -493,44 +589,159 @@ export function pairUnnumberedReply(reply: string, questionCount: number): strin
   return lines.map((l, i) => `${i + 1}. ${l}`).join('\n')
 }
 
-export function buildBrief(points: Point[], lines: SourceLine[]) {
-  const quote = (p: Point) => (p.evidence ? ` — "${p.evidence.quote}"` : '')
-  const conf = points.filter((p) => p.status === 'confirmed')
-  const excl = points.filter((p) => p.status === 'excluded')
-  const assumed = points.filter((p) => p.status === 'assumed' && p.phase !== 'later')
-  const later = points.filter((p) => p.phase === 'later' && p.status !== 'excluded')
-  const open = points.filter((p) => isOpen(p) && p.phase !== 'later')
-  const del = points.find((p) => p.key === 'deliverable')
-  const launch = conf.filter((p) => p.phase !== 'later')
-  const out = [
-    `PROJECT BRIEF — ${del?.value || 'Project'}`,
-    `Based on ${lines.filter((l) => l.speaker === 'client').length} client messages.`,
-    '',
-    'LAUNCH SCOPE (PHASE 1) — CONFIRMED BY CLIENT',
-    ...(launch.length ? launch.map((p) => `• ${p.label}: ${p.value || 'Yes'}${quote(p)}`) : ['• (none yet)']),
-    '',
-    'PHASE 2 / LATER',
-    ...(later.length ? later.map((p) => `• ${p.label}${quote(p)}`) : ['• (nothing deferred)']),
-    '',
-    'NOT INCLUDED',
-    ...(excl.length ? excl.map((p) => `• ${p.label}${quote(p)}`) : ['• (nothing excluded in writing)']),
-  ]
-  if (assumed.length) {
-    out.push('', 'WORKING ASSUMPTIONS (not yet confirmed by client)', ...assumed.map((p) => `• ${p.label}: ${p.value}`))
+export const TBC = 'To be confirmed'
+
+export type RowState = 'client' | 'yours' | 'tbc' | 'excluded'
+export interface BriefRow {
+  point: Point
+  label: string
+  value: string
+  state: RowState
+  note?: string
+}
+export interface BriefSection {
+  id: 'scope' | 'later' | 'out' | 'content' | 'money' | 'signoff'
+  title: string
+  rows: BriefRow[]
+}
+
+function rowOf(p: Point): BriefRow {
+  const q = p.evidence?.quote
+  if (p.status === 'confirmed') return { point: p, label: p.label, value: p.value || 'Yes', state: 'client', note: q ? `"${q}"` : undefined }
+  if (p.status === 'excluded') return { point: p, label: p.label, value: 'Not included', state: 'excluded', note: q ? `"${q}"` : undefined }
+  if (p.status === 'assumed') return { point: p, label: p.label, value: p.value, state: 'yours', note: 'your assumption, not confirmed by the client' }
+  const note = p.proposedByYou && q
+    ? `you suggested "${q}"; the client has not agreed`
+    : q
+      ? `client said "${q}"`
+      : undefined
+  return { point: p, label: p.label, value: TBC, state: 'tbc', note }
+}
+
+/** Groups every point into the brief's fixed sections. Nothing is dropped: gaps become "To be confirmed" rows. */
+export function briefSections(points: Point[]): BriefSection[] {
+  const feat = points.filter((p) => p.category === 'Feature')
+  const isLater = (p: Point) => p.phase === 'later' && p.status !== 'excluded'
+  const sectionFor = (p: Point): BriefSection['id'] => {
+    if (p.key === 'done') return 'signoff'
+    if (p.category === 'Content') return 'content'
+    if (['Timeline', 'Budget', 'Revisions', 'Payment terms', 'Hosting'].includes(p.category)) return 'money'
+    return 'scope'
   }
-  if (open.length) out.push('', 'STILL OPEN', ...open.map((p) => `• ${p.label}`))
+  const nonFeature = points.filter((p) => p.category !== 'Feature' && !isLater(p))
+  const pick = (id: BriefSection['id']) => nonFeature.filter((p) => sectionFor(p) === id).map(rowOf)
+  const scopeRows = [
+    ...pick('scope'),
+    ...feat.filter((p) => p.status !== 'excluded' && !isLater(p)).map(rowOf),
+  ]
+  return [
+    { id: 'scope', title: 'Scope', rows: scopeRows },
+    { id: 'later', title: 'Phase 2 / later', rows: [...feat, ...points.filter((p) => p.category !== 'Feature')].filter(isLater).map(rowOf) },
+    { id: 'out', title: 'Not included', rows: feat.filter((p) => p.status === 'excluded').map(rowOf) },
+    { id: 'content', title: 'Content', rows: pick('content') },
+    { id: 'money', title: 'Timeline and money', rows: pick('money') },
+    { id: 'signoff', title: 'Sign-off', rows: pick('signoff') },
+  ]
+}
+
+export interface QuoteVerdict {
+  level: 'wait' | 'range' | 'ready'
+  text: string
+}
+
+export function quoteVerdict(points: Point[]): QuoteVerdict {
+  const t = tally(points)
+  if (t.traps.length) {
+    const names = t.traps.map((p) => p.label.toLowerCase())
+    return {
+      level: 'wait',
+      text: `Wait before quoting: ${t.traps.length} open ${t.traps.length === 1 ? 'point changes' : 'points change'} the price (${names.join(', ')}).`,
+    }
+  }
+  if (t.open) return { level: 'range', text: `Safe to give a price range. ${t.open} ${t.open === 1 ? 'detail is' : 'details are'} still to be confirmed.` }
+  return { level: 'ready', text: 'Ready to quote. Every point is confirmed in the client’s words.' }
+}
+
+export function buildBrief(points: Point[], lines: SourceLine[]) {
+  const del = points.find((p) => p.key === 'deliverable')
+  const t = tally(points)
+  const sections = briefSections(points)
+  const out = [
+    `PROJECT BRIEF — ${del?.status === 'confirmed' && del.value ? del.value : 'Project'}`,
+    `Draft built only from the client's own words. "${TBC}" means it has not been agreed yet.`,
+    `Based on ${lines.filter((l) => l.speaker === 'client').length} client messages · ${t.confirmed} confirmed · ${t.assumed} ${t.assumed === 1 ? 'assumption' : 'assumptions'} of yours · ${t.open} to be confirmed`,
+    `Verdict: ${quoteVerdict(points).text}`,
+  ]
+  for (const s of sections) {
+    if (!s.rows.length && (s.id === 'later' || s.id === 'out')) continue
+    out.push('', s.title.toUpperCase())
+    if (!s.rows.length) out.push('• (none)')
+    for (const r of s.rows) {
+      if (s.id === 'out' || s.id === 'later') {
+        out.push(`• ${r.label}${r.note ? ` — ${r.note}` : ''}`)
+      } else if (r.state === 'client') {
+        const same = r.note?.toLowerCase() === `"${r.value}"`.toLowerCase()
+        out.push(`• ${r.label}: ${r.value}${r.note && !same ? ` — ${r.note}` : same ? ' (client’s exact words)' : ''}`)
+      } else {
+        out.push(`• ${r.label}: ${r.value}${r.note ? ` (${r.note})` : ''}`)
+      }
+    }
+  }
   return out.join('\n')
 }
 
-export function buildChecklist(points: Point[]) {
-  return points
-    .filter((p) => p.status !== 'excluded')
-    .map((p) => {
-      const mark = p.status === 'confirmed' ? '[x]' : '[ ]'
-      const tag = p.status === 'assumed' ? ' (assumption)' : isOpen(p) ? ' (open)' : ''
-      return `${mark} ${p.label}${p.value ? `: ${p.value}` : ''}${tag}`
-    })
+export interface CheckItem {
+  id: string
+  text: string
+  group: 'build' | 'confirm'
+  pointId: string
+}
+
+/** Deliverables to build (confirmed or your assumption) and decisions to confirm before work starts. */
+export function checklistItems(points: Point[]): CheckItem[] {
+  const build: CheckItem[] = []
+  const confirm: CheckItem[] = []
+  for (const p of points) {
+    if (p.status === 'excluded' || p.phase === 'later') continue
+    if (p.status === 'confirmed' || p.status === 'assumed') {
+      const mine = p.status === 'assumed' ? ' (your assumption, confirm with client)' : ''
+      const text =
+        p.category === 'Feature' ? `Build: ${p.label}`
+        : p.key === 'deliverable' ? `Deliverable: ${p.value}`
+        : p.key === 'done' ? `Meet sign-off: ${p.value}`
+        : `${p.label}: ${p.value}`
+      build.push({ id: `b-${p.id}`, text: text + mine, group: 'build', pointId: p.id })
+    } else {
+      confirm.push({ id: `c-${p.id}`, text: `${p.label}: ${TBC}. Ask the client.`, group: 'confirm', pointId: p.id })
+    }
+  }
+  return [...build, ...confirm]
+}
+
+export function buildChecklist(points: Point[], ticks: Record<string, boolean> = {}) {
+  const items = checklistItems(points)
+  const line = (i: CheckItem) => `${ticks[i.id] ? '[x]' : '[ ]'} ${i.text}`
+  const build = items.filter((i) => i.group === 'build')
+  const confirm = items.filter((i) => i.group === 'confirm')
+  return [
+    'DELIVERABLES CHECKLIST',
+    ...(build.length ? build.map(line) : ['(nothing confirmed yet)']),
+    '',
+    `BEFORE YOU START — ${TBC.toUpperCase()}`,
+    ...(confirm.length ? confirm.map(line) : ['(nothing open)']),
+  ].join('\n')
+}
+
+export function briefMarkdown(brief: string, checklist: string) {
+  const md = brief
+    .split('\n')
+    .map((l, i) => (i === 0 ? `# ${l}` : /^[A-Z0-9 /–—-]{4,}$/.test(l) ? `## ${l.charAt(0)}${l.slice(1).toLowerCase()}` : l.replace(/^• /, '- ')))
     .join('\n')
+  const cl = checklist
+    .split('\n')
+    .map((l) => (/^[A-Z][A-Z \u2014-]{4,}$/.test(l) ? `## ${l.charAt(0)}${l.slice(1).toLowerCase()}` : l.replace(/^\[( |x)\] /, (_m, x) => `- [${x}] `)))
+    .join('\n')
+  return `${md}\n\n${cl}\n`
 }
 
 const STOP = new Set(
@@ -538,6 +749,16 @@ const STOP = new Set(
     ' ',
   ),
 )
+
+/** Lines that are structure, not claims: section headings, the brief's header lines, and explicit gaps. */
+function isBriefMeta(l: string) {
+  return (
+    /^[A-Z0-9 /&()–—-]{4,}$/.test(l) ||
+    /^(PROJECT BRIEF|Draft built only|Based on \d+ client|Verdict:)/.test(l) ||
+    new RegExp(`:\\s*${TBC}\\b`).test(l) ||
+    /^\(none|nothing/.test(l)
+  )
+}
 
 export type AuditVerdict = 'backed' | 'partly' | 'unbacked' | 'contradicted'
 export interface AuditRow {
@@ -553,7 +774,7 @@ export function audit(brief: string, lines: SourceLine[], points: Point[]): Audi
   return brief
     .split('\n')
     .map((l) => l.replace(/^\s*([-*•]|\d+[.)]|\[[ x]\])\s*/i, '').trim())
-    .filter((l) => l.length > 2)
+    .filter((l) => l.length > 2 && !isBriefMeta(l))
     .map((line) => {
       const low = line.toLowerCase()
       for (const p of excluded) {
